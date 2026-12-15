@@ -2,13 +2,12 @@
 
 vibe-shop: Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Kod `backend/` altında.
 
-**Önce `SPEC.md`'yi oku:** ne yapılacağı, API, kurulum ve hangi sürümde olduğumuz orada.
-Plan `tasks/plan.md`'de, görevler `tasks/todo.md`'de.
+**Önce `SPEC.md`'yi oku.** Teknik kararlar `tasks/plan.md`'de, görevler `tasks/todo.md`'de, test sonuçları `tasks/test-log.md`'de.
 
 ## Komutlar
 `backend/` içinden:
 ```
-go test ./...                                 # tüm testler (V3'ten itibaren Docker çalışıyor olmalı)
+go test ./...                                 # tüm testler, Docker çalışıyor olmalı
 go test ./internal/handlers -run TestHealth   # tek test ya da bir grup
 gofmt -l .                                    # hiçbir şey yazdırmamalı
 go vet ./...
@@ -17,17 +16,18 @@ go run .                                      # sunucu, :8080
 ```
 
 ## Kod kuralları
-- HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, onun PostgreSQL sürücüsü ve testlerde `testcontainers-go`.
-- Route'lar `main.go`'da metotla birlikte kaydedilir: `http.HandleFunc("GET /health", handlers.Health)`. 405'i Go kendisi döner, handler metodu kontrol etmez.
+- HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, PostgreSQL sürücüsü, testlerde `testcontainers-go`.
 - Handler'lar ve store düz fonksiyonlardır; interface ve dependency injection yok.
-- Hatalar `http.Error` ile düz metin döner. Veritabanı hatası log'a yazılır, kullanıcıya gösterilmez.
+- Route'lar `main.go`'da metotla kaydedilir (`"GET /health"`). 405'i Go döner, handler metodu kontrol etmez.
+- Testler handler'ı doğrudan çağırmaz, `health_test.go`'daki `newMux()` üzerinden gider. Yeni route'u hem `main.go`'ya hem oraya ekle.
+- Hatalar `http.Error` ile düz metin döner. Veritabanı hatası yalnızca log'a yazılır.
 - Para kuruş cinsinden tam sayıdır, asla float değil.
-- Testler handler'ı doğrudan çağırmaz, `main.go`'dakiyle aynı desenlerle kurulmuş bir `ServeMux` üzerinden gider (bkz. `health_test.go`). Yoksa 405 test edilmemiş olur.
+- `backend/` dışına kod, hiçbir yere gerçek parola ya da anahtar koyma.
 
 ## Çalışma kuralları
-- Her sürümün sırası: spec → plan → önce başarısız test, sonra kod → curl kontrolü → kullanıcı onayı. Onay gelmeden sonraki sürüme geçme.
-- Kontrol bitince `vibe-shop-db`'yi açık bırak. Kullanıcı kendisi deneyip onay vermeden kapatma.
-- V3'ten itibaren her görev ayrı bir commit olur.
-- Yeni özellikleri `SPEC.md`'ye ekle, ayrı `SPEC-<özellik>.md` dosyası açma.
+- Sürüm sırası: spec → plan → görevler → son kontrol → kullanıcı onayı. Onay gelmeden sonraki sürüme geçme.
+- Her görev: önce başarısız test → kod → testler, `gofmt`, `go vet`, build temiz → curl → sonuçları `tasks/test-log.md`'ye yaz → ayrı commit.
+- `vibe-shop-db`'yi açık bırak. Kullanıcı deneyip onay vermeden kapatma.
+- Yeni özellikleri `SPEC.md`'ye ekle, ayrı `SPEC-<özellik>.md` açma.
 - Tasarım sorularını tek tek ve çoktan seçmeli sor, cevabı bekle. Boşlukları kendin doldurma.
-- Önce sor: başka bir dış kütüphane, yeni tablo, yeni route, klasör yapısında değişiklik.
+- Önce sor: yeni dış kütüphane, yeni tablo, yeni route, klasör yapısında değişiklik.

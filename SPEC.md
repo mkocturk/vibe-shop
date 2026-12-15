@@ -1,6 +1,5 @@
 # Spec: vibe-shop Backend — V4
 
-## Amaç
 Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım büyür:
 
 | Sürüm | Ne | Durum |
@@ -12,33 +11,34 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V5 | Sipariş (sepeti siparişe çevirir) | sonra |
 
 ## API
-Ürün ve sepet adresleri `/api` ile başlar, `/health` başlamaz. V3'teki `/products` adresleri V4'te `/api/products` olur; eskileri `404` döner.
-
 | İstek | Yanıt |
 |---|---|
 | `GET /health` | `200`, düz metin `ok`; veritabanına bakmaz |
-| `GET /api/products` | `200`, tüm ürünler, id sırasıyla JSON dizi |
-| `GET /api/products/{id}` | `200`, tek ürün; id sayı değilse `400`, ürün yoksa `404` |
-| Yanlış metot (ör. `POST /api/products`) | `405` |
+| `GET /api/products` | `200`, tüm ürünler, numara sırasıyla |
+| `GET /api/products/{id}` | `200`, tek ürün |
 | `POST /api/carts` | `201`, yeni boş sepet |
 | `GET /api/carts/{id}` | `200`, sepet |
 | `POST /api/carts/{id}/items`, gövde `{"product_id": 2, "quantity": 1}` | `200`, sepetin son hali; ürün zaten sepetteyse adetler toplanır |
 | `PUT /api/carts/{id}/items/{product_id}`, gövde `{"quantity": 3}` | `200`, sepetin son hali; adet verilen sayı olur |
 | `DELETE /api/carts/{id}/items/{product_id}` | `200`, sepetin son hali; ürün sepetten çıkar |
-| Veritabanına ulaşılamazsa `/health` dışındaki her istek | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
 
-Ürün: `{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL"}`.
-Hata yanıtları düz metindir.
+Hatalar düz metin döner ve sepeti değiştirmez:
 
-Örnek ürünler: 1 Tişört `19999`, 2 Kupa `8990`, 3 Defter `4500`.
+| Durum | Yanıt |
+|---|---|
+| URL'deki numara sayı değil, gövde geçerli JSON değil, adet 1-100 dışında | `400` |
+| Ekleyince sepetteki adet 100'ü geçiyor | `400` |
+| Ürün ya da sepet yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
+| Yanlış metot | `405` |
+| Veritabanına ulaşılamıyor (`/health` hariç) | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
 
-### Fiyat
-- Her tutar iki alanla döner: hesap için kuruş cinsinden tam sayı (`price`), göstermek için hazır metin (`price_text`).
-  `subtotal` ve `total` için de aynıdır.
-- Metin biçimi: kuruş iki hane, binlik ayırıcı nokta, sonda ` TL`. Örnek: `0,05 TL`, `89,90 TL`, `1.999,90 TL`.
-- Veritabanında yalnızca kuruş saklanır, metin yanıt hazırlanırken üretilir.
-- Para birimi yalnızca TL'dir. Fiyatlara KDV dahildir. Kargo ve indirim yok.
-- Fiyat eksi olamaz; veritabanı eksi fiyatı kabul etmez.
+### Ürün ve fiyat
+`{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL"}`
+
+- Her tutar iki alanla döner: hesap için kuruş (`price`), göstermek için metin (`price_text`). Metin biçimi: `1.999,90 TL`.
+- Veritabanında yalnızca kuruş saklanır. Fiyat eksi olamaz.
+- Para birimi TL'dir, KDV dahildir.
+- Örnek ürünler: 1 Tişört `19999`, 2 Kupa `8990`, 3 Defter `4500`.
 
 ### Sepet
 ```json
@@ -55,30 +55,15 @@ Hata yanıtları düz metindir.
   "total": 17980, "total_text": "179,80 TL"
 }
 ```
-- Sepet numarası sıralı sayıdır (1, 2, 3). Giriş yok: numarayı bilen herkes sepeti görür ve değiştirir.
-- Ürünler numara sırasıyla gelir. Boş sepette `items` `[]`, `total` `0`, `total_text` `0,00 TL` olur.
-- `price` tek ürünün güncel fiyatıdır, her seferinde ürünler tablosundan okunur. Ürün sepetteyken fiyatı değişirse sepet
-  yeni fiyatı gösterir, ayrıca haber vermez.
-- `subtotal`, `price × quantity`'dir. `total`, bütün `subtotal`'ların toplamıdır.
+- Sepet numarası sıralıdır (1, 2, 3). Giriş yok: numarayı bilen herkes sepeti görür ve değiştirir.
+- Ürünler numara sırasıyla gelir. Boş sepette `items` `[]`, `total` `0` olur.
+- Sepet her zaman ürünün güncel fiyatını gösterir. Fiyat değişirse haber vermez.
 - Bir üründen sepette en az 1, en fazla 100 tane olabilir.
 
-Sepet hataları (hiçbirinde sepet değişmez):
-
-| Durum | Yanıt |
-|---|---|
-| URL'deki numara sayı değil, gövde geçerli JSON değil, adet 1-100 dışında | `400` |
-| Ekleyince sepetteki adet 100'ü geçiyor | `400` |
-| Sepet yok | `404` |
-| Eklenmek istenen ürün yok | `404` |
-| Değiştirilmek ya da çıkarılmak istenen ürün sepette değil | `404` |
-
 ## Teknoloji
-- Go 1.27, HTTP için yalnızca standart kütüphane.
-- PostgreSQL 17, Docker'da.
-- GORM (`gorm.io/gorm`, `gorm.io/driver/postgres`): tabloyu ve örnek ürünleri sunucu açılırken oluşturur
-  (`AutoMigrate`). Var olan ürünü tekrar eklemez ve değiştirmez.
-- V4'te iki yeni tablo: `carts` (sepet numarası) ve `cart_items` (sepet, ürün, adet). Bir ürün bir sepette tek satırdır.
-- `testcontainers-go` (`modules/postgres` ile): yalnızca testlerde.
+- Go 1.27, standart kütüphane (`net/http`).
+- PostgreSQL 17, Docker'da. Tablolar: `products`, `carts`, `cart_items`.
+- GORM: tabloları ve örnek ürünleri sunucu açılırken oluşturur, var olan ürüne dokunmaz.
 
 ## Çalıştırma
 PostgreSQL'i bir kez kur:
@@ -91,69 +76,35 @@ docker run -d --name vibe-shop-db \
 ```
 Sonra her seferinde:
 ```
-docker start vibe-shop-db      # veritabanını aç (kapatmak için: docker stop vibe-shop-db)
+docker start vibe-shop-db      # kapatmak için: docker stop vibe-shop-db
 cd backend
-go run .                       # sunucuyu aç
+go run .
 curl -i localhost:8080/api/products
 ```
-- Bağlantı adresi `main.go`'da sabit: `postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable`.
-- Parola yok, veritabanına yalnızca bu bilgisayardan erişilir. Yalnızca yerel geliştirme içindir.
-- PostgreSQL kapalıysa sunucu başlamaz, hatayı yazıp çıkar.
-
-## Dosyalar
-```
-backend/
-  main.go                              → veritabanına bağlanır, route'ları kaydeder, sunucuyu açar
-  internal/handlers/health.go          → GET /health
-  internal/handlers/products.go        → GET /api/products, GET /api/products/{id}
-  internal/handlers/carts.go           → sepet istekleri   (V4)
-  internal/handlers/*_test.go          → testler
-  internal/store/products.go           → bağlantı, Product modeli ve ürün fonksiyonları
-  internal/store/carts.go              → sepet modelleri ve fonksiyonları   (V4)
-```
-Store'daki fonksiyonlar:
-```go
-func Open(dsn string) error                     // bağlanır, tabloyu ve örnek ürünleri hazırlar
-func Products() ([]Product, error)
-func ProductByID(id int) (Product, bool, error) // ürün yoksa false
-
-// V4; sepet ya da ürün bulunamazsa ve adet 100'ü geçerse ayırt edilebilen bir hata döner
-func CreateCart() (Cart, error)
-func CartByID(id int) (Cart, error)
-func AddItem(cartID, productID, quantity int) error     // adetleri toplar
-func SetQuantity(cartID, productID, quantity int) error // adedi değiştirir
-func RemoveItem(cartID, productID int) error
-```
+- Yalnızca yerel geliştirme içindir: parola yok, veritabanına yalnızca bu bilgisayardan erişilir.
+- Bağlantı adresi `main.go`'da sabittir. PostgreSQL kapalıysa sunucu hatayı yazıp çıkar.
 
 ## Testler
-`go test ./...` yeterli, Docker çalışıyor olmalı. Testler geçici bir PostgreSQL açar, bitince siler;
-`vibe-shop-db`'yi kullanmaz. Sahte veritabanı (mock) yok. Docker çalışmıyorsa testler başarısız olur, atlanmaz.
-
-Test edilenler: "API" ve "Sepet hataları" tablolarındaki `500` dışındaki her satır. `500` ve açılış hatası curl ile elle denenir.
+`go test ./...` geçici bir PostgreSQL açar (testcontainers), bitince siler; `vibe-shop-db`'yi kullanmaz. Mock yok.
+Docker çalışmıyorsa testler başarısız olur.
+Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve açılış hatası elle denenir.
 
 ## V4 ne zaman biter
-- [ ] `go test ./...` geçer (önce başarısız olduğu görüldü), V3 testleri de geçer, geride container kalmaz.
-- [x] curl: `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
-- [ ] curl ile baştan sona: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (adet 3, toplam `26970`), adedi 1 yap (toplam `8990`), Kupa'yı çıkar (sepet boş).
-- [ ] Ürünlerde ve sepette fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
-- [ ] curl ile hatalar: "Sepet hataları" tablosundaki her satır beklenen kodu döner.
+- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [x] `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
+- [ ] curl: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (`26970`), adedi 1 yap (`8990`), Kupa'yı çıkar (boş).
+- [ ] curl: hata tablosundaki her satır beklenen kodu döner.
+- [ ] Fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
 - [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
-- [ ] Sunucu çalışırken PostgreSQL kapatılınca sepet istekleri `500`, `/health` `200`; yeniden açılınca düzelir.
-- [ ] `gofmt`, `go vet` ve build temiz; sonuçlar `tasks/test-log.md`'ye yazıldı.
-- [ ] Kullanıcı, veritabanı açıkken kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
-
-## Sınırlar
-- **Önce sor:** başka bir dış kütüphane, yeni tablo, yeni route, klasör yapısında değişiklik.
-- **Asla:** fiyatı ondalık sayıyla tutmak, `backend/` dışına kod koymak, gerçek parola ya da anahtar eklemek.
+- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sepet `500`, `/health` `200`; yeniden açılınca düzelir.
+- [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## Şimdilik yok
-- Web arayüzü, giriş, ödeme, stok.
-- Kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
+- Web arayüzü, giriş, ödeme, stok, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Ürün ekleme/silme/güncelleme, arama, kategori, sayfalama.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
 - Canlıya alma, zaman aşımı ayarları, CI, GitHub'a gönderme.
 
-## Sonraki sürümler için kararlar
-- V5: ödeme yok; sipariş yalnızca kaydedilir.
-- Siparişin nerede tutulacağı, fiyatın sipariş anında sabitlenmesi ve diğer ayrıntılar, sırası gelince sorulacak.
-- Canlıya almadan önce: sıralı sepet numarası tahmin edilebilir, değiştirilmeli.
+## Sonrası için
+- V5: ödeme yok, sipariş yalnızca kaydedilir. Siparişin nerede tutulacağı, fiyatın sabitlenmesi ve diğer ayrıntılar sırası gelince sorulacak.
+- Canlıya almadan önce sepet numarası tahmin edilemez hale getirilmeli.
