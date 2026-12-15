@@ -192,3 +192,25 @@ Görev 7'nin kodu doğruydu, testi eksikti.
 
 **`vibe-shop-db`'deki eski tablo:** sunucu açılınca `CHECK (price >= 0)` kuralı eklendi. Eksi fiyat denemesi reddedildi
 (`violates check constraint "chk_products_price"`). Üç ürün ve 4 numaralı sepet değişmedi.
+
+## 2026-12-15 · V4 · Ek kurallar: gövde boyutu ve `product_id`
+
+**`go test`, kod yazılmadan önce:** beklendiği gibi başarısız.
+```
+--- FAIL: TestCartItemPOSTErrorsLeaveCartUnchanged
+    {"quantity": 1}: status = 404, want 400
+    {"product_id": 0, "quantity": 1}: status = 404, want 400
+    {"product_id": -1, "quantity": 1}: status = 404, want 400
+    1 MB'tan büyük gövde: status = 200, want 400
+```
+
+**`go test -race ./...`, sonra:** 24 testin 24'ü geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (16:59, `go run .`, `vibe-shop-db` ile), `POST /api/carts/5/items`:
+
+| Gövde | Sonuç |
+|---|---|
+| `product_id` yok ya da `0` | `400`, `product_id is missing or invalid` |
+| 1 MB'tan büyük | `400`, `invalid or too large JSON body` |
+| `product_id` `999` | `404`, `product not found` |
+| Geçerli | `200`, Kupa adet 1 |

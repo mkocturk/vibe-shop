@@ -56,9 +56,13 @@ func AddCartItem(w http.ResponseWriter, r *http.Request) {
 		ProductID int `json:"product_id"`
 		Quantity  int `json:"quantity"`
 	}
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20)) // 1 MB
 	if err != nil || json.Unmarshal(body, &item) != nil {
-		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		http.Error(w, "invalid or too large JSON body", http.StatusBadRequest)
+		return
+	}
+	if item.ProductID < 1 {
+		http.Error(w, "product_id is missing or invalid", http.StatusBadRequest)
 		return
 	}
 	if item.Quantity < 1 || item.Quantity > store.MaxQuantity {

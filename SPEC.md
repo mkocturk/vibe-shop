@@ -26,7 +26,8 @@ Hatalar düz metin döner ve sepeti değiştirmez:
 
 | Durum | Yanıt |
 |---|---|
-| URL'deki numara sayı değil, gövde geçerli JSON değil, adet 1-100 dışında | `400` |
+| URL'deki numara sayı değil, gövde geçerli JSON değil ya da 1 MB'tan büyük | `400` |
+| `product_id` yazılmamış ya da 1'den küçük, adet 1-100 dışında | `400` |
 | Ekleyince sepetteki adet 100'ü geçiyor | `400` |
 | Ürün ya da sepet yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Yanlış metot | `405` |

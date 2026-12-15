@@ -200,11 +200,15 @@ func TestCartItemPOSTErrorsLeaveCartUnchanged(t *testing.T) {
 		{`{"product_id": 2, "quantity": 101}`, http.StatusBadRequest},
 		{`{"product_id": 2, "quantity": 1.5}`, http.StatusBadRequest},
 		{`{"product_id": 2, "quantity": "1"}`, http.StatusBadRequest},
+		{`{"quantity": 1}`, http.StatusBadRequest},
+		{`{"product_id": 0, "quantity": 1}`, http.StatusBadRequest},
+		{`{"product_id": -1, "quantity": 1}`, http.StatusBadRequest},
+		{`{"product_id": 2, "quantity": 1, "note": "` + strings.Repeat("a", 1<<20) + `"}`, http.StatusBadRequest}, // over 1 MB
 		{`{"product_id": 999, "quantity": 1}`, http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		if rec := addItem(id, tt.body); rec.Code != tt.want {
-			t.Errorf("%q: status = %d, want %d", tt.body, rec.Code, tt.want)
+			t.Errorf("%.60q: status = %d, want %d", tt.body, rec.Code, tt.want)
 		}
 	}
 	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
