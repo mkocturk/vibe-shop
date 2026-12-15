@@ -25,7 +25,7 @@ Görev 4, Görev 3'teki bağlantıyı ve `Product` modelini kullanır; sıra de�
 - `health_test.go` içindeki `newMux()` genişletilir, ikinci bir yardımcı yazılmaz.
 
 ## Görevler
-- [ ] Görev 3: `GET /products`, tüm ürünler
+- [x] Görev 3: `GET /products`, tüm ürünler
 - [ ] Görev 4: `GET /products/{id}`, tek ürün
 - [ ] Kontrol: V3 tamam
 

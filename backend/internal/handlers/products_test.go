@@ -1,0 +1,84 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"vibe-shop/internal/store"
+)
+
+var testDSN string
+
+// TestMain starts one temporary PostgreSQL that every test in this package shares.
+func TestMain(m *testing.M) {
+	ctx := context.Background()
+	db, err := postgres.Run(ctx, "postgres:17", postgres.BasicWaitStrategies())
+	if err != nil {
+		log.Fatalf("start test database (is Docker running?): %v", err)
+	}
+	defer testcontainers.TerminateContainer(db)
+
+	testDSN, err = db.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		log.Panic(err)
+	}
+	if err := store.Open(testDSN); err != nil {
+		log.Panic(err)
+	}
+	m.Run()
+}
+
+var wantProducts = []store.Product{
+	{ID: 1, Name: "Tişört", Price: 19999},
+	{ID: 2, Name: "Kupa", Price: 8990},
+	{ID: 3, Name: "Defter", Price: 4500},
+}
+
+func TestProductsGETReturnsAllProducts(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", got, "application/json")
+	}
+	var got []store.Product
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body %q is not a JSON product list: %v", rec.Body, err)
+	}
+	if !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, want %v", got, wantProducts)
+	}
+}
+
+func TestProductsPOSTReturnsMethodNotAllowed(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/products", nil))
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
+
+func TestOpenTwiceKeepsThreeProducts(t *testing.T) {
+	if err := store.Open(testDSN); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Products()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, want %v", got, wantProducts)
+	}
+}

@@ -5,10 +5,18 @@ import (
 	"net/http"
 
 	"vibe-shop/internal/handlers"
+	"vibe-shop/internal/store"
 )
 
+// Local development only: no password, and the database listens on 127.0.0.1 only.
+const dsn = "postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
+
 func main() {
+	if err := store.Open(dsn); err != nil {
+		log.Fatalf("open database: %v", err)
+	}
 	http.HandleFunc("GET /health", handlers.Health)
+	http.HandleFunc("GET /products", handlers.ListProducts)
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

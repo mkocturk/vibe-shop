@@ -6,10 +6,11 @@ import (
 	"testing"
 )
 
-// newMux registers Health the same way main.go does, so method routing is exercised too.
+// newMux registers the routes the same way main.go does, so method routing is exercised too.
 func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", Health)
+	mux.HandleFunc("GET /products", ListProducts)
 	return mux
 }
 

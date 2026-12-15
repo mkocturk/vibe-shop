@@ -9,16 +9,16 @@ Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 `vibe-shop-db`'yi kur, GORM ile bağlan, tabloyu ve üç ürünü hazırla, listeyi JSON olarak dön.
 
 **Kabul:**
-- [ ] `GET /products` → `200`, `application/json`, üç ürün id sırasıyla, doğru ad ve fiyatla
-- [ ] `POST /products` → `405`; `/health` testleri hâlâ geçiyor
-- [ ] Sunucu iki kez açılınca ürün sayısı yine üç
+- [x] `GET /products` → `200`, `application/json`, üç ürün id sırasıyla, doğru ad ve fiyatla
+- [x] `POST /products` → `405`; `/health` testleri hâlâ geçiyor
+- [x] Sunucu iki kez açılınca ürün sayısı yine üç
 
 **Doğrulama:**
-- [ ] Testin önce başarısız olduğu görüldü
-- [ ] `go test ./...` geçti, `vibe-shop-db` gerekmedi, geride test container'ı kalmadı
-- [ ] `gofmt -l .`, `go vet ./...`, `go build -o /dev/null .` temiz
-- [ ] `go run .` + `curl -i localhost:8080/products`
-- [ ] Commit atıldı
+- [x] Testin önce başarısız olduğu görüldü
+- [x] `go test ./...` geçti, `vibe-shop-db` gerekmedi, geride test container'ı kalmadı
+- [x] `gofmt -l .`, `go vet ./...`, `go build -o /dev/null .` temiz
+- [x] `go run .` + `curl -i localhost:8080/products`
+- [x] Commit atıldı
 
 **Bağımlılık:** yok
 **Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,

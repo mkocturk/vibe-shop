@@ -7,7 +7,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 |---|---|---|
 | V1 | Boş iskelet, 8080'de sunucu | tamam |
 | V2 | `GET /health` | tamam |
-| **V3** | **Ürünleri PostgreSQL'den okuma** | **spec yazıldı, kod yok** |
+| **V3** | **Ürünleri PostgreSQL'den okuma** | **yapılıyor: `GET /products` tamam** |
 | V4 | Sepet | sonra |
 | V5 | Sipariş (sepeti siparişe çevirir) | sonra |
 
