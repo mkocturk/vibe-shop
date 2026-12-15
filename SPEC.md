@@ -7,7 +7,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V1 | Boş iskelet, 8080'de sunucu | tamam |
 | V2 | `GET /health` | tamam |
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
-| **V4** | **Sepet** | **kullanıcı onayı bekliyor** |
+| V4 | Sepet | tamam |
 | V5 | Sipariş (sepeti siparişe çevirir) | sonra |
 
 ## API
@@ -98,7 +98,7 @@ Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve a�
 - [x] Fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
 - [x] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
 - [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sepet `500`, `/health` `200`; yeniden açılınca düzelir.
-- [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
+- [x] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## Şimdilik yok
 - Web arayüzü, giriş, ödeme, stok, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.

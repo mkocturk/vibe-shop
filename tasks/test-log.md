@@ -268,3 +268,7 @@ Hatalardan sonra sepet yine 3 Kupa, `269,70 TL`. Sunucu kapatılıp açılınca 
 | | `GET /api/products/1` | `200` |
 
 Asıl hata yalnızca sunucu log'una yazıldı. `vibe-shop-db` açık bırakıldı, ürünler ve sepetler yerinde.
+
+## 2026-12-16 · V4 · Kullanıcı onayı
+
+Kullanıcı sepeti kendisi denedi ve "geçti" dedi. V4 tamam, `vibe-shop-db` bundan sonra durduruldu.

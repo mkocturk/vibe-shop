@@ -9,7 +9,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 7: sepete ürün ekle
 - [x] Görev 8: fiyat metni, ara toplam, eksi fiyat kuralı
 - [x] Görev 9: adet değiştir ve ürün çıkar
-- [ ] Son kontrol: V4 tamam
+- [x] Son kontrol: V4 tamam
 
 ## Görev 9: adet değiştir ve ürün çıkar
 
@@ -24,4 +24,4 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 **Dosyalar:** `store/carts.go`, `handlers/carts.go`, `handlers/carts_test.go`, `handlers/health_test.go`, `main.go`
 
 ## Son kontrol
-- [ ] SPEC.md'deki "V4 ne zaman biter" listesinin hepsi işaretlendi
+- [x] SPEC.md'deki "V4 ne zaman biter" listesinin hepsi işaretlendi
