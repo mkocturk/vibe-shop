@@ -168,7 +168,7 @@ Hatalardan sonra `GET /api/carts/4` yine Tişört 1, Kupa 3, toplam `46969`: sep
 
 ## 2026-12-15 · V4 · Görev 8: fiyatlar spec'e uyduruldu
 
-**`go test`, kod yazılmadan önce:** 24 testin 13'ü beklendiği gibi başarısız (birkaç örnek).
+**`go test`, kod yazılmadan önce:** 24 testin 14'ü beklendiği gibi başarısız (birkaç örnek).
 ```
 --- FAIL: TestFormatTL                            formatTL(199990) = "", want "1.999,90 TL"
 --- FAIL: TestProductGETReturnsProduct            product = {1 Tişört 19999 }, want {1 Tişört 19999 199,99 TL}
