@@ -10,6 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
 	"vibe-shop/internal/store"
 )
 
@@ -47,7 +50,7 @@ func TestCartPOSTOpensEmptyCart(t *testing.T) {
 		t.Errorf("id = %d, want a positive number", cart.ID)
 	}
 	// The raw text is compared because items must be [], not null.
-	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0}`+"\n", cart.ID); rec.Body.String() != want {
+	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0,"total_text":"0,00 TL"}`+"\n", cart.ID); rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -69,7 +72,7 @@ func TestCartGETReturnsCart(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0}`+"\n", id); rec.Body.String() != want {
+	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0,"total_text":"0,00 TL"}`+"\n", id); rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -128,7 +131,7 @@ func TestCartItemPOSTReturnsUpdatedCart(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	want := fmt.Sprintf(`{"id":%d,"items":[{"product_id":2,"name":"Kupa","price":8990,"quantity":2}],"total":17980}`+"\n", id)
+	want := fmt.Sprintf(`{"id":%d,"items":[{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"}],"total":17980,"total_text":"179,80 TL"}`+"\n", id)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -139,7 +142,7 @@ func TestCartItemPOSTSameProductAddsQuantities(t *testing.T) {
 	addItem(id, `{"product_id": 2, "quantity": 2}`)
 	addItem(id, `{"product_id": 2, "quantity": 1}`)
 
-	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, Quantity: 3}}, 26970)
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 3, Subtotal: 26970, SubtotalText: "269,70 TL"}}, 26970)
 }
 
 func TestCartItemsAreOrderedByProductAndKeptPerCart(t *testing.T) {
@@ -149,8 +152,8 @@ func TestCartItemsAreOrderedByProductAndKeptPerCart(t *testing.T) {
 	addItem(other, `{"product_id": 2, "quantity": 1}`)
 
 	checkCart(t, id, []store.CartItem{
-		{ProductID: 1, Name: "Tişört", Price: 19999, Quantity: 1},
-		{ProductID: 3, Name: "Defter", Price: 4500, Quantity: 2},
+		{ProductID: 1, Name: "Tişört", Price: 19999, PriceText: "199,99 TL", Quantity: 1, Subtotal: 19999, SubtotalText: "199,99 TL"},
+		{ProductID: 3, Name: "Defter", Price: 4500, PriceText: "45,00 TL", Quantity: 2, Subtotal: 9000, SubtotalText: "90,00 TL"},
 	}, 28999)
 }
 
@@ -162,7 +165,7 @@ func TestCartItemPOSTAtTheSameTimeLosesNothing(t *testing.T) {
 	}
 	wg.Wait()
 
-	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, Quantity: 20}}, 179800)
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 20, Subtotal: 179800, SubtotalText: "1.798,00 TL"}}, 179800)
 }
 
 func TestCartItemPOSTAllowsUpTo100(t *testing.T) {
@@ -172,12 +175,12 @@ func TestCartItemPOSTAllowsUpTo100(t *testing.T) {
 	if rec := addItem(id, `{"product_id": 2, "quantity": 2}`); rec.Code != http.StatusBadRequest {
 		t.Errorf("99 + 2: status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, Quantity: 99}}, 890010)
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 99, Subtotal: 890010, SubtotalText: "8.900,10 TL"}}, 890010)
 
 	if rec := addItem(id, `{"product_id": 2, "quantity": 1}`); rec.Code != http.StatusOK {
 		t.Errorf("99 + 1: status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, Quantity: 100}}, 899000)
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 100, Subtotal: 899000, SubtotalText: "8.990,00 TL"}}, 899000)
 }
 
 func TestCartItemPOSTErrorsLeaveCartUnchanged(t *testing.T) {
@@ -204,7 +207,7 @@ func TestCartItemPOSTErrorsLeaveCartUnchanged(t *testing.T) {
 			t.Errorf("%q: status = %d, want %d", tt.body, rec.Code, tt.want)
 		}
 	}
-	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, Quantity: 1}}, 8990)
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
 }
 
 func TestCartItemPOSTUnknownCart(t *testing.T) {
@@ -215,5 +218,37 @@ func TestCartItemPOSTUnknownCart(t *testing.T) {
 	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/carts/abc/items", strings.NewReader(`{"product_id": 2, "quantity": 1}`)))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("non-numeric cart: status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+// setPrice changes a product's price directly in the test database, since the API cannot.
+func setPrice(t *testing.T, productID, price int) error {
+	t.Helper()
+	db, err := gorm.Open(postgres.Open(testDSN), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conn, err := db.DB(); err == nil {
+		defer conn.Close()
+	}
+	return db.Exec("UPDATE products SET price = ? WHERE id = ?", price, productID).Error
+}
+
+func TestCartShowsNewPriceAfterPriceChange(t *testing.T) {
+	id := openCart(t)
+	addItem(id, `{"product_id": 2, "quantity": 2}`)
+
+	t.Cleanup(func() { setPrice(t, 2, 8990) })
+	if err := setPrice(t, 2, 9990); err != nil {
+		t.Fatal(err)
+	}
+
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 9990, PriceText: "99,90 TL", Quantity: 2, Subtotal: 19980, SubtotalText: "199,80 TL"}}, 19980)
+}
+
+func TestDatabaseRejectsNegativePrice(t *testing.T) {
+	t.Cleanup(func() { setPrice(t, 3, 4500) })
+	if err := setPrice(t, 3, -1); err == nil {
+		t.Error("price -1 was accepted")
 	}
 }

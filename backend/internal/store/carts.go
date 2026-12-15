@@ -11,19 +11,24 @@ var (
 	ErrTooMany         = errors.New("a cart can hold at most 100 of one product")
 )
 
-// Cart is one row of the carts table. Only the id is stored; Items and Total are filled in when the cart is read.
+// Cart is one row of the carts table. Only the id is stored; the rest is filled in when the cart is read.
 type Cart struct {
 	ID    int        `json:"id" gorm:"primaryKey"`
 	Items []CartItem `json:"items" gorm:"-"`
 	Total int        `json:"total" gorm:"-"`
+
+	TotalText string `json:"total_text" gorm:"-"`
 }
 
-// CartItem is one product in a cart. Price is the current price of a single product, in kuruş.
+// CartItem is one product in a cart. Price is the current price of a single product; amounts are in kuruş.
 type CartItem struct {
-	ProductID int    `json:"product_id"`
-	Name      string `json:"name"`
-	Price     int    `json:"price"`
-	Quantity  int    `json:"quantity"`
+	ProductID    int    `json:"product_id"`
+	Name         string `json:"name"`
+	Price        int    `json:"price"`
+	PriceText    string `json:"price_text"`
+	Quantity     int    `json:"quantity"`
+	Subtotal     int    `json:"subtotal"`
+	SubtotalText string `json:"subtotal_text"`
 }
 
 // cartItemRow is one row of the cart_items table. A product has at most one row per cart.
@@ -39,7 +44,7 @@ func (cartItemRow) TableName() string { return "cart_items" }
 
 // CreateCart opens a new empty cart.
 func CreateCart() (Cart, error) {
-	cart := Cart{Items: []CartItem{}}
+	cart := Cart{Items: []CartItem{}, TotalText: formatTL(0)}
 	err := db.Create(&cart).Error
 	return cart, err
 }
@@ -63,9 +68,14 @@ func CartByID(id int) (Cart, error) {
 	if err != nil {
 		return Cart{}, err
 	}
-	for _, item := range cart.Items {
-		cart.Total += item.Price * item.Quantity
+	for i := range cart.Items {
+		item := &cart.Items[i]
+		item.PriceText = formatTL(item.Price)
+		item.Subtotal = item.Price * item.Quantity
+		item.SubtotalText = formatTL(item.Subtotal)
+		cart.Total += item.Subtotal
 	}
+	cart.TotalText = formatTL(cart.Total)
 	return cart, nil
 }
 

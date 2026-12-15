@@ -51,14 +51,14 @@ Her görevin doğrulaması aynı:
 ## Görev 8: Fiyatları spec'e uydur
 
 **Kabul:**
-- [ ] `/api/products` ve `/api/products/1` yanıtında `price` yanında `price_text` var (`199,99 TL`)
-- [ ] Sepette her üründe `price_text`, `subtotal`, `subtotal_text`; sepette `total_text`; boş sepette `0,00 TL`
-- [ ] Metin biçimi doğru: `0,05 TL`, `89,90 TL`, `1.999,90 TL`, `1.234.567,89 TL`
-- [ ] Ürün sepetteyken fiyatı değişince sepet yeni fiyatı ve toplamı gösterir (Görev 7'de atlanan test)
-- [ ] Veritabanı eksi fiyatı kabul etmez, `vibe-shop-db`'deki var olan tabloda da
+- [x] `/api/products` ve `/api/products/1` yanıtında `price` yanında `price_text` var (`199,99 TL`)
+- [x] Sepette her üründe `price_text`, `subtotal`, `subtotal_text`; sepette `total_text`; boş sepette `0,00 TL`
+- [x] Metin biçimi doğru: `0,05 TL`, `89,90 TL`, `1.999,90 TL`, `1.234.567,89 TL`
+- [x] Ürün sepetteyken fiyatı değişince sepet yeni fiyatı ve toplamı gösterir (Görev 7'de atlanan test)
+- [x] Veritabanı eksi fiyatı kabul etmez, `vibe-shop-db`'deki var olan tabloda da
 
 **Doğrulama:**
-- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+- [x] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
 **Bağımlılık:** Görev 7
 **Dosyalar:** `internal/store/products.go`, `internal/store/carts.go`, `internal/handlers/products_test.go`,

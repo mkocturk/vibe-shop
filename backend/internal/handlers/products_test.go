@@ -37,9 +37,9 @@ func TestMain(m *testing.M) {
 }
 
 var wantProducts = []store.Product{
-	{ID: 1, Name: "Tişört", Price: 19999},
-	{ID: 2, Name: "Kupa", Price: 8990},
-	{ID: 3, Name: "Defter", Price: 4500},
+	{ID: 1, Name: "Tişört", Price: 19999, PriceText: "199,99 TL"},
+	{ID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL"},
+	{ID: 3, Name: "Defter", Price: 4500, PriceText: "45,00 TL"},
 }
 
 func TestProductsGETReturnsAllProducts(t *testing.T) {

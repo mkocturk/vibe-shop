@@ -165,3 +165,30 @@ Eşzamanlı testte aynı sepete aynı anda 20 ekleme yapıldı, adet 20 oldu.
 | `/abc/items` | `400`, `invalid cart id` |
 
 Hatalardan sonra `GET /api/carts/4` yine Tişört 1, Kupa 3, toplam `46969`: sepet değişmedi.
+
+## 2026-12-15 · V4 · Görev 8: fiyatlar spec'e uyduruldu
+
+**`go test`, kod yazılmadan önce:** 24 testin 13'ü beklendiği gibi başarısız (birkaç örnek).
+```
+--- FAIL: TestFormatTL                            formatTL(199990) = "", want "1.999,90 TL"
+--- FAIL: TestProductGETReturnsProduct            product = {1 Tişört 19999 }, want {1 Tişört 19999 199,99 TL}
+--- FAIL: TestCartGETReturnsCart                  "total_text":"", want "total_text":"0,00 TL"
+--- FAIL: TestCartShowsNewPriceAfterPriceChange   items = [{2 Kupa 9990  2 0 }], want [{2 Kupa 9990 99,90 TL 2 19980 199,80 TL}]
+--- FAIL: TestDatabaseRejectsNegativePrice        price -1 was accepted
+```
+Fiyat değişimi testinde sepet yeni fiyatı (`9990`) zaten gösteriyordu, eksik olan yalnızca yeni alanlardı:
+Görev 7'nin kodu doğruydu, testi eksikti.
+
+**`go test -race ./...`, sonra:** 24 testin 24'ü geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl** (16:50, `go run .`, `vibe-shop-db` ile):
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/products` | `200`, fiyatlar `199,99 TL`, `89,90 TL`, `45,00 TL` |
+| `GET /api/products/1` | `200`, `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL"}` |
+| `GET /api/carts/1` (boş) | `200`, `{"id":1,"items":[],"total":0,"total_text":"0,00 TL"}` |
+| `GET /api/carts/4` | `200`, Tişört 1 → `199,99 TL`, Kupa 3 → `269,70 TL`, toplam `46969`, `469,69 TL` |
+
+**`vibe-shop-db`'deki eski tablo:** sunucu açılınca `CHECK (price >= 0)` kuralı eklendi. Eksi fiyat denemesi reddedildi
+(`violates check constraint "chk_products_price"`). Üç ürün ve 4 numaralı sepet değişmedi.

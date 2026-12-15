@@ -39,7 +39,7 @@ Görev 5: /api adresleri
 - [x] Görev 5: Ürün adreslerini `/api` altına taşı
 - [x] Görev 6: Sepet aç ve gör
 - [x] Görev 7: Sepete ürün ekle
-- [ ] Görev 8: Fiyatları spec'e uydur
+- [x] Görev 8: Fiyatları spec'e uydur
 - [ ] Görev 9: Adet değiştir ve ürün çıkar
 - [ ] Kontrol: V4 tamam
 
