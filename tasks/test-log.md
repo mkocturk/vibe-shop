@@ -132,3 +132,36 @@ Kontrolden sonra `vibe-shop-db` açık bırakıldı, tabloda yine 3 ürün var.
 | `GET /api/carts`, `DELETE /api/carts/1` | `405` |
 | Sunucu kapatılıp açıldıktan sonra `GET /api/carts/1` ve `/2` | `200`, sepetler yerinde |
 | `GET /api/products` | `200`, üç ürün hâlâ yerinde |
+
+## 2026-12-15 · V4 · Görev 7: sepete ürün ekle
+
+**`go test`, kod yazılmadan önce:** yedi yeni testin yedisi de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestCartItemPOSTReturnsUpdatedCart               body = "", want {"id":5,"items":[{"product_id":2,...
+--- FAIL: TestCartItemPOSTSameProductAddsQuantities        items = [], want [{2 Kupa 8990 3}]
+--- FAIL: TestCartItemsAreOrderedByProductAndKeptPerCart   total = 0, want 28999
+--- FAIL: TestCartItemPOSTAtTheSameTimeLosesNothing        items = [], want [{2 Kupa 8990 20}]
+--- FAIL: TestCartItemPOSTAllowsUpTo100                    99 + 2: status = 200, want 400
+--- FAIL: TestCartItemPOSTErrorsLeaveCartUnchanged         "not json": status = 200, want 400
+--- FAIL: TestCartItemPOSTUnknownCart                      missing cart: status = 200, want 404
+```
+
+**`go test -race ./...`, sonra:** 21 testin 21'i geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+Eşzamanlı testte aynı sepete aynı anda 20 ekleme yapıldı, adet 20 oldu.
+
+**curl** (16:43, `go run .`, `vibe-shop-db` ile). `POST /api/carts` 4 numaralı sepeti açtı, sonra sırayla
+`POST /api/carts/4/items`:
+
+| Gövde | Sonuç |
+|---|---|
+| `{"product_id": 2, "quantity": 2}` | `200`, Kupa adet 2, toplam `17980` |
+| `{"product_id": 2, "quantity": 1}` | `200`, tek satır, Kupa adet 3, toplam `26970` |
+| `{"product_id": 1, "quantity": 1}` | `200`, önce Tişört sonra Kupa, toplam `46969` |
+| `{"product_id": 2, "quantity": 98}` (3 + 98) | `400`, `a cart can hold at most 100 of one product` |
+| adet `0` ve `101` | `400`, `quantity must be between 1 and 100` |
+| `bozuk` | `400`, `invalid JSON body` |
+| `{"product_id": 999, "quantity": 1}` | `404`, `product not found` |
+| Olmayan sepet (`/999999/items`) | `404`, `cart not found` |
+| `/abc/items` | `400`, `invalid cart id` |
+
+Hatalardan sonra `GET /api/carts/4` yine Tişört 1, Kupa 3, toplam `46969`: sepet değişmedi.

@@ -37,13 +37,13 @@ Her görevin doğrulaması aynı:
 ## Görev 7: Sepete ürün ekle
 
 **Kabul:**
-- [ ] `POST /api/carts/N/items` → `200`, sepetin son hali: ad, fiyat, adet, doğru toplam; ürünler numara sırasıyla
-- [ ] 2 Kupa + 1 Kupa → tek satır, adet 3, toplam `26970`; aynı anda gelen eklemelerde adet kaybolmaz
-- [ ] Bozuk JSON, adet 0, -1, 101 ya da eksik → `400`; toplam adet 100'ü geçerse → `400`; olmayan sepet ya da ürün → `404`;
+- [x] `POST /api/carts/N/items` → `200`, sepetin son hali: ad, fiyat, adet, doğru toplam; ürünler numara sırasıyla
+- [x] 2 Kupa + 1 Kupa → tek satır, adet 3, toplam `26970`; aynı anda gelen eklemelerde adet kaybolmaz
+- [x] Bozuk JSON, adet 0, -1, 101 ya da eksik → `400`; toplam adet 100'ü geçerse → `400`; olmayan sepet ya da ürün → `404`;
       hatalarda sepet değişmez
 
 **Doğrulama:**
-- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+- [x] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
 **Bağımlılık:** Görev 6
 **Dosyalar:** Görev 6'dakilerle aynı

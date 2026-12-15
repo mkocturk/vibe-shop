@@ -20,6 +20,7 @@ func main() {
 	http.HandleFunc("GET /api/products/{id}", handlers.GetProduct)
 	http.HandleFunc("POST /api/carts", handlers.CreateCart)
 	http.HandleFunc("GET /api/carts/{id}", handlers.GetCart)
+	http.HandleFunc("POST /api/carts/{id}/items", handlers.AddCartItem)
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

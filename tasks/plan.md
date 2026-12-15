@@ -33,7 +33,7 @@ Görev 5: /api adresleri
 ## Görevler
 - [x] Görev 5: Ürün adreslerini `/api` altına taşı
 - [x] Görev 6: Sepet aç ve gör
-- [ ] Görev 7: Sepete ürün ekle
+- [x] Görev 7: Sepete ürün ekle
 - [ ] Görev 8: Adet değiştir ve ürün çıkar
 - [ ] Kontrol: V4 tamam
 

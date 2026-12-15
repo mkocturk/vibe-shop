@@ -22,7 +22,7 @@ func Open(dsn string) error {
 	if err != nil {
 		return err
 	}
-	if err := conn.AutoMigrate(&Product{}, &Cart{}); err != nil {
+	if err := conn.AutoMigrate(&Product{}, &Cart{}, &cartItemRow{}); err != nil {
 		return err
 	}
 	samples := []Product{

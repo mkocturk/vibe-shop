@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -30,8 +31,10 @@ func GetCart(w http.ResponseWriter, r *http.Request) {
 // respondCart writes the cart as JSON, or the error response that matches err.
 func respondCart(w http.ResponseWriter, status int, cart store.Cart, err error) {
 	switch {
-	case errors.Is(err, store.ErrCartNotFound):
+	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrProductNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
+	case errors.Is(err, store.ErrTooMany):
+		http.Error(w, err.Error(), http.StatusBadRequest)
 	case err != nil:
 		log.Printf("cart: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -40,4 +43,32 @@ func respondCart(w http.ResponseWriter, status int, cart store.Cart, err error) 
 		w.WriteHeader(status)
 		json.NewEncoder(w).Encode(cart)
 	}
+}
+
+// AddCartItem adds a product to the cart and returns the updated cart.
+func AddCartItem(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "invalid cart id", http.StatusBadRequest)
+		return
+	}
+	var item struct {
+		ProductID int `json:"product_id"`
+		Quantity  int `json:"quantity"`
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil || json.Unmarshal(body, &item) != nil {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if item.Quantity < 1 || item.Quantity > store.MaxQuantity {
+		http.Error(w, "quantity must be between 1 and 100", http.StatusBadRequest)
+		return
+	}
+	if err := store.AddItem(id, item.ProductID, item.Quantity); err != nil {
+		respondCart(w, 0, store.Cart{}, err)
+		return
+	}
+	cart, err := store.CartByID(id)
+	respondCart(w, http.StatusOK, cart, err)
 }
