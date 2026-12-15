@@ -27,24 +27,39 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | `DELETE /api/carts/{id}/items/{product_id}` | `200`, sepetin son hali; ürün sepetten çıkar |
 | Veritabanına ulaşılamazsa `/health` dışındaki her istek | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
 
-Ürün: `{"id": 1, "name": "Tişört", "price": 19999}`. `price` kuruş cinsinden tam sayıdır (199,99 TL).
+Ürün: `{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL"}`.
 Hata yanıtları düz metindir.
 
 Örnek ürünler: 1 Tişört `19999`, 2 Kupa `8990`, 3 Defter `4500`.
+
+### Fiyat
+- Her tutar iki alanla döner: hesap için kuruş cinsinden tam sayı (`price`), göstermek için hazır metin (`price_text`).
+  `subtotal` ve `total` için de aynıdır.
+- Metin biçimi: kuruş iki hane, binlik ayırıcı nokta, sonda ` TL`. Örnek: `0,05 TL`, `89,90 TL`, `1.999,90 TL`.
+- Veritabanında yalnızca kuruş saklanır, metin yanıt hazırlanırken üretilir.
+- Para birimi yalnızca TL'dir. Fiyatlara KDV dahildir. Kargo ve indirim yok.
+- Fiyat eksi olamaz; veritabanı eksi fiyatı kabul etmez.
 
 ### Sepet
 ```json
 {
   "id": 1,
   "items": [
-    {"product_id": 2, "name": "Kupa", "price": 8990, "quantity": 2}
+    {
+      "product_id": 2, "name": "Kupa",
+      "price": 8990, "price_text": "89,90 TL",
+      "quantity": 2,
+      "subtotal": 17980, "subtotal_text": "179,80 TL"
+    }
   ],
-  "total": 17980
+  "total": 17980, "total_text": "179,80 TL"
 }
 ```
 - Sepet numarası sıralı sayıdır (1, 2, 3). Giriş yok: numarayı bilen herkes sepeti görür ve değiştirir.
-- Ürünler numara sırasıyla gelir. Boş sepette `items` `[]`, `total` `0` olur.
-- `price` tek ürünün güncel fiyatıdır, her seferinde ürünler tablosundan okunur. `total`, `price × quantity` toplamıdır. İkisi de kuruştur.
+- Ürünler numara sırasıyla gelir. Boş sepette `items` `[]`, `total` `0`, `total_text` `0,00 TL` olur.
+- `price` tek ürünün güncel fiyatıdır, her seferinde ürünler tablosundan okunur. Ürün sepetteyken fiyatı değişirse sepet
+  yeni fiyatı gösterir, ayrıca haber vermez.
+- `subtotal`, `price × quantity`'dir. `total`, bütün `subtotal`'ların toplamıdır.
 - Bir üründen sepette en az 1, en fazla 100 tane olabilir.
 
 Sepet hataları (hiçbirinde sepet değişmez):
@@ -120,6 +135,7 @@ Test edilenler: "API" ve "Sepet hataları" tablolarındaki `500` dışındaki he
 - [ ] `go test ./...` geçer (önce başarısız olduğu görüldü), V3 testleri de geçer, geride container kalmaz.
 - [x] curl: `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
 - [ ] curl ile baştan sona: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (adet 3, toplam `26970`), adedi 1 yap (toplam `8990`), Kupa'yı çıkar (sepet boş).
+- [ ] Ürünlerde ve sepette fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
 - [ ] curl ile hatalar: "Sepet hataları" tablosundaki her satır beklenen kodu döner.
 - [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
 - [ ] Sunucu çalışırken PostgreSQL kapatılınca sepet istekleri `500`, `/health` `200`; yeniden açılınca düzelir.
@@ -132,6 +148,7 @@ Test edilenler: "API" ve "Sepet hataları" tablolarındaki `500` dışındaki he
 
 ## Şimdilik yok
 - Web arayüzü, giriş, ödeme, stok.
+- Kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Ürün ekleme/silme/güncelleme, arama, kategori, sayfalama.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
 - Canlıya alma, zaman aşımı ayarları, CI, GitHub'a gönderme.

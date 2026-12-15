@@ -48,22 +48,39 @@ Her görevin doğrulaması aynı:
 **Bağımlılık:** Görev 6
 **Dosyalar:** Görev 6'dakilerle aynı
 
-## Görev 8: Adet değiştir ve ürün çıkar
+## Görev 8: Fiyatları spec'e uydur
 
 **Kabul:**
-- [ ] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, toplam doğru
+- [ ] `/api/products` ve `/api/products/1` yanıtında `price` yanında `price_text` var (`199,99 TL`)
+- [ ] Sepette her üründe `price_text`, `subtotal`, `subtotal_text`; sepette `total_text`; boş sepette `0,00 TL`
+- [ ] Metin biçimi doğru: `0,05 TL`, `89,90 TL`, `1.999,90 TL`, `1.234.567,89 TL`
+- [ ] Ürün sepetteyken fiyatı değişince sepet yeni fiyatı ve toplamı gösterir (Görev 7'de atlanan test)
+- [ ] Veritabanı eksi fiyatı kabul etmez, `vibe-shop-db`'deki var olan tabloda da
+
+**Doğrulama:**
+- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+
+**Bağımlılık:** Görev 7
+**Dosyalar:** `internal/store/products.go`, `internal/store/carts.go`, `internal/handlers/products_test.go`,
+`internal/handlers/carts_test.go`, `internal/store/products_test.go` (metin biçimi testi)
+
+## Görev 9: Adet değiştir ve ürün çıkar
+
+**Kabul:**
+- [ ] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, ara toplam ve toplam doğru
 - [ ] `DELETE /api/carts/N/items/2` → `200`, ürün sepette yok, diğer ürünler duruyor
 - [ ] Geçersiz numara, gövde ya da adet → `400`; olmayan sepet, sepette olmayan ürün → `404`; hatalarda sepet değişmez
 
 **Doğrulama:**
 - [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
-**Bağımlılık:** Görev 7
+**Bağımlılık:** Görev 8
 **Dosyalar:** `internal/store/carts.go`, `internal/handlers/carts.go`, `internal/handlers/carts_test.go`,
 `internal/handlers/health_test.go`, `main.go`
 
 ## Kontrol: V4 tamam
 - [ ] curl ile baştan sona: sepet aç, 2 Kupa, 1 Kupa daha (`26970`), adedi 1 yap (`8990`), çıkar (boş)
+- [ ] Fiyatlar hem kuruş hem metin; fiyat değişince sepet yeni fiyatı gösteriyor
 - [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde
 - [ ] Kullanıcıya sorulduktan sonra `docker stop vibe-shop-db` → sepet istekleri `500`, `/health` `200`;
       `docker start` → sepet yeniden `200`

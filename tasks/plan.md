@@ -3,8 +3,8 @@
 Source spec: SPEC.md · Görevler: tasks/todo.md
 
 ## Özet
-Önce ürün adresleri `/api` altına taşınır, sonra sepet üç adımda eklenir: aç ve gör, ürün ekle, adet değiştir ve çıkar.
-Dört görev var; her biri curl ile denenebilen bir parça bırakır ve ayrı commit olur.
+Önce ürün adresleri `/api` altına taşınır, sonra sepet açılır ve ürün eklenir. Ardından fiyatlar spec'in yeni "Fiyat"
+bölümüne uydurulur, en son adet değiştirme ve çıkarma gelir. Beş görev var; her biri curl ile denenebilen bir parça bırakır ve ayrı commit olur.
 
 V1, V2 ve V3 tamam; V3'ün planı git geçmişinde (`2e0d97c`).
 
@@ -13,7 +13,8 @@ V1, V2 ve V3 tamam; V3'ün planı git geçmişinde (`2e0d97c`).
 Görev 5: /api adresleri
    └── Görev 6: sepet aç ve gör      (carts tablosu)
           └── Görev 7: ürün ekle     (cart_items tablosu, toplam)
-                 └── Görev 8: adet değiştir, çıkar
+                 └── Görev 8: fiyatlar (metin, ara toplam)
+                        └── Görev 9: adet değiştir, çıkar
 ```
 
 ## Teknik kararlar
@@ -27,6 +28,10 @@ Görev 5: /api adresleri
   `carts.go`'da tek yerdedir.
 - Kontrol sırası: önce URL ve gövde (`400`), sonra sepet (`404`), sonra ürün (`404`).
 - Sepetteki ad, fiyat ve toplam saklanmaz, her seferinde ürünler tablosundan okunup hesaplanır.
+- Fiyat metnini tek bir küçük fonksiyon üretir (kuruş → `1.999,90 TL`), ondalık sayı kullanmadan. Ürün ve sepet
+  aynı fonksiyonu kullanır; metin alanları veritabanına yazılmaz.
+- Eksi fiyatı veritabanı kuralı (`CHECK`) engeller; kural var olan `products` tablosuna da eklenir.
+- Fiyat görevi Görev 9'dan önce gelir, çünkü Görev 9'un istekleri de aynı sepet yanıtını döner.
 - Testler aynı geçici veritabanını paylaşır; her sepet testi kendi sepetini açar, numaranın 1 olmasına güvenmez.
 - `newMux()` genişletilir, ikinci bir yardımcı mux yazılmaz.
 
@@ -34,7 +39,8 @@ Görev 5: /api adresleri
 - [x] Görev 5: Ürün adreslerini `/api` altına taşı
 - [x] Görev 6: Sepet aç ve gör
 - [x] Görev 7: Sepete ürün ekle
-- [ ] Görev 8: Adet değiştir ve ürün çıkar
+- [ ] Görev 8: Fiyatları spec'e uydur
+- [ ] Görev 9: Adet değiştir ve ürün çıkar
 - [ ] Kontrol: V4 tamam
 
 ## Riskler
@@ -43,6 +49,8 @@ Görev 5: /api adresleri
 | Eski `/products` adresi `404` döner | Düşük | Spec'te onaylandı; Görev 5'te test edilir |
 | GORM, yalnızca numarası olan boş sepeti ya da koşullu adet toplamayı beklendiği gibi yazmayabilir | Orta | Görev 6 ve 7'nin testleri gerçek PostgreSQL'de yakalar; gerekirse o komut düz SQL olur |
 | Aynı anda gelen iki ekleme adedi yanlış bırakabilir | Orta | Tek SQL komutu; Görev 7'de eşzamanlı ekleme testi |
+| `AutoMigrate`, eksi fiyat kuralını var olan tabloya eklemeyebilir | Orta | Görev 8'de `vibe-shop-db`'de de bakılır; eklenmezse o komut düz SQL olur |
+| Fiyat değiştiren test, aynı veritabanını paylaşan diğer testleri bozabilir | Orta | Test bitince eski fiyatı geri koyar |
 | `main.go` ile testlerdeki `newMux()` farklı kalabilir | Düşük | Her görevde curl ile gerçek sunucu da denenir |
 
 ## Açık sorular
