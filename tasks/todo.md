@@ -27,14 +27,14 @@ Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 ## Görev 4: `GET /products/{id}`, tek ürün
 
 **Kabul:**
-- [ ] `GET /products/1` → `200`, Tişört, `19999`
-- [ ] `GET /products/abc` → `400`; `GET /products/999` → `404`
+- [x] `GET /products/1` → `200`, Tişört, `19999`
+- [x] `GET /products/abc` → `400`; `GET /products/999` → `404`
 
 **Doğrulama:**
-- [ ] Testin önce başarısız olduğu görüldü
-- [ ] `go test ./...` geçti; `gofmt`, `go vet`, build temiz
-- [ ] curl ile `/products/1`, `/products/abc`, `/products/999`
-- [ ] Commit atıldı
+- [x] Testin önce başarısız olduğu görüldü
+- [x] `go test ./...` geçti; `gofmt`, `go vet`, build temiz
+- [x] curl ile `/products/1`, `/products/abc`, `/products/999`
+- [x] Commit atıldı
 
 **Bağımlılık:** Görev 3
 **Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,

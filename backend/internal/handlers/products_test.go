@@ -82,3 +82,52 @@ func TestOpenTwiceKeepsThreeProducts(t *testing.T) {
 		t.Errorf("products = %v, want %v", got, wantProducts)
 	}
 }
+
+func TestProductGETReturnsProduct(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products/1", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", got, "application/json")
+	}
+	var got store.Product
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body %q is not a JSON product: %v", rec.Body, err)
+	}
+	if got != wantProducts[0] {
+		t.Errorf("product = %v, want %v", got, wantProducts[0])
+	}
+}
+
+func TestProductGETNonNumericIDReturnsBadRequest(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products/abc", nil))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestProductGETMissingReturnsNotFound(t *testing.T) {
+	// 0 is checked too: GORM drops zero values from struct conditions, which would match any product.
+	for _, path := range []string{"/products/999", "/products/0"} {
+		rec := httptest.NewRecorder()
+		newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status = %d, want %d", path, rec.Code, http.StatusNotFound)
+		}
+	}
+}
+
+func TestProductPOSTReturnsMethodNotAllowed(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/products/1", nil))
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}

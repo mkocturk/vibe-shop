@@ -11,6 +11,7 @@ func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", Health)
 	mux.HandleFunc("GET /products", ListProducts)
+	mux.HandleFunc("GET /products/{id}", GetProduct)
 	return mux
 }
 

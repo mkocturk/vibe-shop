@@ -17,6 +17,7 @@ func main() {
 	}
 	http.HandleFunc("GET /health", handlers.Health)
 	http.HandleFunc("GET /products", handlers.ListProducts)
+	http.HandleFunc("GET /products/{id}", handlers.GetProduct)
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

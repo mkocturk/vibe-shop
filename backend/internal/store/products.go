@@ -43,3 +43,10 @@ func Products() ([]Product, error) {
 	err := db.Order("id").Find(&products).Error
 	return products, err
 }
+
+// ProductByID returns the product with the given id, or false if there is none.
+func ProductByID(id int) (Product, bool, error) {
+	var product Product
+	result := db.Where("id = ?", id).Limit(1).Find(&product)
+	return product, result.RowsAffected == 1, result.Error
+}
