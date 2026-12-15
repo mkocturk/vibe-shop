@@ -91,12 +91,12 @@ Docker çalışmıyorsa testler başarısız olur.
 Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve açılış hatası elle denenir.
 
 ## V4 ne zaman biter
-- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [x] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
 - [x] `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
-- [ ] curl: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (`26970`), adedi 1 yap (`8990`), Kupa'yı çıkar (boş).
-- [ ] curl: hata tablosundaki her satır beklenen kodu döner.
-- [ ] Fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
-- [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
+- [x] curl: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (`26970`), adedi 1 yap (`8990`), Kupa'yı çıkar (boş).
+- [x] curl: hata tablosundaki her satır beklenen kodu döner.
+- [x] Fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
+- [x] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
 - [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sepet `500`, `/health` `200`; yeniden açılınca düzelir.
 - [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 

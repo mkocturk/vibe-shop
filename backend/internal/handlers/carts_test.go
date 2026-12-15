@@ -256,3 +256,82 @@ func TestDatabaseRejectsNegativePrice(t *testing.T) {
 		t.Error("price -1 was accepted")
 	}
 }
+
+// changeItem sends a PUT or DELETE for one product in a cart and returns the response.
+func changeItem(method, cartID, productID, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	path := fmt.Sprintf("/api/carts/%s/items/%s", cartID, productID)
+	newMux().ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+	return rec
+}
+
+func TestCartItemPUTSetsQuantity(t *testing.T) {
+	id := openCart(t)
+	addItem(id, `{"product_id": 2, "quantity": 3}`)
+
+	for _, quantity := range []int{1, 100} {
+		rec := changeItem(http.MethodPut, fmt.Sprint(id), "2", fmt.Sprintf(`{"quantity": %d}`, quantity))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("quantity %d: status = %d, want %d, body %q", quantity, rec.Code, http.StatusOK, rec.Body)
+		}
+		var cart store.Cart
+		if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
+			t.Fatalf("body %q is not a JSON cart: %v", rec.Body, err)
+		}
+		if cart.Total != 8990*quantity {
+			t.Errorf("quantity %d: returned total = %d, want %d", quantity, cart.Total, 8990*quantity)
+		}
+	}
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 100, Subtotal: 899000, SubtotalText: "8.990,00 TL"}}, 899000)
+}
+
+func TestCartItemDELETERemovesOnlyThatProduct(t *testing.T) {
+	id, other := openCart(t), openCart(t)
+	addItem(id, `{"product_id": 1, "quantity": 1}`)
+	addItem(id, `{"product_id": 2, "quantity": 3}`)
+	addItem(other, `{"product_id": 2, "quantity": 1}`)
+
+	rec := changeItem(http.MethodDelete, fmt.Sprint(id), "2", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	want := fmt.Sprintf(`{"id":%d,"items":[{"product_id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","quantity":1,"subtotal":19999,"subtotal_text":"199,99 TL"}],"total":19999,"total_text":"199,99 TL"}`+"\n", id)
+	if rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body, want)
+	}
+	checkCart(t, other, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
+}
+
+func TestCartItemChangeErrorsLeaveCartUnchanged(t *testing.T) {
+	id := openCart(t)
+	addItem(id, `{"product_id": 2, "quantity": 3}`)
+	cart := fmt.Sprint(id)
+
+	tests := []struct {
+		method, cart, product, body string
+		want                        int
+	}{
+		{http.MethodPut, "abc", "2", `{"quantity": 1}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "abc", `{"quantity": 1}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `not json`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `{}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `{"quantity": 0}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `{"quantity": -1}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `{"quantity": 101}`, http.StatusBadRequest},
+		{http.MethodPut, cart, "2", `{"quantity": 1, "note": "` + strings.Repeat("a", 1<<20) + `"}`, http.StatusBadRequest}, // over 1 MB
+		{http.MethodPut, "999999", "2", `{"quantity": 1}`, http.StatusNotFound},
+		{http.MethodPut, cart, "1", `{"quantity": 1}`, http.StatusNotFound},
+		{http.MethodPut, cart, "999", `{"quantity": 1}`, http.StatusNotFound},
+		{http.MethodDelete, "abc", "2", "", http.StatusBadRequest},
+		{http.MethodDelete, cart, "abc", "", http.StatusBadRequest},
+		{http.MethodDelete, "999999", "2", "", http.StatusNotFound},
+		{http.MethodDelete, cart, "1", "", http.StatusNotFound},
+		{http.MethodPatch, cart, "2", `{"quantity": 1}`, http.StatusMethodNotAllowed},
+	}
+	for _, tt := range tests {
+		if rec := changeItem(tt.method, tt.cart, tt.product, tt.body); rec.Code != tt.want {
+			t.Errorf("%s cart %s product %s %.40q: status = %d, want %d", tt.method, tt.cart, tt.product, tt.body, rec.Code, tt.want)
+		}
+	}
+	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 3, Subtotal: 26970, SubtotalText: "269,70 TL"}}, 26970)
+}

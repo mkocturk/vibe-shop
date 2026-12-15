@@ -214,3 +214,42 @@ Görev 7'nin kodu doğruydu, testi eksikti.
 | 1 MB'tan büyük | `400`, `invalid or too large JSON body` |
 | `product_id` `999` | `404`, `product not found` |
 | Geçerli | `200`, Kupa adet 1 |
+
+## 2026-12-15 · V4 · Görev 9: adet değiştir ve ürün çıkar
+
+**`go test`, kod yazılmadan önce:** üç yeni testin üçü de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestCartItemPUTSetsQuantity
+--- FAIL: TestCartItemDELETERemovesOnlyThatProduct     body = "", want {"id":14,"items":[{"product_id":1,...
+--- FAIL: TestCartItemChangeErrorsLeaveCartUnchanged
+    PUT, adet 0: status = 200, want 400
+    PUT, sepette olmayan ürün: status = 200, want 404
+    DELETE, olmayan sepet: status = 200, want 404
+```
+
+**`go test -race ./...`, sonra:** 27 testin 27'si geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl, baştan sona** (17:00, `go run .`, `vibe-shop-db` ile), 6 numaralı sepet:
+
+| İstek | Sonuç |
+|---|---|
+| `POST .../items`, 2 Kupa | `200`, adet 2, `179,80 TL` |
+| `POST .../items`, 1 Kupa daha | `200`, adet 3, `269,70 TL` |
+| `PUT .../items/2`, adet 1 | `200`, adet 1, `89,90 TL` |
+| `DELETE .../items/2` | `200`, sepet boş, `0,00 TL` |
+
+**curl, hatalar** (sepette 3 Kupa varken):
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/products/abc`, `GET /api/carts/abc` | `400` |
+| `GET /api/products/999`, `GET /api/carts/999999` | `404` |
+| `POST`: bozuk JSON, `product_id` yok, 98 Kupa daha | `400` |
+| `POST`: olmayan ürün | `404`, `product not found` |
+| `PUT`: bozuk JSON, adet 0, adet 101, `/items/abc` | `400` |
+| `PUT`: sepette olmayan ürün, olmayan sepet | `404` |
+| `DELETE`: `/items/abc` | `400` |
+| `DELETE`: sepette olmayan ürün, olmayan sepet | `404` |
+| `PATCH` | `405` |
+
+Hatalardan sonra sepet yine 3 Kupa, `269,70 TL`. Sunucu kapatılıp açılınca 6 ve 4 numaralı sepetler yerindeydi.

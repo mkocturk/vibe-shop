@@ -8,16 +8,16 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 6: sepet aç ve gör
 - [x] Görev 7: sepete ürün ekle
 - [x] Görev 8: fiyat metni, ara toplam, eksi fiyat kuralı
-- [ ] Görev 9: adet değiştir ve ürün çıkar
+- [x] Görev 9: adet değiştir ve ürün çıkar
 - [ ] Son kontrol: V4 tamam
 
 ## Görev 9: adet değiştir ve ürün çıkar
 
 **Kabul:**
-- [ ] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, ara toplam ve toplam doğru
-- [ ] `DELETE /api/carts/N/items/2` → `200`, ürün sepette yok, diğer ürünler duruyor
-- [ ] Geçersiz numara, gövde ya da adet → `400`; olmayan sepet, sepette olmayan ürün → `404`; hatalarda sepet değişmez
-- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [x] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, ara toplam ve toplam doğru
+- [x] `DELETE /api/carts/N/items/2` → `200`, ürün sepette yok, diğer ürünler duruyor
+- [x] Geçersiz numara, gövde ya da adet → `400`; olmayan sepet, sepette olmayan ürün → `404`; hatalarda sepet değişmez
+- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
 **Store'a eklenecekler:** `SetQuantity(cartID, productID, quantity int) error`, `RemoveItem(cartID, productID int) error`
 

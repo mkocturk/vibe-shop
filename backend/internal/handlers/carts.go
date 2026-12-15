@@ -19,19 +19,110 @@ func CreateCart(w http.ResponseWriter, r *http.Request) {
 
 // GetCart returns the cart whose id is in the URL.
 func GetCart(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		http.Error(w, "invalid cart id", http.StatusBadRequest)
+	cartID, ok := readPathID(w, r, "id")
+	if !ok {
 		return
 	}
-	cart, err := store.CartByID(id)
+	cart, err := store.CartByID(cartID)
+	respondCart(w, http.StatusOK, cart, err)
+}
+
+// AddCartItem adds a product to the cart and returns the updated cart.
+func AddCartItem(w http.ResponseWriter, r *http.Request) {
+	cartID, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var item struct {
+		ProductID int `json:"product_id"`
+		Quantity  int `json:"quantity"`
+	}
+	if !readJSON(w, r, &item) {
+		return
+	}
+	if item.ProductID < 1 {
+		http.Error(w, "product_id is missing or invalid", http.StatusBadRequest)
+		return
+	}
+	if !checkQuantity(w, item.Quantity) {
+		return
+	}
+	respondUpdatedCart(w, cartID, store.AddItem(cartID, item.ProductID, item.Quantity))
+}
+
+// SetCartItemQuantity changes the quantity of a product in the cart and returns the updated cart.
+func SetCartItemQuantity(w http.ResponseWriter, r *http.Request) {
+	cartID, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	productID, ok := readPathID(w, r, "product_id")
+	if !ok {
+		return
+	}
+	var item struct {
+		Quantity int `json:"quantity"`
+	}
+	if !readJSON(w, r, &item) || !checkQuantity(w, item.Quantity) {
+		return
+	}
+	respondUpdatedCart(w, cartID, store.SetQuantity(cartID, productID, item.Quantity))
+}
+
+// RemoveCartItem takes a product out of the cart and returns the updated cart.
+func RemoveCartItem(w http.ResponseWriter, r *http.Request) {
+	cartID, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	productID, ok := readPathID(w, r, "product_id")
+	if !ok {
+		return
+	}
+	respondUpdatedCart(w, cartID, store.RemoveItem(cartID, productID))
+}
+
+// The read and check helpers below write a 400 response and return false when the input is invalid.
+
+func readPathID(w http.ResponseWriter, r *http.Request, name string) (int, bool) {
+	id, err := strconv.Atoi(r.PathValue(name))
+	if err != nil {
+		http.Error(w, "invalid "+name+" in URL", http.StatusBadRequest)
+		return 0, false
+	}
+	return id, true
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20)) // 1 MB
+	if err != nil || json.Unmarshal(body, v) != nil {
+		http.Error(w, "invalid or too large JSON body", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func checkQuantity(w http.ResponseWriter, quantity int) bool {
+	if quantity < 1 || quantity > store.MaxQuantity {
+		http.Error(w, "quantity must be between 1 and 100", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+// respondUpdatedCart writes the cart as it is after a change, or the error the change returned.
+func respondUpdatedCart(w http.ResponseWriter, cartID int, err error) {
+	var cart store.Cart
+	if err == nil {
+		cart, err = store.CartByID(cartID)
+	}
 	respondCart(w, http.StatusOK, cart, err)
 }
 
 // respondCart writes the cart as JSON, or the error response that matches err.
 func respondCart(w http.ResponseWriter, status int, cart store.Cart, err error) {
 	switch {
-	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrProductNotFound):
+	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, store.ErrTooMany):
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -43,36 +134,4 @@ func respondCart(w http.ResponseWriter, status int, cart store.Cart, err error) 
 		w.WriteHeader(status)
 		json.NewEncoder(w).Encode(cart)
 	}
-}
-
-// AddCartItem adds a product to the cart and returns the updated cart.
-func AddCartItem(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		http.Error(w, "invalid cart id", http.StatusBadRequest)
-		return
-	}
-	var item struct {
-		ProductID int `json:"product_id"`
-		Quantity  int `json:"quantity"`
-	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20)) // 1 MB
-	if err != nil || json.Unmarshal(body, &item) != nil {
-		http.Error(w, "invalid or too large JSON body", http.StatusBadRequest)
-		return
-	}
-	if item.ProductID < 1 {
-		http.Error(w, "product_id is missing or invalid", http.StatusBadRequest)
-		return
-	}
-	if item.Quantity < 1 || item.Quantity > store.MaxQuantity {
-		http.Error(w, "quantity must be between 1 and 100", http.StatusBadRequest)
-		return
-	}
-	if err := store.AddItem(id, item.ProductID, item.Quantity); err != nil {
-		respondCart(w, 0, store.Cart{}, err)
-		return
-	}
-	cart, err := store.CartByID(id)
-	respondCart(w, http.StatusOK, cart, err)
 }

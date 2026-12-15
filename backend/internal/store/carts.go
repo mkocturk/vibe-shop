@@ -8,6 +8,7 @@ const MaxQuantity = 100
 var (
 	ErrCartNotFound    = errors.New("cart not found")
 	ErrProductNotFound = errors.New("product not found")
+	ErrNotInCart       = errors.New("product is not in the cart")
 	ErrTooMany         = errors.New("a cart can hold at most 100 of one product")
 )
 
@@ -105,4 +106,28 @@ func AddItem(cartID, productID, quantity int) error {
 		return ErrTooMany
 	}
 	return nil
+}
+
+// SetQuantity changes the quantity of a product that is already in the cart.
+func SetQuantity(cartID, productID, quantity int) error {
+	if _, err := CartByID(cartID); err != nil {
+		return err
+	}
+	result := db.Exec("UPDATE cart_items SET quantity = ? WHERE cart_id = ? AND product_id = ?", quantity, cartID, productID)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return ErrNotInCart
+	}
+	return result.Error
+}
+
+// RemoveItem takes a product out of the cart.
+func RemoveItem(cartID, productID int) error {
+	if _, err := CartByID(cartID); err != nil {
+		return err
+	}
+	result := db.Exec("DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?", cartID, productID)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return ErrNotInCart
+	}
+	return result.Error
 }
