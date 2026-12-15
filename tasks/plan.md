@@ -1,41 +1,49 @@
-# Plan: vibe-shop Backend — V3 (ürünler)
+# Plan: vibe-shop Backend — V4 (sepet)
 
 Source spec: SPEC.md · Görevler: tasks/todo.md
 
 ## Özet
-Ürünler PostgreSQL'den okunur: önce tüm liste, sonra tek ürün. İki görev var; her biri veritabanından
-curl'e kadar çalışan bir parça bırakır ve ayrı commit olur.
+Önce ürün adresleri `/api` altına taşınır, sonra sepet üç adımda eklenir: aç ve gör, ürün ekle, adet değiştir ve çıkar.
+Dört görev var; her biri curl ile denenebilen bir parça bırakır ve ayrı commit olur.
 
-V1 (iskelet) ve V2 (`/health`) tamam; eski planları git geçmişinde (`fa7a0d5`).
+V1, V2 ve V3 tamam; V3'ün planı git geçmişinde (`2e0d97c`).
 
 ## Bağımlılıklar
 ```
-vibe-shop-db (Docker) ──┐
-                        ├── store/products.go ── handlers/products.go ── main.go
-geçici test container'ı ┘        (GORM)              (JSON, hatalar)      (route'lar)
+Görev 5: /api adresleri
+   └── Görev 6: sepet aç ve gör      (carts tablosu)
+          └── Görev 7: ürün ekle     (cart_items tablosu, toplam)
+                 └── Görev 8: adet değiştir, çıkar
 ```
-Görev 4, Görev 3'teki bağlantıyı ve `Product` modelini kullanır; sıra değişmez.
 
 ## Teknik kararlar
-- Sürümler (2026-12-15): `gorm` v1.31.2, `driver/postgres` v1.6.3, `testcontainers-go` v0.45.0. Hepsi Go 1.27 ile uyumlu.
-- `store.Open(dsn)` bağlantıyı paket içinde bir değişkende tutar, `AutoMigrate` çalıştırır, üç ürünü
-  `ON CONFLICT DO NOTHING` ile ekler. Böylece ikinci açılış ürünleri çoğaltmaz.
-- `id` otomatik artmaz (`autoIncrement:false`), çünkü numaraları biz veriyoruz.
-- Testlerde `TestMain` bir kez geçici `postgres:17` açar, tüm testler onu paylaşır, sonunda siler.
-- `health_test.go` içindeki `newMux()` genişletilir, ikinci bir yardımcı yazılmaz.
+- Yeni kütüphane yok.
+- Tablolar `store.Open` içindeki `AutoMigrate` ile açılır. `vibe-shop-db` silinmez, içindeki ürünler kalır.
+- `cart_items`'ın anahtarı sepet ve ürün numarasıdır, böylece bir ürün bir sepette tek satır olur. Sepete ve ürüne
+  yabancı anahtarla bağlıdır: olmayan sepete ya da ürüne satır yazılamaz.
+- Ekleme tek SQL komutudur: satır yoksa ekler, varsa adedi artırır, 100'ü geçecekse hiçbir şey yapmaz
+  (`ON CONFLICT DO UPDATE ... WHERE`). Aynı anda gelen iki ekleme birbirini ezmez.
+- Store ayırt edilebilen hatalar döner (`ErrCartNotFound` gibi). Hatayı `400`, `404` ya da `500`'e çeviren kod
+  `carts.go`'da tek yerdedir.
+- Kontrol sırası: önce URL ve gövde (`400`), sonra sepet (`404`), sonra ürün (`404`).
+- Sepetteki ad, fiyat ve toplam saklanmaz, her seferinde ürünler tablosundan okunup hesaplanır.
+- Testler aynı geçici veritabanını paylaşır; her sepet testi kendi sepetini açar, numaranın 1 olmasına güvenmez.
+- `newMux()` genişletilir, ikinci bir yardımcı mux yazılmaz.
 
 ## Görevler
-- [x] Görev 3: `GET /products`, tüm ürünler
-- [x] Görev 4: `GET /products/{id}`, tek ürün
-- [x] Kontrol: V3 tamam
+- [ ] Görev 5: Ürün adreslerini `/api` altına taşı
+- [ ] Görev 6: Sepet aç ve gör
+- [ ] Görev 7: Sepete ürün ekle
+- [ ] Görev 8: Adet değiştir ve ürün çıkar
+- [ ] Kontrol: V4 tamam
 
 ## Riskler
 | Risk | Etki | Önlem |
 |---|---|---|
-| testcontainers bu makinedeki Docker 29 ile çalışmayabilir | Yüksek | Görev 3'te ilk iş olarak denenir; çalışmazsa durup sorulur |
-| İlk test yavaş olur: kütüphaneler ve yardımcı `ryuk` imajı iner | Düşük | Bir kereliktir, internet gerekir |
-| Docker kapalıyken `/health` testleri de çalışmaz (aynı pakette) | Düşük | Kabul edildi, SPEC.md "Testler" |
-| PostgreSQL kapanıp açılınca bağlantı bozuk kalabilir | Orta | Kontrol adımında yeniden açıp `/products` tekrar denenir |
+| Eski `/products` adresi `404` döner | Düşük | Spec'te onaylandı; Görev 5'te test edilir |
+| GORM, yalnızca numarası olan boş sepeti ya da koşullu adet toplamayı beklendiği gibi yazmayabilir | Orta | Görev 6 ve 7'nin testleri gerçek PostgreSQL'de yakalar; gerekirse o komut düz SQL olur |
+| Aynı anda gelen iki ekleme adedi yanlış bırakabilir | Orta | Tek SQL komutu; Görev 7'de eşzamanlı ekleme testi |
+| `main.go` ile testlerdeki `newMux()` farklı kalabilir | Düşük | Her görevde curl ile gerçek sunucu da denenir |
 
 ## Açık sorular
 Yok.

@@ -1,49 +1,72 @@
-# Görevler: vibe-shop Backend — V3 (ürünler)
+# Görevler: vibe-shop Backend — V4 (sepet)
 
 Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.md
 
-Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
+Tamamlananlar: Görev 1 (V1), Görev 2 (V2), Görev 3 ve 4 (V3).
 
-## Görev 3: `GET /products`, tüm ürünler
+Her görevin doğrulaması aynı:
+önce başarısız test → kod → `go test ./...` → `gofmt -l .`, `go vet ./...`, `go build -o /dev/null .` temiz →
+`vibe-shop-db` ile curl → sonuçlar `tasks/test-log.md`'ye → commit.
 
-`vibe-shop-db`'yi kur, GORM ile bağlan, tabloyu ve üç ürünü hazırla, listeyi JSON olarak dön.
+## Görev 5: Ürün adreslerini `/api` altına taşı
 
 **Kabul:**
-- [x] `GET /products` → `200`, `application/json`, üç ürün id sırasıyla, doğru ad ve fiyatla
-- [x] `POST /products` → `405`; `/health` testleri hâlâ geçiyor
-- [x] Sunucu iki kez açılınca ürün sayısı yine üç
+- [ ] `GET /api/products` ve `GET /api/products/1` → `200`; `/api/products/abc` → `400`; `/api/products/999` → `404`
+- [ ] Eski `GET /products` → `404`; `GET /health` → `200`, adresi aynı
 
 **Doğrulama:**
-- [x] Testin önce başarısız olduğu görüldü
-- [x] `go test ./...` geçti, `vibe-shop-db` gerekmedi, geride test container'ı kalmadı
-- [x] `gofmt -l .`, `go vet ./...`, `go build -o /dev/null .` temiz
-- [x] `go run .` + `curl -i localhost:8080/products`
-- [x] Commit atıldı
+- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
 **Bağımlılık:** yok
-**Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,
-`internal/handlers/health_test.go`, `main.go` (ayrıca `go.mod`, `go.sum`)
+**Dosyalar:** `main.go`, `internal/handlers/health_test.go`, `internal/handlers/products_test.go`
 
-## Görev 4: `GET /products/{id}`, tek ürün
+## Görev 6: Sepet aç ve gör
 
 **Kabul:**
-- [x] `GET /products/1` → `200`, Tişört, `19999`
-- [x] `GET /products/abc` → `400`; `GET /products/999` → `404`
+- [ ] `POST /api/carts` → `201`, `{"id": N, "items": [], "total": 0}`; her istek yeni numara verir
+- [ ] `GET /api/carts/N` → `200`, aynı sepet
+- [ ] `GET /api/carts/abc` → `400`; olmayan sepet → `404`; yanlış metot → `405`
 
 **Doğrulama:**
-- [x] Testin önce başarısız olduğu görüldü
-- [x] `go test ./...` geçti; `gofmt`, `go vet`, build temiz
-- [x] curl ile `/products/1`, `/products/abc`, `/products/999`
-- [x] Commit atıldı
+- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
-**Bağımlılık:** Görev 3
-**Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,
+**Bağımlılık:** Görev 5
+**Dosyalar:** `internal/store/carts.go`, `internal/store/products.go` (tabloyu açmak için), `internal/handlers/carts.go`,
+`internal/handlers/carts_test.go`, `internal/handlers/health_test.go`, `main.go`
+
+## Görev 7: Sepete ürün ekle
+
+**Kabul:**
+- [ ] `POST /api/carts/N/items` → `200`, sepetin son hali: ad, fiyat, adet, doğru toplam; ürünler numara sırasıyla
+- [ ] 2 Kupa + 1 Kupa → tek satır, adet 3, toplam `26970`; aynı anda gelen eklemelerde adet kaybolmaz
+- [ ] Bozuk JSON, adet 0, -1, 101 ya da eksik → `400`; toplam adet 100'ü geçerse → `400`; olmayan sepet ya da ürün → `404`;
+      hatalarda sepet değişmez
+
+**Doğrulama:**
+- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+
+**Bağımlılık:** Görev 6
+**Dosyalar:** Görev 6'dakilerle aynı
+
+## Görev 8: Adet değiştir ve ürün çıkar
+
+**Kabul:**
+- [ ] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, toplam doğru
+- [ ] `DELETE /api/carts/N/items/2` → `200`, ürün sepette yok, diğer ürünler duruyor
+- [ ] Geçersiz numara, gövde ya da adet → `400`; olmayan sepet, sepette olmayan ürün → `404`; hatalarda sepet değişmez
+
+**Doğrulama:**
+- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+
+**Bağımlılık:** Görev 7
+**Dosyalar:** `internal/store/carts.go`, `internal/handlers/carts.go`, `internal/handlers/carts_test.go`,
 `internal/handlers/health_test.go`, `main.go`
 
-## Kontrol: V3 tamam
-- [x] Sunucu çalışırken `docker stop vibe-shop-db` → `/products` ve `/products/1` `500`, `/health` `200`
-- [x] `docker start vibe-shop-db` → `/products` yeniden `200`
-- [x] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar
-- [x] SPEC.md'deki "V3 ne zaman biter" listesi işaretlendi (kullanıcı onayı hariç)
-- [x] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
-- [x] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı
+## Kontrol: V4 tamam
+- [ ] curl ile baştan sona: sepet aç, 2 Kupa, 1 Kupa daha (`26970`), adedi 1 yap (`8990`), çıkar (boş)
+- [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde
+- [ ] Kullanıcıya sorulduktan sonra `docker stop vibe-shop-db` → sepet istekleri `500`, `/health` `200`;
+      `docker start` → sepet yeniden `200`
+- [ ] SPEC.md'deki "V4 ne zaman biter" listesi işaretlendi, sonuçlar `tasks/test-log.md`'de
+- [ ] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
+- [ ] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı
