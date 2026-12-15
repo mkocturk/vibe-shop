@@ -23,12 +23,12 @@ Her görevin doğrulaması aynı:
 ## Görev 6: Sepet aç ve gör
 
 **Kabul:**
-- [ ] `POST /api/carts` → `201`, `{"id": N, "items": [], "total": 0}`; her istek yeni numara verir
-- [ ] `GET /api/carts/N` → `200`, aynı sepet
-- [ ] `GET /api/carts/abc` → `400`; olmayan sepet → `404`; yanlış metot → `405`
+- [x] `POST /api/carts` → `201`, `{"id": N, "items": [], "total": 0}`; her istek yeni numara verir
+- [x] `GET /api/carts/N` → `200`, aynı sepet
+- [x] `GET /api/carts/abc` → `400`; olmayan sepet → `404`; yanlış metot → `405`
 
 **Doğrulama:**
-- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+- [x] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
 **Bağımlılık:** Görev 5
 **Dosyalar:** `internal/store/carts.go`, `internal/store/products.go` (tabloyu açmak için), `internal/handlers/carts.go`,

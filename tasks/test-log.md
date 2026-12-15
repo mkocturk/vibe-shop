@@ -103,3 +103,32 @@ Kontrolden sonra `vibe-shop-db` açık bırakıldı, tabloda yine 3 ürün var.
 | `POST /api/products` | `405` |
 | `GET /products`, `GET /products/1` | `404`, `404 page not found` |
 | `GET /health` | `200`, `ok` |
+
+## 2026-12-15 · V4 · Görev 6: sepet aç ve gör
+
+**`go test`, kod yazılmadan önce:** beklendiği gibi başarısız.
+```
+--- FAIL: TestCartPOSTOpensEmptyCart           status = 200, want 201
+--- FAIL: TestCartPOSTGivesEachCartItsOwnID    status = 200, want 201
+--- FAIL: TestCartGETReturnsCart               status = 200, want 201
+--- FAIL: TestCartErrors
+    GET /api/carts/abc: status = 200, want 400
+    GET /api/carts/999999: status = 200, want 404
+    GET /api/carts/0: status = 200, want 404
+```
+`TestCartErrors` içindeki iki `405` satırı baştan doğruydu: `405`'i Go kendisi dönüyor.
+
+**`go test ./...`, sonra:** 14 testin 14'ü geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl** (16:33, `vibe-shop-db` ile). 8080'de kullanıcının sunucusu açık olduğu için aynı kod geçici olarak 8081'de çalıştırıldı.
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/carts` | `201`, `{"id":1,"items":[],"total":0}` |
+| `POST /api/carts` (ikinci kez) | `201`, `{"id":2,"items":[],"total":0}` |
+| `GET /api/carts/1` | `200`, `{"id":1,"items":[],"total":0}` |
+| `GET /api/carts/abc` | `400`, `invalid cart id` |
+| `GET /api/carts/999` | `404`, `cart not found` |
+| `GET /api/carts`, `DELETE /api/carts/1` | `405` |
+| Sunucu kapatılıp açıldıktan sonra `GET /api/carts/1` ve `/2` | `200`, sepetler yerinde |
+| `GET /api/products` | `200`, üç ürün hâlâ yerinde |

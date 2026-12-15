@@ -15,14 +15,14 @@ type Product struct {
 
 var db *gorm.DB
 
-// Open connects to PostgreSQL, creates the products table and adds the sample products.
+// Open connects to PostgreSQL, creates the tables and adds the sample products.
 // Products that already exist are left as they are.
 func Open(dsn string) error {
 	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		return err
 	}
-	if err := conn.AutoMigrate(&Product{}); err != nil {
+	if err := conn.AutoMigrate(&Product{}, &Cart{}); err != nil {
 		return err
 	}
 	samples := []Product{
