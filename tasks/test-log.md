@@ -253,3 +253,18 @@ Görev 7'nin kodu doğruydu, testi eksikti.
 | `PATCH` | `405` |
 
 Hatalardan sonra sepet yine 3 Kupa, `269,70 TL`. Sunucu kapatılıp açılınca 6 ve 4 numaralı sepetler yerindeydi.
+
+## 2026-12-15 · V4 · Son kontrol: veritabanı kapanırsa
+
+17:29, `vibe-shop-db` kullanıcının onayıyla durduruldu. Aynı kod geçici olarak 8081'de çalıştırıldı.
+
+| Adım | İstek | Sonuç |
+|---|---|---|
+| Veritabanı açık | `GET /api/carts/6` | `200`, 3 Kupa |
+| `docker stop vibe-shop-db` | Sepet açma, görme, ekleme, adet değiştirme, çıkarma | Beşi de `500`, `internal server error` |
+| | `GET /api/products` | `500`, `internal server error` |
+| | `GET /health` | `200`, `ok` |
+| `docker start vibe-shop-db` | `GET /api/carts/6` | `200`, yine 3 Kupa; sunucu yeniden başlatılmadı |
+| | `GET /api/products/1` | `200` |
+
+Asıl hata yalnızca sunucu log'una yazıldı. `vibe-shop-db` açık bırakıldı, ürünler ve sepetler yerinde.
