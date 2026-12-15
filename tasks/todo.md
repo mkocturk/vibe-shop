@@ -46,4 +46,4 @@ Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 - [x] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar
 - [x] SPEC.md'deki "V3 ne zaman biter" listesi işaretlendi (kullanıcı onayı hariç)
 - [x] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
-- [ ] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı
+- [x] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı

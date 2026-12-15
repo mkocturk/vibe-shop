@@ -27,7 +27,7 @@ Görev 4, Görev 3'teki bağlantıyı ve `Product` modelini kullanır; sıra de�
 ## Görevler
 - [x] Görev 3: `GET /products`, tüm ürünler
 - [x] Görev 4: `GET /products/{id}`, tek ürün
-- [ ] Kontrol: V3 tamam
+- [x] Kontrol: V3 tamam
 
 ## Riskler
 | Risk | Etki | Önlem |
