@@ -16,8 +16,8 @@ func main() {
 		log.Fatalf("open database: %v", err)
 	}
 	http.HandleFunc("GET /health", handlers.Health)
-	http.HandleFunc("GET /products", handlers.ListProducts)
-	http.HandleFunc("GET /products/{id}", handlers.GetProduct)
+	http.HandleFunc("GET /api/products", handlers.ListProducts)
+	http.HandleFunc("GET /api/products/{id}", handlers.GetProduct)
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

@@ -77,3 +77,29 @@ Asıl hata yalnızca sunucu log'una yazıldı, kullanıcıya gösterilmedi.
 open database: failed to connect to `user=postgres database=vibeshop`: 127.0.0.1:5432 (127.0.0.1): dial error: dial tcp 127.0.0.1:5432: connect: connection refused
 ```
 Kontrolden sonra `vibe-shop-db` açık bırakıldı, tabloda yine 3 ürün var.
+
+## 2026-12-15 · V4 · Görev 5: ürün adresleri `/api` altında
+
+**`go test`, adresler değişmeden önce:** beklendiği gibi başarısız.
+```
+--- FAIL: TestProductsGETReturnsAllProducts             status = 404, want 200
+--- FAIL: TestProductsPOSTReturnsMethodNotAllowed       status = 404, want 405
+--- FAIL: TestProductGETReturnsProduct                  status = 404, want 200
+--- FAIL: TestProductGETNonNumericIDReturnsBadRequest   status = 404, want 400
+--- FAIL: TestProductPOSTReturnsMethodNotAllowed        status = 404, want 405
+--- FAIL: TestOldProductsPathReturnsNotFound            status = 200, want 404
+```
+
+**`go test ./...`, sonra:** 10 testin 10'u geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl** (16:23, `go run .`, `vibe-shop-db` ile):
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/products` | `200`, üç ürün |
+| `GET /api/products/1` | `200`, `{"id":1,"name":"Tişört","price":19999}` |
+| `GET /api/products/abc` | `400`, `invalid product id` |
+| `GET /api/products/999` | `404`, `product not found` |
+| `POST /api/products` | `405` |
+| `GET /products`, `GET /products/1` | `404`, `404 page not found` |
+| `GET /health` | `200`, `ok` |

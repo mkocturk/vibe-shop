@@ -10,8 +10,8 @@ import (
 func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", Health)
-	mux.HandleFunc("GET /products", ListProducts)
-	mux.HandleFunc("GET /products/{id}", GetProduct)
+	mux.HandleFunc("GET /api/products", ListProducts)
+	mux.HandleFunc("GET /api/products/{id}", GetProduct)
 	return mux
 }
 

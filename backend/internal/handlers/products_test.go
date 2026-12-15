@@ -44,7 +44,7 @@ var wantProducts = []store.Product{
 
 func TestProductsGETReturnsAllProducts(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -63,7 +63,7 @@ func TestProductsGETReturnsAllProducts(t *testing.T) {
 
 func TestProductsPOSTReturnsMethodNotAllowed(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/products", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/products", nil))
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -85,7 +85,7 @@ func TestOpenTwiceKeepsThreeProducts(t *testing.T) {
 
 func TestProductGETReturnsProduct(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products/1", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products/1", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -104,7 +104,7 @@ func TestProductGETReturnsProduct(t *testing.T) {
 
 func TestProductGETNonNumericIDReturnsBadRequest(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products/abc", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products/abc", nil))
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -113,7 +113,7 @@ func TestProductGETNonNumericIDReturnsBadRequest(t *testing.T) {
 
 func TestProductGETMissingReturnsNotFound(t *testing.T) {
 	// 0 is checked too: GORM drops zero values from struct conditions, which would match any product.
-	for _, path := range []string{"/products/999", "/products/0"} {
+	for _, path := range []string{"/api/products/999", "/api/products/0"} {
 		rec := httptest.NewRecorder()
 		newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 
@@ -125,9 +125,18 @@ func TestProductGETMissingReturnsNotFound(t *testing.T) {
 
 func TestProductPOSTReturnsMethodNotAllowed(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/products/1", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/products/1", nil))
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
+
+func TestOldProductsPathReturnsNotFound(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products", nil))
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
 }

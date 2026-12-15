@@ -11,11 +11,11 @@ Her görevin doğrulaması aynı:
 ## Görev 5: Ürün adreslerini `/api` altına taşı
 
 **Kabul:**
-- [ ] `GET /api/products` ve `GET /api/products/1` → `200`; `/api/products/abc` → `400`; `/api/products/999` → `404`
-- [ ] Eski `GET /products` → `404`; `GET /health` → `200`, adresi aynı
+- [x] `GET /api/products` ve `GET /api/products/1` → `200`; `/api/products/abc` → `400`; `/api/products/999` → `404`
+- [x] Eski `GET /products` → `404`; `GET /health` → `200`, adresi aynı
 
 **Doğrulama:**
-- [ ] Yukarıdaki adımların hepsi yapıldı, commit atıldı
+- [x] Yukarıdaki adımların hepsi yapıldı, commit atıldı
 
 **Bağımlılık:** yok
 **Dosyalar:** `main.go`, `internal/handlers/health_test.go`, `internal/handlers/products_test.go`

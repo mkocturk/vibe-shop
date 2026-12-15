@@ -31,7 +31,7 @@ Görev 5: /api adresleri
 - `newMux()` genişletilir, ikinci bir yardımcı mux yazılmaz.
 
 ## Görevler
-- [ ] Görev 5: Ürün adreslerini `/api` altına taşı
+- [x] Görev 5: Ürün adreslerini `/api` altına taşı
 - [ ] Görev 6: Sepet aç ve gör
 - [ ] Görev 7: Sepete ürün ekle
 - [ ] Görev 8: Adet değiştir ve ürün çıkar

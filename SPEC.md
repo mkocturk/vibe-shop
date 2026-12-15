@@ -8,7 +8,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V1 | Boş iskelet, 8080'de sunucu | tamam |
 | V2 | `GET /health` | tamam |
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
-| **V4** | **Sepet** | **spec yazıldı, kod yok** |
+| **V4** | **Sepet** | **yapılıyor** |
 | V5 | Sipariş (sepeti siparişe çevirir) | sonra |
 
 ## API
@@ -79,7 +79,7 @@ Sonra her seferinde:
 docker start vibe-shop-db      # veritabanını aç (kapatmak için: docker stop vibe-shop-db)
 cd backend
 go run .                       # sunucuyu aç
-curl -i localhost:8080/products
+curl -i localhost:8080/api/products
 ```
 - Bağlantı adresi `main.go`'da sabit: `postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable`.
 - Parola yok, veritabanına yalnızca bu bilgisayardan erişilir. Yalnızca yerel geliştirme içindir.
@@ -118,7 +118,7 @@ Test edilenler: "API" ve "Sepet hataları" tablolarındaki `500` dışındaki he
 
 ## V4 ne zaman biter
 - [ ] `go test ./...` geçer (önce başarısız olduğu görüldü), V3 testleri de geçer, geride container kalmaz.
-- [ ] curl: `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
+- [x] curl: `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
 - [ ] curl ile baştan sona: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (adet 3, toplam `26970`), adedi 1 yap (toplam `8990`), Kupa'yı çıkar (sepet boş).
 - [ ] curl ile hatalar: "Sepet hataları" tablosundaki her satır beklenen kodu döner.
 - [ ] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
