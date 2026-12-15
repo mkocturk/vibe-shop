@@ -1,56 +1,49 @@
-# Tasks: vibe-shop Backend — V2
+# Görevler: vibe-shop Backend — V3 (ürünler)
 
 Source spec: SPEC.md · Plan: tasks/plan.md
 
-## Task 1: Backend iskeleti
+Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 
-**Description:** `backend/` altında `vibe-shop` modülünü, 8080'de dinleyen `main.go`'yu ve
-boş `internal/handlers`, `internal/store` klasörlerini oluştur.
+## Görev 3: `GET /products`, tüm ürünler
 
-**Acceptance criteria:**
-- [x] `backend/go.mod` içinde `module vibe-shop` var, `require` satırı yok
-- [x] `go run .` 8080'de dinler; `curl -i localhost:8080/` 404 alır
-- [x] `internal/handlers/` ve `internal/store/` var ve boş
+`vibe-shop-db`'yi kur, GORM ile bağlan, tabloyu ve üç ürünü hazırla, listeyi JSON olarak dön.
 
-**Verification:**
-- [x] Build/vet: `cd backend && gofmt -l . && go build -o /dev/null . && go vet ./...`
-- [x] Manual check: `go run .` + `curl -i localhost:8080/` → 404
+**Kabul:**
+- [ ] `GET /products` → `200`, `application/json`, üç ürün id sırasıyla, doğru ad ve fiyatla
+- [ ] `POST /products` → `405`; `/health` testleri hâlâ geçiyor
+- [ ] Sunucu iki kez açılınca ürün sayısı yine üç
 
-**Dependencies:** None
+**Doğrulama:**
+- [ ] Testin önce başarısız olduğu görüldü
+- [ ] `go test ./...` geçti, `vibe-shop-db` gerekmedi, geride test container'ı kalmadı
+- [ ] `gofmt -l .`, `go vet ./...`, `go build -o /dev/null .` temiz
+- [ ] `go run .` + `curl -i localhost:8080/products`
+- [ ] Commit atıldı
 
-**Files touched:** `backend/go.mod`, `backend/main.go`, `backend/internal/handlers/`, `backend/internal/store/`
+**Bağımlılık:** yok
+**Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,
+`internal/handlers/health_test.go`, `main.go` (ayrıca `go.mod`, `go.sum`)
 
-**Estimated scope:** Small · **Durum:** tamamlandı (2026-12-13)
+## Görev 4: `GET /products/{id}`, tek ürün
 
-## Checkpoint: V1 tamam
-- [x] gofmt/build/vet temiz
-- [x] curl 404 alıyor
-- [x] İnsan incelemesi yapıldı
+**Kabul:**
+- [ ] `GET /products/1` → `200`, Tişört, `19999`
+- [ ] `GET /products/abc` → `400`; `GET /products/999` → `404`
 
-## Task 2: GET /health endpoint'i
+**Doğrulama:**
+- [ ] Testin önce başarısız olduğu görüldü
+- [ ] `go test ./...` geçti; `gofmt`, `go vet`, build temiz
+- [ ] curl ile `/products/1`, `/products/abc`, `/products/999`
+- [ ] Commit atıldı
 
-**Description:** `internal/handlers/health.go` içinde `Health` handler'ı (200, `text/plain`,
-gövde `ok`), önce `health_test.go` ile kırmızı test, sonra `main.go`'da
-`http.HandleFunc("GET /health", handlers.Health)` kaydı.
+**Bağımlılık:** Görev 3
+**Dosyalar:** `internal/store/products.go`, `internal/handlers/products.go`, `internal/handlers/products_test.go`,
+`internal/handlers/health_test.go`, `main.go`
 
-**Acceptance criteria:**
-- [x] `GET /health` → 200, gövde `ok`, `Content-Type: text/plain; charset=utf-8`
-- [x] `POST /health` → 405; diğer yollar (`/`) → 404 (değişmedi)
-- [x] `go.mod`'da `require` yok; `internal/store/` boş
-
-**Verification:**
-- [x] RED: test, handler yokken başarısız (derleme hatası/fail) görüldü
-- [x] Tests pass: `cd backend && go test ./...`
-- [x] Build/vet: `gofmt -l . && go build -o /dev/null . && go vet ./...`
-- [x] Manual check: `go run .` + `curl -i localhost:8080/health` (200 ok), `curl -i -X POST localhost:8080/health` (405), `curl -i localhost:8080/` (404)
-
-**Dependencies:** Task 1
-
-**Files likely touched:** `backend/internal/handlers/health_test.go`, `backend/internal/handlers/health.go`, `backend/main.go`
-
-**Estimated scope:** Small (3 dosya) · **Durum:** tamamlandı (2026-12-13)
-
-## Checkpoint: V2 tamam
-- [x] `go test ./...`, gofmt/build/vet temiz
-- [x] curl: /health 200 `ok`, POST /health 405, / 404
-- [x] İnsan incelemesi yapıldı
+## Kontrol: V3 tamam
+- [ ] Sunucu çalışırken `docker stop vibe-shop-db` → `/products` ve `/products/1` `500`, `/health` `200`
+- [ ] `docker start vibe-shop-db` → `/products` yeniden `200`
+- [ ] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar
+- [ ] SPEC.md'deki "V3 ne zaman biter" listesi işaretlendi
+- [ ] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
+- [ ] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı

@@ -1,52 +1,41 @@
-# Implementation Plan: vibe-shop Backend — V2
+# Plan: vibe-shop Backend — V3 (ürünler)
 
-Source spec: SPEC.md
+Source spec: SPEC.md · Görevler: tasks/todo.md
 
-## Overview
-V1 (iskelet) tamam. V2: sunucunun ayakta olduğunu gösteren `GET /health` (200, düz metin
-`ok`). Tek dikey dilim: handler + testi + `main.go`'da route kaydı.
+## Özet
+Ürünler PostgreSQL'den okunur: önce tüm liste, sonra tek ürün. İki görev var; her biri veritabanından
+curl'e kadar çalışan bir parça bırakır ve ayrı commit olur.
 
-## Architecture Decisions
-- Yalnızca stdlib (`net/http`, `net/http/httptest`, `testing`).
-- `main.go` doğrudan `backend/` kökünde; route'lar varsayılan mux'a kaydedilir (`nil` ile `ListenAndServe`).
-- Handler'lar `internal/handlers` paketinde, düz `http.HandlerFunc` imzasıyla; struct/DI yok.
-- Metot kısıtı Go 1.22+ desenle (`"GET /health"`): GET dışı → otomatik 405, elle kontrol yok.
-- Sağlık yanıtı düz metin `ok` (SPEC açık sorusu: öneri kabul edildi, JSON ertelendi).
-- `internal/store/` boş kalır (`.gitkeep` yok).
+V1 (iskelet) ve V2 (`/health`) tamam; eski planları git geçmişinde (`fa7a0d5`).
 
-## Dependency Graph
+## Bağımlılıklar
 ```
-go.mod (modül)
-  └── main.go (sunucu :8080, route kaydı)
-        ├── internal/handlers/health.go  ← V2
-        │     └── health_test.go          ← V2
-        └── internal/store                (boş, ileride)
+vibe-shop-db (Docker) ──┐
+                        ├── store/products.go ── handlers/products.go ── main.go
+geçici test container'ı ┘        (GORM)              (JSON, hatalar)      (route'lar)
 ```
+Görev 4, Görev 3'teki bağlantıyı ve `Product` modelini kullanır; sıra değişmez.
 
-## Task List
-Ayrıntılar: `tasks/todo.md`.
+## Teknik kararlar
+- Sürümler (2026-12-15): `gorm` v1.31.2, `driver/postgres` v1.6.3, `testcontainers-go` v0.45.0. Hepsi Go 1.27 ile uyumlu.
+- `store.Open(dsn)` bağlantıyı paket içinde bir değişkende tutar, `AutoMigrate` çalıştırır, üç ürünü
+  `ON CONFLICT DO NOTHING` ile ekler. Böylece ikinci açılış ürünleri çoğaltmaz.
+- `id` otomatik artmaz (`autoIncrement:false`), çünkü numaraları biz veriyoruz.
+- Testlerde `TestMain` bir kez geçici `postgres:17` açar, tüm testler onu paylaşır, sonunda siler.
+- `health_test.go` içindeki `newMux()` genişletilir, ikinci bir yardımcı yazılmaz.
 
-### Phase 1: Foundation (V1)
-- [x] Task 1: Backend iskeleti
+## Görevler
+- [ ] Görev 3: `GET /products`, tüm ürünler
+- [ ] Görev 4: `GET /products/{id}`, tek ürün
+- [ ] Kontrol: V3 tamam
 
-### Checkpoint: V1 tamam
-- [x] gofmt/build/vet temiz, curl 404, insan incelemesi yapıldı
+## Riskler
+| Risk | Etki | Önlem |
+|---|---|---|
+| testcontainers bu makinedeki Docker 29 ile çalışmayabilir | Yüksek | Görev 3'te ilk iş olarak denenir; çalışmazsa durup sorulur |
+| İlk test yavaş olur: kütüphaneler ve yardımcı `ryuk` imajı iner | Düşük | Bir kereliktir, internet gerekir |
+| Docker kapalıyken `/health` testleri de çalışmaz (aynı pakette) | Düşük | Kabul edildi, SPEC.md "Testler" |
+| PostgreSQL kapanıp açılınca bağlantı bozuk kalabilir | Orta | Kontrol adımında yeniden açıp `/products` tekrar denenir |
 
-### Phase 2: Health (V2)
-- [x] Task 2: GET /health endpoint'i
-
-### Checkpoint: V2 tamam
-- [x] `go test ./...`, gofmt/build/vet temiz
-- [x] curl: /health 200 `ok`, POST /health 405, / 404
-- [x] İnsan incelemesi
-
-## Risks and Mitigations
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| `go build ./...` backend/ içine `vibe-shop` binary'si bırakır | Low | Doğrulamada `go build -o /dev/null .` |
-| Test handler'ı doğrudan çağırırsa 405 davranışı test edilmez | Med | 405 testi `"GET /health"` desenli `ServeMux` üzerinden |
-| Test `main.go`'daki kaydı kapsamaz (yanlış desen yazılabilir) | Low | Checkpoint'te curl ile uçtan uca kontrol |
-| Sunucuda timeout yok | Low (yalnızca yerel) | SPEC Deferred |
-
-## Open Questions
-- Yok. (Gövde düz metin `ok`; JSON SPEC'te ertelendi.)
+## Açık sorular
+Yok.
