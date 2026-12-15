@@ -7,7 +7,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 |---|---|---|
 | V1 | Boş iskelet, 8080'de sunucu | tamam |
 | V2 | `GET /health` | tamam |
-| **V3** | **Ürünleri PostgreSQL'den okuma** | **kod tamam, son kontrol bekliyor** |
+| **V3** | **Ürünleri PostgreSQL'den okuma** | **kontrol tamam, kullanıcı onayı bekliyor** |
 | V4 | Sepet | sonra |
 | V5 | Sipariş (sepeti siparişe çevirir) | sonra |
 
@@ -75,12 +75,12 @@ func ProductByID(id int) (Product, bool, error) // ürün yoksa false
 Test edilenler: "API" tablosundaki `500` dışındaki her satır. `500` ve açılış hatası curl ile elle denenir.
 
 ## V3 ne zaman biter
-- [ ] `go test ./...` geçer (önce başarısız olduğu görüldü), geride container kalmaz.
-- [ ] `go run .` ilk açılışta tabloyu ve üç ürünü oluşturur; ikinci açılışta ürün sayısı yine üçtür.
-- [ ] curl: `/products` ve `/products/1` `200`, `/products/abc` `400`, `/products/999` `404`, `/health` `200`.
-- [ ] Sunucu çalışırken PostgreSQL kapatılınca `/products` `500`, `/health` `200`.
-- [ ] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar.
-- [ ] `gofmt`, `go vet` ve build temiz.
+- [x] `go test ./...` geçer (önce başarısız olduğu görüldü), geride container kalmaz.
+- [x] `go run .` ilk açılışta tabloyu ve üç ürünü oluşturur; ikinci açılışta ürün sayısı yine üçtür.
+- [x] curl: `/products` ve `/products/1` `200`, `/products/abc` `400`, `/products/999` `404`, `/health` `200`.
+- [x] Sunucu çalışırken PostgreSQL kapatılınca `/products` `500`, `/health` `200`.
+- [x] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar.
+- [x] `gofmt`, `go vet` ve build temiz.
 - [ ] Kullanıcı, veritabanı açıkken kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## Sınırlar

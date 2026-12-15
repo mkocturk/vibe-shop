@@ -1,6 +1,6 @@
 # Görevler: vibe-shop Backend — V3 (ürünler)
 
-Source spec: SPEC.md · Plan: tasks/plan.md
+Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.md
 
 Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 
@@ -41,9 +41,9 @@ Tamamlananlar: Görev 1 (iskelet, V1), Görev 2 (`GET /health`, V2).
 `internal/handlers/health_test.go`, `main.go`
 
 ## Kontrol: V3 tamam
-- [ ] Sunucu çalışırken `docker stop vibe-shop-db` → `/products` ve `/products/1` `500`, `/health` `200`
-- [ ] `docker start vibe-shop-db` → `/products` yeniden `200`
-- [ ] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar
-- [ ] SPEC.md'deki "V3 ne zaman biter" listesi işaretlendi
-- [ ] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
+- [x] Sunucu çalışırken `docker stop vibe-shop-db` → `/products` ve `/products/1` `500`, `/health` `200`
+- [x] `docker start vibe-shop-db` → `/products` yeniden `200`
+- [x] PostgreSQL kapalıyken `go run .` anlaşılır bir hatayla çıkar
+- [x] SPEC.md'deki "V3 ne zaman biter" listesi işaretlendi (kullanıcı onayı hariç)
+- [x] `vibe-shop-db` açık bırakıldı, komutlar kullanıcıya verildi
 - [ ] Kullanıcı denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatıldı
