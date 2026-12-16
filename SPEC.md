@@ -1,4 +1,4 @@
-# Spec: vibe-shop Backend — V4
+# Spec: vibe-shop Backend — V5
 
 Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım büyür:
 
@@ -8,7 +8,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V2 | `GET /health` | tamam |
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
 | V4 | Sepet | tamam |
-| V5 | Sipariş (sepeti siparişe çevirir) | sonra |
+| **V5** | **Sipariş (sepeti siparişe çevirir)** | **yapılıyor** |
 
 ## API
 | İstek | Yanıt |
@@ -21,15 +21,18 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | `POST /api/carts/{id}/items`, gövde `{"product_id": 2, "quantity": 1}` | `200`, sepetin son hali; ürün zaten sepetteyse adetler toplanır |
 | `PUT /api/carts/{id}/items/{product_id}`, gövde `{"quantity": 3}` | `200`, sepetin son hali; adet verilen sayı olur |
 | `DELETE /api/carts/{id}/items/{product_id}` | `200`, sepetin son hali; ürün sepetten çıkar |
+| `POST /api/orders`, gövde `{"cart_id": 7}` | `201`, yeni sipariş; sepet boşalır |
+| `GET /api/orders/{id}` | `200`, sipariş |
 
-Hatalar düz metin döner ve sepeti değiştirmez:
+Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
 
 | Durum | Yanıt |
 |---|---|
 | URL'deki numara sayı değil, gövde geçerli JSON değil ya da 1 MB'tan büyük | `400` |
-| `product_id` yazılmamış ya da 1'den küçük, adet 1-100 dışında | `400` |
+| `product_id` ya da `cart_id` yazılmamış ya da 1'den küçük, adet 1-100 dışında | `400` |
 | Ekleyince sepetteki adet 100'ü geçiyor | `400` |
-| Ürün ya da sepet yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
+| Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
+| Ürün, sepet ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Yanlış metot | `405` |
 | Veritabanına ulaşılamıyor (`/health` hariç) | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
 
@@ -61,9 +64,31 @@ Hatalar düz metin döner ve sepeti değiştirmez:
 - Sepet her zaman ürünün güncel fiyatını gösterir. Fiyat değişirse haber vermez.
 - Bir üründen sepette en az 1, en fazla 100 tane olabilir.
 
+### Sipariş
+```json
+{
+  "id": 1,
+  "created_at": "2026-12-16T10:30:00Z",
+  "items": [
+    {
+      "product_id": 2, "name": "Kupa",
+      "price": 8990, "price_text": "89,90 TL",
+      "quantity": 2,
+      "subtotal": 17980, "subtotal_text": "179,80 TL"
+    }
+  ],
+  "total": 17980, "total_text": "179,80 TL"
+}
+```
+- Ürünün adı ve fiyatı sipariş anındaki haliyle kopyalanır. Ürün sonradan değişse de sipariş değişmez.
+- Siparişi kaydetmek ve sepeti boşaltmak tek işlemdir: ya ikisi de olur ya hiçbiri.
+- Sepet silinmez, boşalır ve yeniden kullanılabilir. Aynı istek iki kez gelirse, aynı anda gelse bile, tek sipariş oluşur; ikincisi `cart is empty` alır.
+- Sipariş numarası sıralı artar, arada atlama olabilir. Giriş yok: numarayı bilen herkes siparişi görür.
+- Saat UTC'dir. Müşteri bilgisi ve ödeme yoktur. Verilen sipariş değiştirilemez.
+
 ## Teknoloji
 - Go 1.27, standart kütüphane (`net/http`).
-- PostgreSQL 17, Docker'da. Tablolar: `products`, `carts`, `cart_items`.
+- PostgreSQL 17, Docker'da. Tablolar: `products`, `carts`, `cart_items`, `orders`, `order_items`.
 - GORM: tabloları ve örnek ürünleri sunucu açılırken oluşturur, var olan ürüne dokunmaz.
 
 ## Çalıştırma
@@ -90,22 +115,23 @@ curl -i localhost:8080/api/products
 Docker çalışmıyorsa testler başarısız olur.
 Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve açılış hatası elle denenir.
 
-## V4 ne zaman biter
-- [x] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
-- [x] `/api/products` ve `/api/products/1` `200`, eski `/products` `404`.
-- [x] curl: sepet aç, 2 Kupa ekle, 1 Kupa daha ekle (`26970`), adedi 1 yap (`8990`), Kupa'yı çıkar (boş).
-- [x] curl: hata tablosundaki her satır beklenen kodu döner.
-- [x] Fiyatlar hem kuruş hem metin olarak döner; ürünün fiyatı değişince sepet yeni fiyatı gösterir.
-- [x] Sunucu kapatılıp açılınca sepet ve içindekiler yerinde durur.
-- [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sepet `500`, `/health` `200`; yeniden açılınca düzelir.
-- [x] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
+## V5 ne zaman biter
+- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [ ] curl: 2 Kupa ve 1 Defter ile sipariş ver (`201`, `22480`, `224,80 TL`), siparişi numarasıyla gör, sepet boş.
+- [ ] Aynı istek yeniden gönderilince `400`, ikinci sipariş oluşmaz. Aynı anda gelen iki istekten de tek sipariş çıkar.
+- [ ] Ürünün adı ve fiyatı değişince eski sipariş aynı kalır.
+- [ ] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilebilir.
+- [ ] curl: hata tablosunun siparişle ilgili her satırı beklenen kodu döner.
+- [ ] Sunucu kapatılıp açılınca sipariş yerinde durur; ürün ve sepet adresleri eskisi gibi çalışır.
+- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
+- [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## Şimdilik yok
 - Web arayüzü, giriş, ödeme, stok, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Ürün ekleme/silme/güncelleme, arama, kategori, sayfalama.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
+- Siparişleri listeleme, iptal, sipariş durumu, müşteri bilgisi.
 - Canlıya alma, zaman aşımı ayarları, CI, GitHub'a gönderme.
 
 ## Sonrası için
-- V5: ödeme yok, sipariş yalnızca kaydedilir. Siparişin nerede tutulacağı, fiyatın sabitlenmesi ve diğer ayrıntılar sırası gelince sorulacak.
-- Canlıya almadan önce sepet numarası tahmin edilemez hale getirilmeli.
+- Canlıya almadan önce sepet ve sipariş numaraları tahmin edilemez hale getirilmeli.
