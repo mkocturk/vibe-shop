@@ -1,27 +1,65 @@
-# Görevler: vibe-shop Backend — V4 (sepet)
+# Görevler: vibe-shop Backend — V5 (sipariş)
 
 Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.md
 
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
 - [x] Görev 3-4: ürünleri PostgreSQL'den okuma (V3)
-- [x] Görev 5: ürün adresleri `/api` altında
-- [x] Görev 6: sepet aç ve gör
-- [x] Görev 7: sepete ürün ekle
-- [x] Görev 8: fiyat metni, ara toplam, eksi fiyat kuralı
-- [x] Görev 9: adet değiştir ve ürün çıkar
-- [x] Son kontrol: V4 tamam
+- [x] Görev 5-9: sepet (V4)
+- [ ] Görev 10: sepetin ortak kodunu ayır
+- [ ] Görev 11: sipariş ver
+- [ ] Ara kontrol: kullanıcı sipariş vermeyi görür
+- [ ] Görev 12: siparişi gör
+- [ ] Son kontrol: V5 tamam
 
-## Görev 9: adet değiştir ve ürün çıkar
+## Görev 10: sepetin ortak kodunu ayır
+
+Davranış değişmez, o yüzden yeni test yok: var olan testler korur.
 
 **Kabul:**
-- [x] `PUT /api/carts/N/items/2` → `200`, adet verilen sayı olur, ara toplam ve toplam doğru
-- [x] `DELETE /api/carts/N/items/2` → `200`, ürün sepette yok, diğer ürünler duruyor
-- [x] Geçersiz numara, gövde ya da adet → `400`; olmayan sepet, sepette olmayan ürün → `404`; hatalarda sepet değişmez
-- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [ ] `respondCart` her gövdeyi yazabilen `respond` olur
+- [ ] Ara toplam ve toplam hesabı `CartByID`'den ayrı bir fonksiyona taşınır
+- [ ] Test dosyalarına dokunmadan bütün testler geçer; `gofmt`, `go vet`, build temiz; curl ile sepet eskisi gibi; commit atıldı
 
-**Store'a eklenecekler:** `SetQuantity(cartID, productID, quantity int) error`, `RemoveItem(cartID, productID int) error`
+**Dosyalar:** `store/carts.go`, `handlers/carts.go`
 
-**Dosyalar:** `store/carts.go`, `handlers/carts.go`, `handlers/carts_test.go`, `handlers/health_test.go`, `main.go`
+## Görev 11: sipariş ver
+
+Görev 10'a dayanır.
+
+**Kabul:**
+- [ ] 2 Kupa ve 1 Defter olan sepetle `POST /api/orders` → `201`, gövde SPEC'teki biçimde, toplam `22480`, `224,80 TL`; sepet boş
+- [ ] Aynı istek yeniden → `400`, `cart is empty`. Aynı anda 20 istek → biri `201`, 19'u `400`
+- [ ] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilir, numarası farklıdır
+- [ ] Bozuk ya da 1 MB'tan büyük gövde, `cart_id` yok ya da 1'den küçük → `400`; olmayan sepet → `404`; `GET /api/orders` → `405`
+- [ ] Sipariş yazılamazsa `500` döner, sepet olduğu gibi kalır
+- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+
+**Store'a eklenecekler:** `CreateOrder(cartID int) (Order, error)`
+
+**Dosyalar:** yeni `store/orders.go`, `handlers/orders.go`, `handlers/orders_test.go`; küçük değişiklik `store/products.go` (`AutoMigrate`), `handlers/carts.go` (boş sepet hatası), `handlers/health_test.go`, `main.go`
+
+**Elle:** `vibe-shop-db` açılır, curl ile sipariş verilir, tablolara `psql` ile bakılır.
+
+## Ara kontrol
+- [ ] Bütün testler `-race` ile geçer, build temiz
+- [ ] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
+
+## Görev 12: siparişi gör
+
+Görev 11'e dayanır.
+
+**Kabul:**
+- [ ] `GET /api/orders/N` → `200`, gövde `POST` yanıtıyla birebir aynı, ürünler numara sırasıyla
+- [ ] Ürünün adı ve fiyatı değişince sipariş aynı kalır
+- [ ] Numara sayı değil → `400`; olmayan sipariş → `404`, `order not found`; `PUT` ve `DELETE` → `405`
+- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+
+**Store'a eklenecekler:** `OrderByID(id int) (Order, error)`
+
+**Dosyalar:** `store/orders.go`, `handlers/orders.go`, `handlers/orders_test.go`; küçük değişiklik `handlers/carts.go` (sipariş yok hatası), `handlers/health_test.go`, `main.go`
 
 ## Son kontrol
-- [x] SPEC.md'deki "V4 ne zaman biter" listesinin hepsi işaretlendi
+- [ ] curl ile baştan sona: SPEC.md'deki "V5 ne zaman biter" listesi
+- [ ] Sunucu kapatılıp açılınca sipariş yerinde; V4 adresleri eskisi gibi çalışır
+- [ ] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: sipariş `500`, `/health` `200`; açılınca düzelir
+- [ ] Kullanıcı kendisi denedi ve onayladı; SPEC.md'de V5 tamam olarak işaretlendi
