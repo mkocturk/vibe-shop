@@ -7,8 +7,8 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 5-9: sepet (V4)
 - [x] Görev 10: sepetin ortak kodunu ayır
 - [x] Görev 11: sipariş ver
-- [ ] Ara kontrol: kullanıcı sipariş vermeyi görür
-- [ ] Görev 12: siparişi gör
+- [x] Ara kontrol: kullanıcı sipariş vermeyi görür
+- [x] Görev 12: siparişi gör
 - [ ] Son kontrol: V5 tamam
 
 ## Görev 10: sepetin ortak kodunu ayır
@@ -42,17 +42,17 @@ Görev 10'a dayanır.
 
 ## Ara kontrol
 - [x] Bütün testler `-race` ile geçer, build temiz
-- [ ] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
+- [x] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
 
 ## Görev 12: siparişi gör
 
 Görev 11'e dayanır.
 
 **Kabul:**
-- [ ] `GET /api/orders/N` → `200`, gövde `POST` yanıtıyla birebir aynı, ürünler numara sırasıyla
-- [ ] Ürünün adı ve fiyatı değişince sipariş aynı kalır
-- [ ] Numara sayı değil → `400`; olmayan sipariş → `404`, `order not found`; `PUT` ve `DELETE` → `405`
-- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [x] `GET /api/orders/N` → `200`, gövde `POST` yanıtıyla birebir aynı, ürünler numara sırasıyla
+- [x] Ürünün adı ve fiyatı değişince sipariş aynı kalır
+- [x] Numara sayı değil → `400`; olmayan sipariş → `404`, `order not found`; `PUT` ve `DELETE` → `405`
+- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
 **Store'a eklenecekler:** `OrderByID(id int) (Order, error)`
 

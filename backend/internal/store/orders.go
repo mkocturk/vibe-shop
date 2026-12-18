@@ -9,7 +9,10 @@ import (
 	"gorm.io/gorm"
 )
 
-var ErrCartEmpty = errors.New("cart is empty")
+var (
+	ErrCartEmpty     = errors.New("cart is empty")
+	ErrOrderNotFound = errors.New("order not found")
+)
 
 // Order is one row of the orders table. Only the id and the time are stored; the amounts are filled in from its items.
 type Order struct {
@@ -72,6 +75,30 @@ func CreateOrder(cartID int) (Order, error) {
 		return Order{}, err
 	}
 	slices.SortFunc(order.Items, func(a, b CartItem) int { return cmp.Compare(a.ProductID, b.ProductID) })
+	order.Total = fillAmounts(order.Items)
+	order.TotalText = formatTL(order.Total)
+	return order, nil
+}
+
+// OrderByID returns the order with the given id, or ErrOrderNotFound.
+func OrderByID(id int) (Order, error) {
+	var order Order
+	result := db.Where("id = ?", id).Limit(1).Find(&order)
+	if result.Error != nil {
+		return Order{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return Order{}, ErrOrderNotFound
+	}
+	err := db.Table("order_items").
+		Select("product_id, name, price, quantity").
+		Where("order_id = ?", id).
+		Order("product_id").
+		Scan(&order.Items).Error
+	if err != nil {
+		return Order{}, err
+	}
+	order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
 	order.Total = fillAmounts(order.Items)
 	order.TotalText = formatTL(order.Total)
 	return order, nil

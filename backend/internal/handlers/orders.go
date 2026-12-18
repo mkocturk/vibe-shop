@@ -21,3 +21,13 @@ func CreateOrder(w http.ResponseWriter, r *http.Request) {
 	order, err := store.CreateOrder(body.CartID)
 	respond(w, http.StatusCreated, order, err)
 }
+
+// GetOrder returns the order whose id is in the URL.
+func GetOrder(w http.ResponseWriter, r *http.Request) {
+	orderID, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := store.OrderByID(orderID)
+	respond(w, http.StatusOK, order, err)
+}

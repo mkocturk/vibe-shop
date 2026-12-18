@@ -192,3 +192,72 @@ func TestOrdersGETReturnsMethodNotAllowed(t *testing.T) {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 	}
 }
+
+// getOrder sends GET /api/orders/{id} and returns the response.
+func getOrder(id int) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/orders/%d", id), nil))
+	return rec
+}
+
+func TestOrderGETReturnsTheSameBodyAsPOST(t *testing.T) {
+	cartID := openCart(t)
+	addItem(cartID, `{"product_id": 3, "quantity": 1}`)
+	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
+	placed := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	var order store.Order
+	if err := json.Unmarshal(placed.Body.Bytes(), &order); err != nil {
+		t.Fatalf("body %q is not a JSON order: %v", placed.Body, err)
+	}
+	// A second order, to see that its items are not mixed in.
+	addItem(cartID, `{"product_id": 1, "quantity": 1}`)
+	orderCart(t, cartID)
+
+	rec := getOrder(order.ID)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", got, "application/json")
+	}
+	if rec.Body.String() != placed.Body.String() {
+		t.Errorf("body = %q, want %q", rec.Body, placed.Body)
+	}
+}
+
+func TestOrderStaysTheSameWhenProductChanges(t *testing.T) {
+	cartID := openCart(t)
+	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
+	order := orderCart(t, cartID)
+	before := getOrder(order.ID).Body.String()
+
+	t.Cleanup(func() { execSQL(t, "UPDATE products SET name = 'Kupa', price = 8990 WHERE id = 2") })
+	execSQL(t, "UPDATE products SET name = 'Bardak', price = 9990 WHERE id = 2")
+
+	after := getOrder(order.ID).Body.String()
+	if after != before || !strings.Contains(after, `"name":"Kupa","price":8990`) {
+		t.Errorf("order after the change = %q, want %q", after, before)
+	}
+}
+
+func TestOrderGETErrors(t *testing.T) {
+	tests := []struct {
+		method, path string
+		want         int
+		body         string
+	}{
+		{http.MethodGet, "/api/orders/abc", http.StatusBadRequest, "invalid id in URL\n"},
+		{http.MethodGet, "/api/orders/999999", http.StatusNotFound, "order not found\n"},
+		{http.MethodGet, "/api/orders/0", http.StatusNotFound, "order not found\n"},
+		{http.MethodPut, "/api/orders/1", http.StatusMethodNotAllowed, "Method Not Allowed\n"},
+		{http.MethodDelete, "/api/orders/1", http.StatusMethodNotAllowed, "Method Not Allowed\n"},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		newMux().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+
+		if rec.Code != tt.want || rec.Body.String() != tt.body {
+			t.Errorf("%s %s: %d %q, want %d %q", tt.method, tt.path, rec.Code, rec.Body, tt.want, tt.body)
+		}
+	}
+}

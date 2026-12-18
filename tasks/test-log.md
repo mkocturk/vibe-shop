@@ -314,3 +314,24 @@ Davranış değişmediği için yeni test yazılmadı, test dosyalarına dokunul
 | `GET /api/orders` | `405` |
 
 **psql:** `orders`'ta 2, `order_items`'ta 3 satır var, değerler doğru. `order_items`'ın tek foreign key'i `orders`'a. Yeni tablolar açılınca ürün (3), sepet (7) ve sepet ürünü (5) sayıları değişmedi.
+
+## 2026-12-18 · V5 · Görev 12: siparişi gör
+
+**`go test`, kod yazılmadan önce:** üç yeni testin üçü de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestOrderGETReturnsTheSameBodyAsPOST         body = "", want "{\"id\":8,...
+--- FAIL: TestOrderStaysTheSameWhenProductChanges
+--- FAIL: TestOrderGETErrors                           GET /api/orders/999999: 200 "", want 404 "order not found\n"
+```
+
+**`go test -race ./...`, sonra:** 38 testin 38'i geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl** (16:37, `vibe-shop-db` ile). Sipariş 1 ve 2 Görev 11'de verilmişti, sunucu o zamandan beri kapatılıp açıldı:
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/orders/1` | `200`, Görev 11'deki `POST` yanıtının aynısı, `224,80 TL` |
+| `GET /api/orders/2` | `200`, 1 Tişört, `199,99 TL` |
+| `GET /api/orders/abc` | `400` |
+| `GET /api/orders/999` | `404`, `order not found` |
+| `PUT` ve `DELETE /api/orders/1` | `405` |
