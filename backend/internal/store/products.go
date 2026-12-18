@@ -6,13 +6,18 @@ import (
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
+
+// MaxPrice is the highest price a product can have: 1,000,000 TL, in kuruş.
+const MaxPrice = 100_000_000
+
+// MaxNameLength is the most characters a product name can have.
+const MaxNameLength = 100
 
 // Product is one row of the products table. Price is in kuruş: 19999 means 199.99 TL.
 // PriceText is not stored; it is filled in when the product is read.
 type Product struct {
-	ID    int    `json:"id" gorm:"primaryKey;autoIncrement:false"`
+	ID    int    `json:"id" gorm:"primaryKey"`
 	Name  string `json:"name" gorm:"not null"`
 	Price int    `json:"price" gorm:"not null;check:price >= 0"`
 
@@ -30,8 +35,16 @@ func formatTL(kurus int) string {
 
 var db *gorm.DB
 
-// Open connects to PostgreSQL, creates the tables and adds the sample products.
-// Products that already exist are left as they are.
+// numberProducts makes the database give new products their id. GORM does this only for a table it creates,
+// not for a products table from before V6. The sequence only moves forward, so a deleted id is never used again.
+const numberProducts = `
+	CREATE SEQUENCE IF NOT EXISTS products_id_seq OWNED BY products.id;
+	ALTER TABLE products ALTER COLUMN id SET DEFAULT nextval('products_id_seq');
+	SELECT setval('products_id_seq', p.max_id)
+	FROM (SELECT max(id) AS max_id FROM products) p, products_id_seq s
+	WHERE p.max_id >= s.last_value`
+
+// Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
 	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
@@ -40,13 +53,18 @@ func Open(dsn string) error {
 	if err := conn.AutoMigrate(&Product{}, &Cart{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
-	samples := []Product{
-		{ID: 1, Name: "Tişört", Price: 19999},
-		{ID: 2, Name: "Kupa", Price: 8990},
-		{ID: 3, Name: "Defter", Price: 4500},
-	}
-	if err := conn.Clauses(clause.OnConflict{DoNothing: true}).Create(&samples).Error; err != nil {
+	if err := conn.Exec(numberProducts).Error; err != nil {
 		return err
+	}
+	var count int64
+	if err := conn.Model(&Product{}).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		samples := []Product{{Name: "Tişört", Price: 19999}, {Name: "Kupa", Price: 8990}, {Name: "Defter", Price: 4500}}
+		if err := conn.Create(&samples).Error; err != nil {
+			return err
+		}
 	}
 	db = conn
 	return nil
@@ -68,4 +86,11 @@ func ProductByID(id int) (Product, bool, error) {
 	result := db.Where("id = ?", id).Limit(1).Find(&product)
 	product.PriceText = formatTL(product.Price)
 	return product, result.RowsAffected == 1, result.Error
+}
+
+// CreateProduct adds a product and returns it with its new id.
+func CreateProduct(name string, price int) (Product, error) {
+	product := Product{Name: name, Price: price, PriceText: formatTL(price)}
+	err := db.Create(&product).Error
+	return product, err
 }

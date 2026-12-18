@@ -6,7 +6,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 3-4: ürünleri PostgreSQL'den okuma (V3)
 - [x] Görev 5-9: sepet (V4)
 - [x] Görev 10-12: sipariş (V5)
-- [ ] Görev 13: ürün ekle
+- [x] Görev 13: ürün ekle
 - [ ] Görev 14: ürün güncelle
 - [ ] Ara kontrol: kullanıcı ekleme ve güncellemeyi görür
 - [ ] Görev 15: ürün sil
@@ -15,12 +15,12 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 ## Görev 13: ürün ekle
 
 **Kabul:**
-- [ ] `POST /api/products`, `{"name": "  Kalem ", "price": 1500}` → `201`, ad `Kalem`, `15,00 TL`, yeni numara; `GET` ile aynı ürün görünür, sepete eklenebilir
-- [ ] Sınırlar: ad 1 ve 100 karakter (Türkçe harflerle), fiyat 1 ve 100.000.000 → `201`; aynı ad ikinci kez → `201`
-- [ ] Ad ya da fiyat yok, ad boş, yalnızca boşluk, 101 karakter ya da `\u0000` içeriyor, fiyat 0, eksi, 100.000.001, 1.5 ya da metin, bozuk ya da 1 MB'tan büyük gövde → `400`, ürün listesi değişmez
-- [ ] V5 şemasındaki veritabanı açılınca ürünler durur, yeni ürün 4 olur. En büyük numaralı ürün silinip sunucu yeniden açılınca numarası yeniden verilmez
-- [ ] Bir örnek ürün silinip yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir
-- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [x] `POST /api/products`, `{"name": "  Kalem ", "price": 1500}` → `201`, ad `Kalem`, `15,00 TL`, yeni numara; `GET` ile aynı ürün görünür, sepete eklenebilir
+- [x] Sınırlar: ad 1 ve 100 karakter (Türkçe harflerle), fiyat 1 ve 100.000.000 → `201`; aynı ad ikinci kez → `201`
+- [x] Ad ya da fiyat yok, ad boş, yalnızca boşluk, 101 karakter ya da `\u0000` içeriyor, fiyat 0, eksi, 100.000.001, 1.5 ya da metin, bozuk ya da 1 MB'tan büyük gövde → `400`, ürün listesi değişmez
+- [x] V5 şemasındaki veritabanı açılınca ürünler durur, yeni ürün 4 olur. En büyük numaralı ürün silinip sunucu yeniden açılınca numarası yeniden verilmez
+- [x] Bir örnek ürün silinip yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir
+- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
 **Store'a eklenecekler:** `CreateProduct(name string, price int) (Product, error)`
 
