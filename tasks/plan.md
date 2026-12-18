@@ -1,28 +1,29 @@
-# Plan: vibe-shop Backend — V5 (sipariş)
+# Plan: vibe-shop Backend — V6 (ürün yönetimi)
 
 Source spec: SPEC.md · Görevler ve durumları: tasks/todo.md
 
-Sıra: ortak kodu ayır → sipariş ver → siparişi gör → son kontrol. Her görev bir öncekine dayanır. V6 bu planda yok.
+Sıra: ürün ekle → ürün güncelle → ürün sil → son kontrol. Her görev bir öncekine dayanır.
 
 ## Teknik kararlar
-- `AutoMigrate`'e `orders` ve `order_items` eklenir; var olan ürünler ve sepetler silinmez.
-- `orders`: numara ve saat. `order_items`: sipariş ve ürün numarası (ikisi birlikte anahtar), ürünün adı, fiyatı, adedi. Toplamlar saklanmaz, sepetteki gibi okurken hesaplanır.
-- `order_items` `orders`'a foreign key ile bağlanır, `products`'a bağlanmaz. Yoksa V6'da sipariş verilmiş ürün silinemez.
-- Sipariş verme tek transaction'dır:
-  1. Sepet satırı `SELECT ... FOR UPDATE` ile kilitlenir; sepet yoksa `404`.
-  2. Sepetin ürünleri `DELETE ... USING products ... RETURNING` ile çıkarılır; ad, fiyat ve adet aynı komuttan gelir. Satır gelmezse `400`, `cart is empty`.
-  3. Sipariş ve ürünleri yazılır. Bir adım hata verirse hepsi geri alınır.
-- Önce okuyup sonra silmek yerine silinen satırlar kullanılır: o sırada değişen bir adet kaybolmaz. Aynı anda gelen ikinci istek kilitte bekler, sonra sepeti boş bulur. İkisi de 2026-12-18'de geçici bir PostgreSQL 17'de denendi; sipariş sürerken eklenen ürün de kaybolmadı, boşalan sepete yazıldı.
-- `POST` yanıtı transaction'daki satırlardan kurulur, yeniden okunmaz. Böylece kaydedilmiş sipariş için okuma hatası yüzünden `500` dönmez.
-- Saat UTC'ye çevrilir ve saniyeye yuvarlanır (`2026-12-16T10:30:00Z`).
-- Sipariş ürünleri için `CartItem` kullanılır, alanlar aynıdır. Ara toplam ve toplam hesabı `CartByID`'den ortak bir fonksiyona taşınır.
-- `respondCart` her gövdeyi yazabilen `respond` olur, sipariş de onu kullanır. Yeni hatalar: `ErrCartEmpty` (`400`), `ErrOrderNotFound` (`404`).
-- Kontrol sırası: gövde (`400`) → sepet var mı (`404`) → sepet boş mu (`400`).
+- Yeni tablo yok. Ürün numarasını `products_id_seq` sayacı verir. Sayacı GORM var olan tabloya eklemiyor, o yüzden `store.Open` kendi SQL'iyle kurar:
+  - Sayaç yoksa açılır ve `products.id`'nin varsayılanı olur.
+  - Sayaç yalnızca en büyük ürün numarasının gerisindeyse ileri alınır, asla geri alınmaz. Böylece silinen numara yeniden verilmez.
+- Örnek ürünler yalnızca `products` boşsa ve numara yazılmadan eklenir. Yeni kurulumda 1, 2, 3 olurlar; bütün ürünler silindiği için geri gelirlerse yeni numara alırlar.
+- `POST` ve `PUT` gövdeyi aynı fonksiyonla okur ve denetler: ad kırpılır, karakter sayılır (bayt değil). `\u0000` PostgreSQL'e yazılamadığı için `400` olur.
+- `PUT` tek `UPDATE` komutudur; satır değişmezse `404`.
+- `DELETE` tek transaction'dır: ürün satırı `FOR UPDATE` ile kilitlenir (yoksa `404`), sepetlerden çıkarılır, sonra silinir. Var olan foreign key'i `ON DELETE CASCADE`'e çevirmek yerine bu yol seçildi, çünkü GORM var olan kuralı değiştirmez.
+- Ürün tam silinirken sepete eklenirse veritabanı foreign key hatası verir. `AddItem` bunu `ErrProductNotFound`'a (`404`) çevirir; yoksa `500` dönerdi.
+- Kontrol sırası: URL ve gövde (`400`) → ürün (`404`).
+- Testler aynı veritabanını paylaşır ve ürün listesini birebir karşılaştırır: ürün ekleyen test onu sonunda siler, ürün değiştiren eskisini geri koyar.
+
+2026-12-18'de proje dışında bir kopyada, geçici PostgreSQL 17 ile denendi:
+- V5 şemasında sayaç kurulmadan ekleme hata verdi; kurulunca numara 4'ten başladı, silinen 4 yeniden verilmedi. Boş tabloda 1'den başladı.
+- Silme, sepete ekleme ve sipariş aynı anda 60 tur çalıştı: kilitlenme (deadlock) olmadı, bütün ürünler silindi. 40 ekleme foreign key hatası aldı, yukarıdaki `404` kararı bu yüzden.
 
 ## Riskler
 | Risk | Önlem |
 |---|---|
-| Aynı sepetten iki sipariş çıkması | Görev 11'de aynı anda 20 istek gönderen test; `go test -race` |
-| Sipariş yazılamayınca sepetin boşalması | Görev 11'de test veritabanına geçici bir kural eklenip yazma bozulur, sepetin yerinde kaldığı görülür |
-| Ortak fonksiyonlara taşırken sepetin bozulması | Görev 10 yalnızca bunu yapar; var olan testler değişmeden geçer |
+| Var olan veritabanında numara çakışması | Görev 13'te V5 şemasından geçiş testi; `vibe-shop-db` ile curl |
+| Silerken sepet ya da siparişin bozulması | Görev 15'te sepet, sipariş ve aynı anda ekleme testleri |
+| `POST /api/products` için eski `405` testi | Görev 13'te kaldırılır, davranış bilerek değişiyor |
 | `main.go` ile `newMux()` farklı kalması | Her görevde gerçek sunucu da curl ile denenir |

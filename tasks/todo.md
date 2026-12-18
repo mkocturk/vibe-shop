@@ -1,65 +1,66 @@
-# Görevler: vibe-shop Backend — V5 (sipariş)
+# Görevler: vibe-shop Backend — V6 (ürün yönetimi)
 
 Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.md
 
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
 - [x] Görev 3-4: ürünleri PostgreSQL'den okuma (V3)
 - [x] Görev 5-9: sepet (V4)
-- [x] Görev 10: sepetin ortak kodunu ayır
-- [x] Görev 11: sipariş ver
-- [x] Ara kontrol: kullanıcı sipariş vermeyi görür
-- [x] Görev 12: siparişi gör
-- [x] Son kontrol: V5 tamam
+- [x] Görev 10-12: sipariş (V5)
+- [ ] Görev 13: ürün ekle
+- [ ] Görev 14: ürün güncelle
+- [ ] Ara kontrol: kullanıcı ekleme ve güncellemeyi görür
+- [ ] Görev 15: ürün sil
+- [ ] Son kontrol: V6 tamam
 
-## Görev 10: sepetin ortak kodunu ayır
-
-Davranış değişmez, o yüzden yeni test yok: var olan testler korur.
-
-**Kabul:**
-- [x] `respondCart` her gövdeyi yazabilen `respond` olur
-- [x] Ara toplam ve toplam hesabı `CartByID`'den ayrı bir fonksiyona taşınır
-- [x] Test dosyalarına dokunmadan bütün testler geçer; `gofmt`, `go vet`, build temiz; curl ile sepet eskisi gibi; commit atıldı
-
-**Dosyalar:** `store/carts.go`, `handlers/carts.go`
-
-## Görev 11: sipariş ver
-
-Görev 10'a dayanır.
+## Görev 13: ürün ekle
 
 **Kabul:**
-- [x] 2 Kupa ve 1 Defter olan sepetle `POST /api/orders` → `201`, gövde SPEC'teki biçimde, toplam `22480`, `224,80 TL`; sepet boş
-- [x] Aynı istek yeniden → `400`, `cart is empty`. Aynı anda 20 istek → biri `201`, 19'u `400`
-- [x] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilir, numarası farklıdır
-- [x] Bozuk ya da 1 MB'tan büyük gövde, `cart_id` yok ya da 1'den küçük → `400`; olmayan sepet → `404`; `GET /api/orders` → `405`
-- [x] Sipariş yazılamazsa `500` döner, sepet olduğu gibi kalır
-- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [ ] `POST /api/products`, `{"name": "  Kalem ", "price": 1500}` → `201`, ad `Kalem`, `15,00 TL`, yeni numara; `GET` ile aynı ürün görünür, sepete eklenebilir
+- [ ] Sınırlar: ad 1 ve 100 karakter (Türkçe harflerle), fiyat 1 ve 100.000.000 → `201`; aynı ad ikinci kez → `201`
+- [ ] Ad ya da fiyat yok, ad boş, yalnızca boşluk, 101 karakter ya da `\u0000` içeriyor, fiyat 0, eksi, 100.000.001, 1.5 ya da metin, bozuk ya da 1 MB'tan büyük gövde → `400`, ürün listesi değişmez
+- [ ] V5 şemasındaki veritabanı açılınca ürünler durur, yeni ürün 4 olur. En büyük numaralı ürün silinip sunucu yeniden açılınca numarası yeniden verilmez
+- [ ] Bir örnek ürün silinip yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir
+- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
-**Store'a eklenecekler:** `CreateOrder(cartID int) (Order, error)`
+**Store'a eklenecekler:** `CreateProduct(name string, price int) (Product, error)`
 
-**Dosyalar:** yeni `store/orders.go`, `handlers/orders.go`, `handlers/orders_test.go`; küçük değişiklik `store/products.go` (`AutoMigrate`), `handlers/carts.go` (boş sepet hatası), `handlers/health_test.go`, `main.go`
+**Dosyalar:** `store/products.go`, `store/products_test.go`, `handlers/products.go`, `handlers/products_test.go`; birer satır `handlers/health_test.go`, `main.go`
 
-**Elle:** `vibe-shop-db` açılır, curl ile sipariş verilir, tablolara `psql` ile bakılır.
+## Görev 14: ürün güncelle
+
+Görev 13'e dayanır.
+
+**Kabul:**
+- [ ] `PUT /api/products/{id}` → `200`, ürünün son hali; diğer ürünler değişmez
+- [ ] Sepet yeni adı ve fiyatı, eski sipariş eskisini gösterir
+- [ ] Görev 13'teki geçersiz gövdeler ve sayı olmayan numara → `400`; olmayan ürün → `404`; hatada ürün değişmez
+- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+
+**Store'a eklenecekler:** `UpdateProduct(id int, name string, price int) (Product, error)`
+
+**Dosyalar:** `store/products.go`, `handlers/products.go`, `handlers/products_test.go`; birer satır `handlers/health_test.go`, `main.go`
 
 ## Ara kontrol
-- [x] Bütün testler `-race` ile geçer, build temiz
-- [x] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
+- [ ] Bütün testler `-race` ile geçer, build temiz
+- [ ] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
 
-## Görev 12: siparişi gör
+## Görev 15: ürün sil
 
-Görev 11'e dayanır.
+Görev 14'e dayanır.
 
 **Kabul:**
-- [x] `GET /api/orders/N` → `200`, gövde `POST` yanıtıyla birebir aynı, ürünler numara sırasıyla
-- [x] Ürünün adı ve fiyatı değişince sipariş aynı kalır
-- [x] Numara sayı değil → `400`; olmayan sipariş → `404`, `order not found`; `PUT` ve `DELETE` → `405`
-- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [ ] `DELETE /api/products/{id}` → `204`, gövde boş; ürün `404` olur, listede görünmez, yeniden silmek `404`
+- [ ] Ürün bütün sepetlerden çıkar ve toplamlar düşer, sepetlerdeki diğer ürünler durur; ürünün olduğu eski sipariş aynı kalır
+- [ ] Ürün silinirken aynı anda sepete eklenirse yalnızca `200` ya da `404` döner, `500` dönmez; sonunda ürün hiçbir sepette yoktur
+- [ ] Sayı olmayan numara → `400`; `PATCH` → `405`
+- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
-**Store'a eklenecekler:** `OrderByID(id int) (Order, error)`
+**Store'a eklenecekler:** `DeleteProduct(id int) error`
 
-**Dosyalar:** `store/orders.go`, `handlers/orders.go`, `handlers/orders_test.go`; küçük değişiklik `handlers/carts.go` (sipariş yok hatası), `handlers/health_test.go`, `main.go`
+**Dosyalar:** `store/products.go`, `store/carts.go` (foreign key hatası), `handlers/products.go`, `handlers/products_test.go`; birer satır `handlers/health_test.go`, `main.go`
 
 ## Son kontrol
-- [x] curl ile baştan sona: SPEC.md'deki "V5 ne zaman biter" listesi
-- [x] Sunucu kapatılıp açılınca sipariş yerinde; V4 adresleri eskisi gibi çalışır
-- [x] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: sipariş `500`, `/health` `200`; açılınca düzelir
-- [x] Kullanıcı kendisi denedi ve onayladı; SPEC.md'de V5 tamam olarak işaretlendi
+- [ ] curl ile baştan sona: SPEC.md'deki "V6 ne zaman biter" listesi
+- [ ] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: yeni istekler `500`, `/health` `200`; açılınca düzelir
+- [ ] Kullanıcı kendisi denedi ve onayladı
+- [ ] SPEC.md'deki V6 bölümü ana bölümlere işlendi, V6 tamam olarak işaretlendi

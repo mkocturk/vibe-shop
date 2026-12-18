@@ -127,7 +127,7 @@ Yukarıdaki bölümler V5'i anlatır; V6 bitince bu bölüm onlara işlenir.
 | Durum | Yanıt |
 |---|---|
 | Ad ya da fiyat yazılmamış (`PUT`'ta da ikisi zorunlu) | `400` |
-| Ad, baştaki ve sondaki boşluklar silindikten sonra 1-100 karakter değil | `400` |
+| Ad, baştaki ve sondaki boşluklar silindikten sonra 1-100 karakter değil ya da `\u0000` içeriyor | `400` |
 | Fiyat 1-100.000.000 kuruş (1 milyon TL) dışında ya da tam sayı değil | `400` |
 | Güncellenecek ya da silinecek ürün yok | `404` |
 
