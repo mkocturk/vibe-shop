@@ -15,6 +15,12 @@ GET {{host}}/api/products
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
+### Ürün ekle → 201
+POST {{host}}/api/products
+Content-Type: application/json
+
+{"name": "Kalem", "price": 1500}
+
 ### Sepet aç → 201
 POST {{host}}/api/carts
 
@@ -57,6 +63,12 @@ Content-Type: application/json
 
 {"cart_id": {{cart}}}
 
+### Hata: fiyatı olmayan ürün → 400
+POST {{host}}/api/products
+Content-Type: application/json
+
+{"name": "Kalem"}
+
 ### Hata: adet 100'den büyük → 400
 POST {{host}}/api/carts/{{cart}}/items
 Content-Type: application/json
@@ -79,12 +91,6 @@ GET {{host}}/api/orders/999999
 DELETE {{host}}/api/orders/{{order}}
 
 # V6: aşağıdakiler henüz yazılmadı, şimdilik 405 döner.
-
-### V6: ürün ekle → 201
-POST {{host}}/api/products
-Content-Type: application/json
-
-{"name": "Kalem", "price": 1500}
 
 ### V6: ürünü güncelle → 200
 PUT {{host}}/api/products/2

@@ -12,6 +12,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("GET /health", Health)
 	mux.HandleFunc("GET /api/products", ListProducts)
 	mux.HandleFunc("GET /api/products/{id}", GetProduct)
+	mux.HandleFunc("POST /api/products", CreateProduct)
 	mux.HandleFunc("POST /api/carts", CreateCart)
 	mux.HandleFunc("GET /api/carts/{id}", GetCart)
 	mux.HandleFunc("POST /api/carts/{id}/items", AddCartItem)

@@ -371,3 +371,26 @@ Dosyalar temiz bir klasöre kopyalandı, README'deki adımlar Linux'ta denendi (
 | `docker compose down -v` | Veriler silindi |
 
 `go test -race ./...` geçti; `gofmt`, `go vet`, build temiz. Windows ve macOS'ta denenmedi.
+
+## 2026-12-18 · V6 · Görev 13: ürün ekle
+
+**`go test`, kod yazılmadan önce:** beş yeni testin beşi de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductPOSTAddsProduct                          status = 200, want 201, body ""
+--- FAIL: TestProductPOSTAcceptsLimitsAndRepeatedNames
+--- FAIL: TestProductPOSTErrorsAddNothing                     "{}": status = 200, want 400
+--- FAIL: TestOpenNumbersProductsInDatabaseFromV5
+--- FAIL: TestOpenAddsSamplesOnlyWhenThereAreNoProducts       after deleting one: products = [{1 ...} {2 ...} {3 ...}]
+```
+
+**`go test -race ./...`, sonra:** 43 testin 43'ü geçti. `gofmt`, `go vet`, build temiz. `POST /api/products` artık çalıştığı için eski `405` testi `DELETE /api/products`'a çevrildi.
+
+**curl** (17:21, V5'ten kalan `vibe-shop-db` ile). Yeni sürüm açılınca ürün, sepet ve sipariş sayıları değişmedi:
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/products`, `"  Kalem "`, `1500` | `201`, ürün 4, ad `Kalem`, `15,00 TL` |
+| `GET /api/products/4` ve liste | `200`, Kalem görünüyor |
+| Bozuk JSON; ad yok, boşluk ya da `\u0000` içeriyor; fiyat yok, 0, 100.000.001, 1.5 | `400` |
+| `DELETE /api/products` | `405` |
+| Sunucu kapatılıp açıldı | 4 ürün yerinde, sipariş 3 aynı |

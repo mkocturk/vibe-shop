@@ -40,7 +40,12 @@ func orderCart(t *testing.T, cartID int) store.Order {
 // execSQL runs a statement directly in the test database, for changes the API cannot make.
 func execSQL(t *testing.T, sql string) {
 	t.Helper()
-	db, err := gorm.Open(postgres.Open(testDSN), &gorm.Config{})
+	execSQLIn(t, testDSN, sql)
+}
+
+func execSQLIn(t *testing.T, dsn, sql string) {
+	t.Helper()
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

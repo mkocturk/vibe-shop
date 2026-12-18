@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"vibe-shop/internal/store"
 )
@@ -40,4 +42,36 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(product)
+}
+
+// CreateProduct adds a new product.
+func CreateProduct(w http.ResponseWriter, r *http.Request) {
+	name, price, ok := readProduct(w, r)
+	if !ok {
+		return
+	}
+	product, err := store.CreateProduct(name, price)
+	respond(w, http.StatusCreated, product, err)
+}
+
+// readProduct reads a name and a price from the body. It writes a 400 response and returns false when they are invalid.
+func readProduct(w http.ResponseWriter, r *http.Request) (name string, price int, ok bool) {
+	var body struct {
+		Name  string `json:"name"`
+		Price int    `json:"price"`
+	}
+	if !readJSON(w, r, &body) {
+		return "", 0, false
+	}
+	name = strings.TrimSpace(body.Name)
+	// PostgreSQL cannot store a zero byte in text.
+	if name == "" || utf8.RuneCountInString(name) > store.MaxNameLength || strings.Contains(name, "\x00") {
+		http.Error(w, "name must be between 1 and 100 characters, without \\u0000", http.StatusBadRequest)
+		return "", 0, false
+	}
+	if body.Price < 1 || body.Price > store.MaxPrice {
+		http.Error(w, "price must be between 1 and 100000000 kuruş", http.StatusBadRequest)
+		return "", 0, false
+	}
+	return name, body.Price, true
 }
