@@ -9,7 +9,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 11: sipariş ver
 - [x] Ara kontrol: kullanıcı sipariş vermeyi görür
 - [x] Görev 12: siparişi gör
-- [ ] Son kontrol: V5 tamam
+- [x] Son kontrol: V5 tamam
 
 ## Görev 10: sepetin ortak kodunu ayır
 
@@ -62,4 +62,4 @@ Görev 11'e dayanır.
 - [x] curl ile baştan sona: SPEC.md'deki "V5 ne zaman biter" listesi
 - [x] Sunucu kapatılıp açılınca sipariş yerinde; V4 adresleri eskisi gibi çalışır
 - [x] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: sipariş `500`, `/health` `200`; açılınca düzelir
-- [ ] Kullanıcı kendisi denedi ve onayladı; SPEC.md'de V5 tamam olarak işaretlendi
+- [x] Kullanıcı kendisi denedi ve onayladı; SPEC.md'de V5 tamam olarak işaretlendi

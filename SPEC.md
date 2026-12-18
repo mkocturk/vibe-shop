@@ -1,4 +1,4 @@
-# Spec: vibe-shop Backend — V5
+# Spec: vibe-shop Backend — V6
 
 Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım büyür:
 
@@ -8,8 +8,8 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V2 | `GET /health` | tamam |
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
 | V4 | Sepet | tamam |
-| **V5** | **Sipariş (sepeti siparişe çevirir)** | **yapılıyor** |
-| V6 | Ürün yönetimi (ekleme, güncelleme, silme) | sırada, V5 onaylanınca başlar |
+| V5 | Sipariş (sepeti siparişe çevirir) | tamam |
+| **V6** | **Ürün yönetimi (ekleme, güncelleme, silme)** | **yapılıyor** |
 
 ## API
 | İstek | Yanıt |
@@ -125,10 +125,10 @@ Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve a�
 - [x] curl: hata tablosunun siparişle ilgili her satırı beklenen kodu döner.
 - [x] Sunucu kapatılıp açılınca sipariş yerinde durur; ürün ve sepet adresleri eskisi gibi çalışır.
 - [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
-- [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
+- [x] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## V6: Ürün yönetimi
-V5 bitip onaylanmadan başlanmaz. Yukarıdaki bölümler V5'i anlatır; V6 bitince bu bölüm onlara işlenir.
+Yukarıdaki bölümler V5'i anlatır; V6 bitince bu bölüm onlara işlenir.
 
 | İstek | Yanıt |
 |---|---|

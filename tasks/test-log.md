@@ -352,3 +352,7 @@ Davranış değişmediği için yeni test yazılmadı, test dosyalarına dokunul
 | `docker start vibe-shop-db` | Sipariş 3 aynı, sepette 1 Kupa duruyor, yeni sipariş `201` (sipariş 5); sunucu yeniden başlatılmadı |
 
 Asıl hata yalnızca sunucu log'una yazıldı. Hata tablosunun siparişle ilgili diğer satırları Görev 11 ve 12'de curl ile denendi. Ad ve fiyat değişikliği yalnızca `go test` ile denendi.
+
+## 2026-12-18 · V5 · Kullanıcı onayı
+
+Kullanıcı "Tamamdır" diyerek V5'i onayladı ve V6'ya geçilmesini istedi. `vibe-shop-db` bundan sonra durduruldu.
