@@ -68,6 +68,19 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, product, err)
 }
 
+// DeleteProduct deletes the product whose id is in the URL and takes it out of every cart.
+func DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	id, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := store.DeleteProduct(id); err != nil {
+		respond(w, 0, nil, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // readProduct reads a name and a price from the body. It writes a 400 response and returns false when they are invalid.
 func readProduct(w http.ResponseWriter, r *http.Request) (name string, price int, ok bool) {
 	var body struct {

@@ -417,3 +417,50 @@ Dosyalar temiz bir klasöre kopyalandı, README'deki adımlar Linux'ta denendi (
 | Olmayan ürün | `404`, `product not found` |
 
 **Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü, ürün silme henüz `405`.
+
+## 2026-12-18 · V6 · Görev 15: ürün sil
+
+**`go test`, kod yazılmadan önce:** dört yeni testin dördü de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductDELETERemovesProduct                   response = 200 "", want 204 and no body
+--- FAIL: TestProductDELETEEmptiesCartsButKeepsOrders
+--- FAIL: TestProductDELETEErrors                           DELETE 999999: status = 200, want 404
+--- FAIL: TestProductDELETEAtTheSameTimeAsCartsAndOrders
+```
+Silme yazılıp `AddItem`'daki foreign key önlemi eklenmeden önce aynı anda silme testi 3 çalıştırmada 102 kez `500` yakaladı. Önlemle 10 çalıştırmanın hepsi geçti.
+
+**`go test -race ./...`, sonra:** 50 testin 50'si geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (17:36, `vibe-shop-db` ile). Ürün 4 sepet 11'de ve sipariş 6'daydı:
+
+| İstek | Sonuç |
+|---|---|
+| `DELETE /api/products/4` | `204`, gövdesiz |
+| `GET` ve yeniden `DELETE /api/products/4` | `404` |
+| `GET /api/carts/11` | Ürün 4 yok, 1 Kupa duruyor; toplam `139,90 TL`'den `89,90 TL`'ye indi |
+| `GET /api/orders/6` | Aynı, Kalem görünüyor |
+| Silinen ürünü sepete ekleme | `404`, `product not found` |
+| `DELETE /api/products/abc`, `PATCH /api/products/1` | `400`, `405` |
+
+**Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü. Defter silinip API yeniden açılınca geri gelmedi. Bütün ürünler silinip yeniden açılınca üç örnek 6, 7 ve 8 numarayla geldi.
+
+## 2026-12-18 · V6 · Son kontrol
+
+17:41, derlenmiş sunucu ve `vibe-shop-db` ile. `vibe-shop-db` kullanıcının onayıyla kısa süre durduruldu.
+
+| Adım | Sonuç |
+|---|---|
+| Ürün 5 (Silgi, `5,00 TL`) eklendi, iki sepete kondu, biri siparişe çevrildi | `201`, sipariş 7 |
+| Fiyat `7,50 TL` yapıldı | `200`; sepet yeni fiyatı gösterir, sipariş 7 aynı |
+| `POST` ve `PUT`: fiyat yok, ad boşluk, `\u0000`, fiyat 100.000.001 | `400`, ürün değişmedi |
+| `PUT` ve `DELETE`, olmayan ürün | `404` |
+| `docker stop vibe-shop-db` | `POST`, `PUT`, `DELETE` `500`, `internal server error`; `/health` `200` |
+| `docker start vibe-shop-db` | Ürün 5 aynı; sunucu yeniden başlatılmadı |
+| Ürün 5 silindi | `204`, sonra `404`; sepetten çıktı, toplam `67,50 TL`'den `45,00 TL`'ye indi, sipariş 7 aynı |
+| Sunucu kapatılıp açıldı | Ürün listesi baştakiyle aynı, sipariş 7 aynı |
+
+Asıl hata yalnızca sunucu log'una yazıldı. Örnek ürünlerin geri gelme kuralı Görev 15'te Docker Compose ile denendi. Kod Görev 15'ten beri değişmediği için `go test` yeniden çalıştırılmadı.
+
+## 2026-12-18 · V6 · Kullanıcı onayı
+
+Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durduruldu.

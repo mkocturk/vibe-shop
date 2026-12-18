@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/testcontainers/testcontainers-go"
@@ -383,5 +384,105 @@ func TestProductPUTErrorsChangeNothing(t *testing.T) {
 	}
 	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	}
+}
+
+// sendProduct sends a request without a body to /api/products/{id} and returns the response.
+func sendProduct(method, id string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(method, "/api/products/"+id, nil))
+	return rec
+}
+
+func TestProductDELETERemovesProduct(t *testing.T) {
+	removeAddedProducts(t)
+	id := fmt.Sprint(createProduct(t, `{"name": "Kalem", "price": 1500}`).ID)
+
+	rec := sendProduct(http.MethodDelete, id)
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("response = %d %q, want %d and no body", rec.Code, rec.Body, http.StatusNoContent)
+	}
+	if rec := sendProduct(http.MethodGet, id); rec.Code != http.StatusNotFound {
+		t.Errorf("GET after deleting: status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+	if rec := sendProduct(http.MethodDelete, id); rec.Code != http.StatusNotFound || rec.Body.String() != "product not found\n" {
+		t.Errorf("deleting again: %d %q, want %d %q", rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
+	}
+	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	}
+}
+
+func TestProductDELETEEmptiesCartsButKeepsOrders(t *testing.T) {
+	removeAddedProducts(t)
+	product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
+	item := fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID)
+	ordered, only, mixed := openCart(t), openCart(t), openCart(t)
+	for _, cartID := range []int{ordered, only, mixed} {
+		addItem(cartID, item)
+	}
+	addItem(mixed, `{"product_id": 2, "quantity": 1}`)
+	order := orderCart(t, ordered)
+	before := getOrder(order.ID).Body.String()
+
+	if rec := sendProduct(http.MethodDelete, fmt.Sprint(product.ID)); rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusNoContent, rec.Body)
+	}
+	checkCart(t, only, nil, 0)
+	checkCart(t, mixed, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
+	if after := getOrder(order.ID).Body.String(); after != before || !strings.Contains(after, `"name":"Kalem","price":1500`) {
+		t.Errorf("order after deleting = %q, want %q", after, before)
+	}
+}
+
+func TestProductDELETEErrors(t *testing.T) {
+	tests := []struct {
+		method, id string
+		want       int
+	}{
+		{http.MethodDelete, "abc", http.StatusBadRequest},
+		{http.MethodDelete, "0", http.StatusNotFound},
+		{http.MethodDelete, "999999", http.StatusNotFound},
+		{http.MethodPatch, "1", http.StatusMethodNotAllowed},
+	}
+	for _, tt := range tests {
+		if rec := sendProduct(tt.method, tt.id); rec.Code != tt.want {
+			t.Errorf("%s %s: status = %d, want %d", tt.method, tt.id, rec.Code, tt.want)
+		}
+	}
+}
+
+// A product is deleted while other requests add it to carts and order those carts.
+func TestProductDELETEAtTheSameTimeAsCartsAndOrders(t *testing.T) {
+	removeAddedProducts(t)
+	carts := make([]int, 8)
+	for i := range carts {
+		carts[i] = openCart(t)
+	}
+	for range 30 {
+		product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
+		item := fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, product.ID)
+
+		var wg sync.WaitGroup
+		for _, cartID := range carts {
+			wg.Go(func() {
+				if rec := addItem(cartID, item); rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
+					t.Errorf("add: %d %q, want 200 or 404", rec.Code, rec.Body)
+				}
+				rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+				if rec.Code != http.StatusCreated && rec.Code != http.StatusBadRequest {
+					t.Errorf("order: %d %q, want 201 or 400", rec.Code, rec.Body)
+				}
+			})
+		}
+		wg.Go(func() {
+			if rec := sendProduct(http.MethodDelete, fmt.Sprint(product.ID)); rec.Code != http.StatusNoContent {
+				t.Errorf("delete: %d %q, want 204", rec.Code, rec.Body)
+			}
+		})
+		wg.Wait()
+		for _, cartID := range carts {
+			checkCart(t, cartID, nil, 0)
+		}
 	}
 }

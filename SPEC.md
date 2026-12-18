@@ -9,7 +9,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
 | V4 | Sepet | tamam |
 | V5 | Sipariş (sepeti siparişe çevirir) | tamam |
-| **V6** | **Ürün yönetimi (ekleme, güncelleme, silme)** | **yapılıyor** |
+| V6 | Ürün yönetimi (ekleme, güncelleme, silme) | tamam |
 
 ## API
 | İstek | Yanıt |
@@ -17,6 +17,9 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | `GET /health` | `200`, düz metin `ok`; veritabanına bakmaz |
 | `GET /api/products` | `200`, tüm ürünler, numara sırasıyla |
 | `GET /api/products/{id}` | `200`, tek ürün |
+| `POST /api/products`, gövde `{"name": "Kalem", "price": 1500}` | `201`, yeni ürün |
+| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990}` | `200`, ürünün son hali; ad ve fiyat birlikte yazılır |
+| `DELETE /api/products/{id}` | `204`, gövdesiz; ürün sepetlerden de çıkar |
 | `POST /api/carts` | `201`, yeni boş sepet |
 | `GET /api/carts/{id}` | `200`, sepet |
 | `POST /api/carts/{id}/items`, gövde `{"product_id": 2, "quantity": 1}` | `200`, sepetin son hali; ürün zaten sepetteyse adetler toplanır |
@@ -25,13 +28,15 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | `POST /api/orders`, gövde `{"cart_id": 7}` | `201`, yeni sipariş; sepet boşalır |
 | `GET /api/orders/{id}` | `200`, sipariş |
 
-Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
+Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez:
 
 | Durum | Yanıt |
 |---|---|
 | URL'deki numara sayı değil, gövde geçerli JSON değil ya da 1 MB'tan büyük | `400` |
 | `product_id` ya da `cart_id` yazılmamış ya da 1'den küçük, adet 1-100 dışında | `400` |
 | Ekleyince sepetteki adet 100'ü geçiyor | `400` |
+| Ürün adı yazılmamış, baştaki ve sondaki boşluklar silindikten sonra 1-100 karakter değil ya da `\u0000` içeriyor | `400` |
+| Ürün fiyatı yazılmamış, 1-100.000.000 kuruş (1 milyon TL) dışında ya da tam sayı değil | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Ürün, sepet ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Yanlış metot | `405` |
@@ -41,9 +46,12 @@ Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
 `{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL"}`
 
 - Her tutar iki alanla döner: hesap için kuruş (`price`), göstermek için metin (`price_text`). Metin biçimi: `1.999,90 TL`.
-- Veritabanında yalnızca kuruş saklanır. Fiyat eksi olamaz.
+- Veritabanında yalnızca kuruş saklanır.
 - Para birimi TL'dir, KDV dahildir.
-- Örnek ürünler: 1 Tişört `19999`, 2 Kupa `8990`, 3 Defter `4500`.
+- Giriş yok: herkes ürün ekler, değiştirir ve siler.
+- Numarayı sunucu verir. Silinen numara yeniden kullanılmaz. Aynı adla birden fazla ürün olabilir.
+- Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir.
+- Örnek ürünler: 1 Tişört `19999`, 2 Kupa `8990`, 3 Defter `4500`. Sunucu açılırken yalnızca hiç ürün yoksa eklenir; bütün ürünler silindiği için geri gelirlerse yeni numara alırlar.
 
 ### Sepet
 ```json
@@ -62,7 +70,7 @@ Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
 ```
 - Sepet numarası sıralıdır (1, 2, 3). Giriş yok: numarayı bilen herkes sepeti görür ve değiştirir.
 - Ürünler numara sırasıyla gelir. Boş sepette `items` `[]`, `total` `0` olur.
-- Sepet her zaman ürünün güncel fiyatını gösterir. Fiyat değişirse haber vermez.
+- Sepet her zaman ürünün güncel adını ve fiyatını gösterir. Fiyat değişirse ya da ürün silinirse haber vermez.
 - Bir üründen sepette en az 1, en fazla 100 tane olabilir.
 
 ### Sipariş
@@ -81,7 +89,7 @@ Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
   "total": 17980, "total_text": "179,80 TL"
 }
 ```
-- Ürünün adı ve fiyatı sipariş anındaki haliyle kopyalanır. Ürün sonradan değişse de sipariş değişmez.
+- Ürünün adı ve fiyatı sipariş anındaki haliyle kopyalanır. Ürün sonradan değişse ya da silinse de sipariş değişmez. Bu yüzden `order_items`, `products` tablosuna foreign key ile bağlanmaz.
 - Siparişi kaydetmek ve sepeti boşaltmak tek işlemdir: ya ikisi de olur ya hiçbiri.
 - Sepet silinmez, boşalır ve yeniden kullanılabilir. Aynı istek iki kez gelirse, aynı anda gelse bile, tek sipariş oluşur; ikincisi `cart is empty` alır.
 - Sipariş numarası sıralı artar, arada atlama olabilir. Giriş yok: numarayı bilen herkes siparişi görür.
@@ -90,7 +98,7 @@ Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
 ## Teknoloji
 - Go 1.27, standart kütüphane (`net/http`).
 - PostgreSQL 17, Docker'da. Tablolar: `products`, `carts`, `cart_items`, `orders`, `order_items`.
-- GORM: tabloları ve örnek ürünleri sunucu açılırken oluşturur, var olan ürüne dokunmaz.
+- GORM: tabloları sunucu açılırken oluşturur, var olan ürüne dokunmaz.
 
 ## Çalıştırma
 Adımlar ve sık görülen hatalar `README.md`'de.
@@ -104,57 +112,20 @@ Adımlar ve sık görülen hatalar `README.md`'de.
 Docker çalışmıyorsa testler başarısız olur.
 Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve açılış hatası elle denenir.
 
-## V5 ne zaman biter
+## V6 ne zaman biter
 - [x] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
-- [x] curl: 2 Kupa ve 1 Defter ile sipariş ver (`201`, `22480`, `224,80 TL`), siparişi numarasıyla gör, sepet boş.
-- [x] Aynı istek yeniden gönderilince `400`, ikinci sipariş oluşmaz. Aynı anda gelen iki istekten de tek sipariş çıkar.
-- [x] Ürünün adı ve fiyatı değişince eski sipariş aynı kalır.
-- [x] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilebilir.
-- [x] curl: hata tablosunun siparişle ilgili her satırı beklenen kodu döner.
-- [x] Sunucu kapatılıp açılınca sipariş yerinde durur; ürün ve sepet adresleri eskisi gibi çalışır.
-- [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
-- [x] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
-
-## V6: Ürün yönetimi
-Yukarıdaki bölümler V5'i anlatır; V6 bitince bu bölüm onlara işlenir.
-
-| İstek | Yanıt |
-|---|---|
-| `POST /api/products`, gövde `{"name": "Kalem", "price": 1500}` | `201`, yeni ürün |
-| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990}` | `200`, ürünün son hali |
-| `DELETE /api/products/{id}` | `204`, gövdesiz |
-
-| Durum | Yanıt |
-|---|---|
-| Ad ya da fiyat yazılmamış (`PUT`'ta da ikisi zorunlu) | `400` |
-| Ad, baştaki ve sondaki boşluklar silindikten sonra 1-100 karakter değil ya da `\u0000` içeriyor | `400` |
-| Fiyat 1-100.000.000 kuruş (1 milyon TL) dışında ya da tam sayı değil | `400` |
-| Güncellenecek ya da silinecek ürün yok | `404` |
-
-Diğer hatalar V5'teki gibidir. Hatalı istek hiçbir şeyi değiştirmez.
-
-- Giriş yok: herkes ürün ekler, değiştirir ve siler.
-- Numarayı sunucu verir. Silinen numara yeniden kullanılmaz.
-- Aynı adla birden fazla ürün olabilir.
-- Fiyat ya da ad değişince sepetler yeni halini gösterir, verilmiş siparişler değişmez.
-- Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir. Sepet sahibine haber verilmez.
-- Silinen ürün verilmiş siparişlerde görünmeye devam eder. Bu yüzden `order_items`, `products` tablosuna foreign key ile bağlanmaz (V5'te de).
-- Örnek ürünler sunucu açılırken yalnızca hiç ürün yoksa eklenir. Silinen örnek ürün, başka ürün varken geri gelmez.
-
-### V6 ne zaman biter
-- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
-- [ ] curl: ürün ekle (`201`), güncelle (`200`), sil (`204`); silinen ürün `404` döner ve yeniden silinince de `404` gelir.
-- [ ] curl: V6 hata tablosunun her satırı beklenen kodu döner, ürünler değişmez.
-- [ ] Fiyatı değişen ürün sepette yeni, eski siparişte eski fiyatla görünür.
-- [ ] Sepetteki ürün silinince sepetten çıkar ve toplam düşer; o ürünün olduğu eski sipariş aynı kalır.
-- [ ] V5'ten kalan veritabanında ürün eklenebilir, yeni numara var olanlarla çakışmaz.
-- [ ] Bir örnek ürün silinip sunucu yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir.
-- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) yeni istekler `500` döner; yeniden açılınca düzelir.
-- [ ] Kullanıcı kendisi denedi ve onayladı.
+- [x] curl: ürün ekle (`201`), güncelle (`200`), sil (`204`); silinen ürün `404` döner ve yeniden silinince de `404` gelir.
+- [x] curl: hata tablosunun ürün yönetimiyle ilgili her satırı beklenen kodu döner, ürünler değişmez.
+- [x] Fiyatı değişen ürün sepette yeni, eski siparişte eski fiyatla görünür.
+- [x] Sepetteki ürün silinince sepetten çıkar ve toplam düşer; o ürünün olduğu eski sipariş aynı kalır.
+- [x] V5'ten kalan veritabanında ürün eklenebilir, yeni numara var olanlarla çakışmaz.
+- [x] Bir örnek ürün silinip sunucu yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir.
+- [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) yeni istekler `500` döner; yeniden açılınca düzelir.
+- [x] Kullanıcı kendisi denedi ve onayladı.
 
 ## Şimdilik yok
 - Web arayüzü, giriş, ödeme, stok, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
-- Ürün arama, kategori, sayfalama. Ürün ekleme, güncelleme ve silme V6'da.
+- Ürün arama, kategori, sayfalama.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
 - Siparişleri listeleme, iptal, sipariş durumu, müşteri bilgisi.
 - Canlıya alma, zaman aşımı ayarları, CI.
