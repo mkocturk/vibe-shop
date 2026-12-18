@@ -106,3 +106,23 @@ func UpdateProduct(id int, name string, price int) (Product, error) {
 	}
 	return Product{ID: id, Name: name, Price: price, PriceText: formatTL(price)}, nil
 }
+
+// DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.
+// Orders keep their own copy of the name and price.
+func DeleteProduct(id int) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// The lock comes first: until this ends, no cart can get a new row for the product.
+		var locked int
+		result := tx.Raw("SELECT id FROM products WHERE id = ? FOR UPDATE", id).Scan(&locked)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrProductNotFound
+		}
+		if err := tx.Exec("DELETE FROM cart_items WHERE product_id = ?", id).Error; err != nil {
+			return err
+		}
+		return tx.Exec("DELETE FROM products WHERE id = ?", id).Error
+	})
+}

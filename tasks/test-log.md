@@ -417,3 +417,29 @@ Dosyalar temiz bir klasöre kopyalandı, README'deki adımlar Linux'ta denendi (
 | Olmayan ürün | `404`, `product not found` |
 
 **Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü, ürün silme henüz `405`.
+
+## 2026-12-18 · V6 · Görev 15: ürün sil
+
+**`go test`, kod yazılmadan önce:** dört yeni testin dördü de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductDELETERemovesProduct                   response = 200 "", want 204 and no body
+--- FAIL: TestProductDELETEEmptiesCartsButKeepsOrders
+--- FAIL: TestProductDELETEErrors                           DELETE 999999: status = 200, want 404
+--- FAIL: TestProductDELETEAtTheSameTimeAsCartsAndOrders
+```
+Silme yazılıp `AddItem`'daki foreign key önlemi eklenmeden önce aynı anda silme testi 3 çalıştırmada 102 kez `500` yakaladı. Önlemle 10 çalıştırmanın hepsi geçti.
+
+**`go test -race ./...`, sonra:** 50 testin 50'si geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (17:36, `vibe-shop-db` ile). Ürün 4 sepet 11'de ve sipariş 6'daydı:
+
+| İstek | Sonuç |
+|---|---|
+| `DELETE /api/products/4` | `204`, gövdesiz |
+| `GET` ve yeniden `DELETE /api/products/4` | `404` |
+| `GET /api/carts/11` | Ürün 4 yok, 1 Kupa duruyor; toplam `139,90 TL`'den `89,90 TL`'ye indi |
+| `GET /api/orders/6` | Aynı, Kalem görünüyor |
+| Silinen ürünü sepete ekleme | `404`, `product not found` |
+| `DELETE /api/products/abc`, `PATCH /api/products/1` | `400`, `405` |
+
+**Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü. Defter silinip API yeniden açılınca geri gelmedi. Bütün ürünler silinip yeniden açılınca üç örnek 6, 7 ve 8 numarayla geldi.

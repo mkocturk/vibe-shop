@@ -96,7 +96,5 @@ GET {{host}}/api/orders/999999
 ### Hata: yanlış metot → 405
 DELETE {{host}}/api/orders/{{order}}
 
-# V6: aşağıdaki henüz yazılmadı, şimdilik 405 döner.
-
-### V6: ürünü sil, sepetlerden de çıkar → 204
+### Dikkat, Defter'i gerçekten siler: ürünü sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3
