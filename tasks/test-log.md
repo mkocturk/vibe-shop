@@ -460,3 +460,7 @@ Silme yazılıp `AddItem`'daki foreign key önlemi eklenmeden önce aynı anda s
 | Sunucu kapatılıp açıldı | Ürün listesi baştakiyle aynı, sipariş 7 aynı |
 
 Asıl hata yalnızca sunucu log'una yazıldı. Örnek ürünlerin geri gelme kuralı Görev 15'te Docker Compose ile denendi. Kod Görev 15'ten beri değişmediği için `go test` yeniden çalıştırılmadı.
+
+## 2026-12-18 · V6 · Kullanıcı onayı
+
+Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durduruldu.

@@ -10,7 +10,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 14: ürün güncelle
 - [x] Ara kontrol: kullanıcı ekleme ve güncellemeyi görür
 - [x] Görev 15: ürün sil
-- [ ] Son kontrol: V6 tamam
+- [x] Son kontrol: V6 tamam
 
 ## Görev 13: ürün ekle
 
@@ -62,5 +62,5 @@ Görev 14'e dayanır.
 ## Son kontrol
 - [x] curl ile baştan sona: SPEC.md'deki "V6 ne zaman biter" listesi
 - [x] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: yeni istekler `500`, `/health` `200`; açılınca düzelir
-- [ ] Kullanıcı kendisi denedi ve onayladı
-- [ ] SPEC.md'deki V6 bölümü ana bölümlere işlendi, V6 tamam olarak işaretlendi
+- [x] Kullanıcı kendisi denedi ve onayladı
+- [x] SPEC.md'deki V6 bölümü ana bölümlere işlendi, V6 tamam olarak işaretlendi
