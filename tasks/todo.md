@@ -59,7 +59,7 @@ Görev 11'e dayanır.
 **Dosyalar:** `store/orders.go`, `handlers/orders.go`, `handlers/orders_test.go`; küçük değişiklik `handlers/carts.go` (sipariş yok hatası), `handlers/health_test.go`, `main.go`
 
 ## Son kontrol
-- [ ] curl ile baştan sona: SPEC.md'deki "V5 ne zaman biter" listesi
-- [ ] Sunucu kapatılıp açılınca sipariş yerinde; V4 adresleri eskisi gibi çalışır
-- [ ] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: sipariş `500`, `/health` `200`; açılınca düzelir
+- [x] curl ile baştan sona: SPEC.md'deki "V5 ne zaman biter" listesi
+- [x] Sunucu kapatılıp açılınca sipariş yerinde; V4 adresleri eskisi gibi çalışır
+- [x] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: sipariş `500`, `/health` `200`; açılınca düzelir
 - [ ] Kullanıcı kendisi denedi ve onayladı; SPEC.md'de V5 tamam olarak işaretlendi

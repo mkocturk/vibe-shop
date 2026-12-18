@@ -117,14 +117,14 @@ Docker çalışmıyorsa testler başarısız olur.
 Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve açılış hatası elle denenir.
 
 ## V5 ne zaman biter
-- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
-- [ ] curl: 2 Kupa ve 1 Defter ile sipariş ver (`201`, `22480`, `224,80 TL`), siparişi numarasıyla gör, sepet boş.
-- [ ] Aynı istek yeniden gönderilince `400`, ikinci sipariş oluşmaz. Aynı anda gelen iki istekten de tek sipariş çıkar.
-- [ ] Ürünün adı ve fiyatı değişince eski sipariş aynı kalır.
-- [ ] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilebilir.
-- [ ] curl: hata tablosunun siparişle ilgili her satırı beklenen kodu döner.
-- [ ] Sunucu kapatılıp açılınca sipariş yerinde durur; ürün ve sepet adresleri eskisi gibi çalışır.
-- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
+- [x] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [x] curl: 2 Kupa ve 1 Defter ile sipariş ver (`201`, `22480`, `224,80 TL`), siparişi numarasıyla gör, sepet boş.
+- [x] Aynı istek yeniden gönderilince `400`, ikinci sipariş oluşmaz. Aynı anda gelen iki istekten de tek sipariş çıkar.
+- [x] Ürünün adı ve fiyatı değişince eski sipariş aynı kalır.
+- [x] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilebilir.
+- [x] curl: hata tablosunun siparişle ilgili her satırı beklenen kodu döner.
+- [x] Sunucu kapatılıp açılınca sipariş yerinde durur; ürün ve sepet adresleri eskisi gibi çalışır.
+- [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
 - [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
 ## V6: Ürün yönetimi

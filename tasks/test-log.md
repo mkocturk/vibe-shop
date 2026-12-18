@@ -335,3 +335,20 @@ Davranış değişmediği için yeni test yazılmadı, test dosyalarına dokunul
 | `GET /api/orders/abc` | `400` |
 | `GET /api/orders/999` | `404`, `order not found` |
 | `PUT` ve `DELETE /api/orders/1` | `405` |
+
+## 2026-12-18 · V5 · Son kontrol
+
+16:39, `go run .` yerine aynı kodun derlenmiş hali, `vibe-shop-db` ile. `vibe-shop-db` kullanıcının onayıyla kısa süre durduruldu.
+
+| Adım | Sonuç |
+|---|---|
+| `/health`, ürün listesi, tek ürün, olmayan ürün | `200`, `200`, `200`, `404` |
+| Sepet 9: ekleme, adet değiştirme, çıkarma | `200`, 2 Kupa ve 1 Defter, `224,80 TL` |
+| `POST /api/orders` | `201`, sipariş 3, `22480`, `224,80 TL`; `GET` aynı gövdeyi döner, sepet boş |
+| Aynı istek yeniden | `400`, `cart is empty` |
+| Sepete 1 Tişört eklenip yeniden sipariş | `201`, sipariş 4 |
+| Sunucu kapatılıp açıldı | Sipariş 3 aynı |
+| `docker stop vibe-shop-db` | Sipariş verme ve görme, sepet, ürünler `500`, `internal server error`; `/health` `200` |
+| `docker start vibe-shop-db` | Sipariş 3 aynı, sepette 1 Kupa duruyor, yeni sipariş `201` (sipariş 5); sunucu yeniden başlatılmadı |
+
+Asıl hata yalnızca sunucu log'una yazıldı. Hata tablosunun siparişle ilgili diğer satırları Görev 11 ve 12'de curl ile denendi. Ad ve fiyat değişikliği yalnızca `go test` ile denendi.
