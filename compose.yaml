@@ -1,0 +1,32 @@
+# Local development only: the database has no password, so both ports are open to this computer only.
+name: vibe-shop
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: vibeshop
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h matters: while the database is first being created, the server answers only on its local socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "vibeshop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: backend
+    environment:
+      DATABASE_URL: postgres://postgres@db:5432/vibeshop?sslmode=disable
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

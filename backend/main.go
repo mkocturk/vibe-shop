@@ -1,18 +1,21 @@
 package main
 
 import (
+	"cmp"
 	"log"
 	"net/http"
+	"os"
 
 	"vibe-shop/internal/handlers"
 	"vibe-shop/internal/store"
 )
 
-// Local development only: no password, and the database listens on 127.0.0.1 only.
-const dsn = "postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
+// defaultDSN is for local development only: no password, and the database listens on 127.0.0.1 only.
+// DATABASE_URL replaces it when set, as compose.yaml does.
+const defaultDSN = "postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
 
 func main() {
-	if err := store.Open(dsn); err != nil {
+	if err := store.Open(cmp.Or(os.Getenv("DATABASE_URL"), defaultDSN)); err != nil {
 		log.Fatalf("open database: %v", err)
 	}
 	http.HandleFunc("GET /health", handlers.Health)

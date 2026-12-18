@@ -93,23 +93,11 @@ Hatalar düz metin döner, sepeti değiştirmez ve sipariş oluşturmaz:
 - GORM: tabloları ve örnek ürünleri sunucu açılırken oluşturur, var olan ürüne dokunmaz.
 
 ## Çalıştırma
-PostgreSQL'i bir kez kur:
-```
-docker run -d --name vibe-shop-db \
-  -e POSTGRES_DB=vibeshop \
-  -e POSTGRES_HOST_AUTH_METHOD=trust \
-  -p 127.0.0.1:5432:5432 \
-  postgres:17
-```
-Sonra her seferinde:
-```
-docker start vibe-shop-db      # kapatmak için: docker stop vibe-shop-db
-cd backend
-go run .
-curl -i localhost:8080/api/products
-```
-- Yalnızca yerel geliştirme içindir: parola yok, veritabanına yalnızca bu bilgisayardan erişilir.
-- Bağlantı adresi `main.go`'da sabittir. PostgreSQL kapalıysa sunucu hatayı yazıp çıkar.
+Adımlar ve sık görülen hatalar `README.md`'de.
+- `docker compose up --build` API'yi ve PostgreSQL'i birlikte açar; Go kurmak gerekmez. Veriler `docker compose down` sonrasında kalır.
+- Geliştirirken yalnızca veritabanı Docker'da açılır (`docker compose up -d db`), API `backend/` içinde `go run .` ile çalışır.
+- Yalnızca yerel geliştirme içindir: parola yok, API'nin ve veritabanının Docker portlarına yalnızca bu bilgisayardan erişilir.
+- Bağlantı adresi `DATABASE_URL` ortam değişkeninden okunur; boşsa `127.0.0.1:5432` kullanılır. PostgreSQL kapalıysa sunucu hatayı yazıp çıkar.
 
 ## Testler
 `go test ./...` geçici bir PostgreSQL açar (testcontainers), bitince siler; `vibe-shop-db`'yi kullanmaz. Mock yok.
@@ -169,7 +157,7 @@ Diğer hatalar V5'teki gibidir. Hatalı istek hiçbir şeyi değiştirmez.
 - Ürün arama, kategori, sayfalama. Ürün ekleme, güncelleme ve silme V6'da.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
 - Siparişleri listeleme, iptal, sipariş durumu, müşteri bilgisi.
-- Canlıya alma, zaman aşımı ayarları, CI, GitHub'a gönderme.
+- Canlıya alma, zaman aşımı ayarları, CI.
 
 ## Sonrası için
 - Canlıya almadan önce sepet ve sipariş numaraları tahmin edilemez hale getirilmeli.

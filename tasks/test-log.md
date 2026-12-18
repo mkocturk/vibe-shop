@@ -356,3 +356,18 @@ Asıl hata yalnızca sunucu log'una yazıldı. Hata tablosunun siparişle ilgili
 ## 2026-12-18 · V5 · Kullanıcı onayı
 
 Kullanıcı "Tamamdır" diyerek V5'i onayladı ve V6'ya geçilmesini istedi. `vibe-shop-db` bundan sonra durduruldu.
+
+## 2026-12-18 · Ekip kurulumu: Docker ve README
+
+Dosyalar temiz bir klasöre kopyalandı, README'deki adımlar Linux'ta denendi (Docker Compose 5.8.1). Sonunda deneme container'ları, verisi ve imajı silindi.
+
+| Adım | Sonuç |
+|---|---|
+| `docker compose up --build` (`postgres:17` zaten inikti) | 38 saniyede açıldı, üç ürün geldi |
+| `backend/api.http`'deki 21 istek | Hepsi beklenen kodu döndü (V6'nın 3 isteği henüz `405`) |
+| `docker compose down`, sonra `up` | Sipariş yerinde |
+| Yalnızca `db` Docker'da, API bilgisayarda | Aynı sipariş görünüyor |
+| 8080 doluyken `up` | `address already in use`; `.env`'e `API_PORT=8081` ve `DB_PORT=5433` yazınca açıldı |
+| `docker compose down -v` | Veriler silindi |
+
+`go test -race ./...` geçti; `gofmt`, `go vet`, build temiz. Windows ve macOS'ta denenmedi.

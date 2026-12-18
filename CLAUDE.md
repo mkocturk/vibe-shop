@@ -12,8 +12,10 @@ go test ./internal/handlers -run TestHealth   # tek test ya da bir grup
 gofmt -l .                                    # hiçbir şey yazdırmamalı
 go vet ./...
 go build -o /dev/null .                       # `go build ./...` kullanma, klasöre binary bırakır
-go run .                                      # sunucu, :8080
+go run .                                      # sunucu, :8080; veritabanı açık olmalı
 ```
+
+Kök klasörde `docker compose up --build` API'yi ve veritabanını birlikte açar (`README.md`).
 
 ## Kod kuralları
 - HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, PostgreSQL sürücüsü, testlerde `testcontainers-go`.

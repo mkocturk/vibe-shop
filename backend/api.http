@@ -1,0 +1,96 @@
+# vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
+# Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
+# "Sepet aç" ve "Sipariş ver" yanıtlarındaki id'leri aşağıdaki cart ve order'a yaz.
+
+@host = http://localhost:8080
+@cart = 1
+@order = 1
+
+### Sunucu ayakta mı → 200
+GET {{host}}/health
+
+### Bütün ürünler → 200
+GET {{host}}/api/products
+
+### Tek ürün → 200
+GET {{host}}/api/products/2
+
+### Sepet aç → 201
+POST {{host}}/api/carts
+
+### Sepete 2 Kupa ekle → 200
+POST {{host}}/api/carts/{{cart}}/items
+Content-Type: application/json
+
+{"product_id": 2, "quantity": 2}
+
+### Sepete 1 Defter ekle → 200
+POST {{host}}/api/carts/{{cart}}/items
+Content-Type: application/json
+
+{"product_id": 3, "quantity": 1}
+
+### Kupa adedini 3 yap → 200
+PUT {{host}}/api/carts/{{cart}}/items/2
+Content-Type: application/json
+
+{"quantity": 3}
+
+### Defteri sepetten çıkar → 200
+DELETE {{host}}/api/carts/{{cart}}/items/3
+
+### Sepeti gör → 200
+GET {{host}}/api/carts/{{cart}}
+
+### Sipariş ver → 201, sepet boşalır
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{"cart_id": {{cart}}}
+
+### Siparişi gör → 200
+GET {{host}}/api/orders/{{order}}
+
+### Hata: boş sepetle sipariş → 400
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{"cart_id": {{cart}}}
+
+### Hata: adet 100'den büyük → 400
+POST {{host}}/api/carts/{{cart}}/items
+Content-Type: application/json
+
+{"product_id": 2, "quantity": 101}
+
+### Hata: numara sayı değil → 400
+GET {{host}}/api/products/abc
+
+### Hata: olmayan ürün → 404
+GET {{host}}/api/products/999999
+
+### Hata: olmayan sepet → 404
+GET {{host}}/api/carts/999999
+
+### Hata: olmayan sipariş → 404
+GET {{host}}/api/orders/999999
+
+### Hata: yanlış metot → 405
+DELETE {{host}}/api/orders/{{order}}
+
+# V6: aşağıdakiler henüz yazılmadı, şimdilik 405 döner.
+
+### V6: ürün ekle → 201
+POST {{host}}/api/products
+Content-Type: application/json
+
+{"name": "Kalem", "price": 1500}
+
+### V6: ürünü güncelle → 200
+PUT {{host}}/api/products/2
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990}
+
+### V6: ürünü sil, sepetlerden de çıkar → 204
+DELETE {{host}}/api/products/3
