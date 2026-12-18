@@ -5,7 +5,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
 - [x] Görev 3-4: ürünleri PostgreSQL'den okuma (V3)
 - [x] Görev 5-9: sepet (V4)
-- [ ] Görev 10: sepetin ortak kodunu ayır
+- [x] Görev 10: sepetin ortak kodunu ayır
 - [ ] Görev 11: sipariş ver
 - [ ] Ara kontrol: kullanıcı sipariş vermeyi görür
 - [ ] Görev 12: siparişi gör
@@ -16,9 +16,9 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 Davranış değişmez, o yüzden yeni test yok: var olan testler korur.
 
 **Kabul:**
-- [ ] `respondCart` her gövdeyi yazabilen `respond` olur
-- [ ] Ara toplam ve toplam hesabı `CartByID`'den ayrı bir fonksiyona taşınır
-- [ ] Test dosyalarına dokunmadan bütün testler geçer; `gofmt`, `go vet`, build temiz; curl ile sepet eskisi gibi; commit atıldı
+- [x] `respondCart` her gövdeyi yazabilen `respond` olur
+- [x] Ara toplam ve toplam hesabı `CartByID`'den ayrı bir fonksiyona taşınır
+- [x] Test dosyalarına dokunmadan bütün testler geçer; `gofmt`, `go vet`, build temiz; curl ile sepet eskisi gibi; commit atıldı
 
 **Dosyalar:** `store/carts.go`, `handlers/carts.go`
 

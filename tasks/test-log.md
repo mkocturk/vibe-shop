@@ -272,3 +272,20 @@ Asıl hata yalnızca sunucu log'una yazıldı. `vibe-shop-db` açık bırakıld�
 ## 2026-12-16 · V4 · Kullanıcı onayı
 
 Kullanıcı sepeti kendisi denedi ve "geçti" dedi. V4 tamam, `vibe-shop-db` bundan sonra durduruldu.
+
+## 2026-12-18 · V5 · Görev 10: sepetin ortak kodunu ayır
+
+Davranış değişmediği için yeni test yazılmadı, test dosyalarına dokunulmadı.
+
+**`go test -race ./...`:** değişiklikten önce de sonra da geçti (27 test). `gofmt`, `go vet`, build temiz.
+
+**curl** (16:32, `vibe-shop-db` ile), 7 numaralı sepet:
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/carts` | sepet boş, `0,00 TL` |
+| `POST .../items`, 2 Kupa, sonra 1 Defter | `200`, `224,80 TL` |
+| `PUT .../items/2`, adet 1 | `200`, `134,90 TL` |
+| `DELETE .../items/3` | `200`, `89,90 TL` |
+| `POST .../items`, 100 Kupa daha | `400` |
+| Olmayan sepet, sepette olmayan ürün | `404` |

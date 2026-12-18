@@ -14,7 +14,7 @@ import (
 // CreateCart opens a new empty cart.
 func CreateCart(w http.ResponseWriter, r *http.Request) {
 	cart, err := store.CreateCart()
-	respondCart(w, http.StatusCreated, cart, err)
+	respond(w, http.StatusCreated, cart, err)
 }
 
 // GetCart returns the cart whose id is in the URL.
@@ -24,7 +24,7 @@ func GetCart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cart, err := store.CartByID(cartID)
-	respondCart(w, http.StatusOK, cart, err)
+	respond(w, http.StatusOK, cart, err)
 }
 
 // AddCartItem adds a product to the cart and returns the updated cart.
@@ -116,22 +116,22 @@ func respondUpdatedCart(w http.ResponseWriter, cartID int, err error) {
 	if err == nil {
 		cart, err = store.CartByID(cartID)
 	}
-	respondCart(w, http.StatusOK, cart, err)
+	respond(w, http.StatusOK, cart, err)
 }
 
-// respondCart writes the cart as JSON, or the error response that matches err.
-func respondCart(w http.ResponseWriter, status int, cart store.Cart, err error) {
+// respond writes body as JSON, or the error response that matches err.
+func respond(w http.ResponseWriter, status int, body any, err error) {
 	switch {
 	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, store.ErrTooMany):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case err != nil:
-		log.Printf("cart: %v", err)
+		log.Printf("store: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 	default:
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
-		json.NewEncoder(w).Encode(cart)
+		json.NewEncoder(w).Encode(body)
 	}
 }

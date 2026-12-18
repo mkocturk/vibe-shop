@@ -69,15 +69,22 @@ func CartByID(id int) (Cart, error) {
 	if err != nil {
 		return Cart{}, err
 	}
-	for i := range cart.Items {
-		item := &cart.Items[i]
+	cart.Total = fillAmounts(cart.Items)
+	cart.TotalText = formatTL(cart.Total)
+	return cart, nil
+}
+
+// fillAmounts fills in the price texts and subtotals of items and returns their total.
+func fillAmounts(items []CartItem) int {
+	total := 0
+	for i := range items {
+		item := &items[i]
 		item.PriceText = formatTL(item.Price)
 		item.Subtotal = item.Price * item.Quantity
 		item.SubtotalText = formatTL(item.Subtotal)
-		cart.Total += item.Subtotal
+		total += item.Subtotal
 	}
-	cart.TotalText = formatTL(cart.Total)
-	return cart, nil
+	return total
 }
 
 // AddItem adds quantity of a product to the cart, on top of what is already there.
