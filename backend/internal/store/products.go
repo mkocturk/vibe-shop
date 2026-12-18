@@ -94,3 +94,15 @@ func CreateProduct(name string, price int) (Product, error) {
 	err := db.Create(&product).Error
 	return product, err
 }
+
+// UpdateProduct replaces the name and price of a product and returns it, or ErrProductNotFound.
+func UpdateProduct(id int, name string, price int) (Product, error) {
+	result := db.Exec("UPDATE products SET name = ?, price = ? WHERE id = ?", name, price, id)
+	if result.Error != nil {
+		return Product{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return Product{}, ErrProductNotFound
+	}
+	return Product{ID: id, Name: name, Price: price, PriceText: formatTL(price)}, nil
+}
