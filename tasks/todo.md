@@ -60,7 +60,7 @@ Görev 14'e dayanır.
 **Dosyalar:** `store/products.go`, `store/carts.go` (foreign key hatası), `handlers/products.go`, `handlers/products_test.go`; birer satır `handlers/health_test.go`, `main.go`
 
 ## Son kontrol
-- [ ] curl ile baştan sona: SPEC.md'deki "V6 ne zaman biter" listesi
-- [ ] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: yeni istekler `500`, `/health` `200`; açılınca düzelir
+- [x] curl ile baştan sona: SPEC.md'deki "V6 ne zaman biter" listesi
+- [x] Kullanıcıya sorulduktan sonra `vibe-shop-db` durdurulur: yeni istekler `500`, `/health` `200`; açılınca düzelir
 - [ ] Kullanıcı kendisi denedi ve onayladı
 - [ ] SPEC.md'deki V6 bölümü ana bölümlere işlendi, V6 tamam olarak işaretlendi

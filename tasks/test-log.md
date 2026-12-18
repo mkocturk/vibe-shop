@@ -443,3 +443,20 @@ Silme yazılıp `AddItem`'daki foreign key önlemi eklenmeden önce aynı anda s
 | `DELETE /api/products/abc`, `PATCH /api/products/1` | `400`, `405` |
 
 **Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü. Defter silinip API yeniden açılınca geri gelmedi. Bütün ürünler silinip yeniden açılınca üç örnek 6, 7 ve 8 numarayla geldi.
+
+## 2026-12-18 · V6 · Son kontrol
+
+17:41, derlenmiş sunucu ve `vibe-shop-db` ile. `vibe-shop-db` kullanıcının onayıyla kısa süre durduruldu.
+
+| Adım | Sonuç |
+|---|---|
+| Ürün 5 (Silgi, `5,00 TL`) eklendi, iki sepete kondu, biri siparişe çevrildi | `201`, sipariş 7 |
+| Fiyat `7,50 TL` yapıldı | `200`; sepet yeni fiyatı gösterir, sipariş 7 aynı |
+| `POST` ve `PUT`: fiyat yok, ad boşluk, `\u0000`, fiyat 100.000.001 | `400`, ürün değişmedi |
+| `PUT` ve `DELETE`, olmayan ürün | `404` |
+| `docker stop vibe-shop-db` | `POST`, `PUT`, `DELETE` `500`, `internal server error`; `/health` `200` |
+| `docker start vibe-shop-db` | Ürün 5 aynı; sunucu yeniden başlatılmadı |
+| Ürün 5 silindi | `204`, sonra `404`; sepetten çıktı, toplam `67,50 TL`'den `45,00 TL`'ye indi, sipariş 7 aynı |
+| Sunucu kapatılıp açıldı | Ürün listesi baştakiyle aynı, sipariş 7 aynı |
+
+Asıl hata yalnızca sunucu log'una yazıldı. Örnek ürünlerin geri gelme kuralı Görev 15'te Docker Compose ile denendi. Kod Görev 15'ten beri değişmediği için `go test` yeniden çalıştırılmadı.

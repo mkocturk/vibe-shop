@@ -142,14 +142,14 @@ Diğer hatalar V5'teki gibidir. Hatalı istek hiçbir şeyi değiştirmez.
 - Örnek ürünler sunucu açılırken yalnızca hiç ürün yoksa eklenir. Silinen örnek ürün, başka ürün varken geri gelmez.
 
 ### V6 ne zaman biter
-- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
-- [ ] curl: ürün ekle (`201`), güncelle (`200`), sil (`204`); silinen ürün `404` döner ve yeniden silinince de `404` gelir.
-- [ ] curl: V6 hata tablosunun her satırı beklenen kodu döner, ürünler değişmez.
-- [ ] Fiyatı değişen ürün sepette yeni, eski siparişte eski fiyatla görünür.
-- [ ] Sepetteki ürün silinince sepetten çıkar ve toplam düşer; o ürünün olduğu eski sipariş aynı kalır.
-- [ ] V5'ten kalan veritabanında ürün eklenebilir, yeni numara var olanlarla çakışmaz.
-- [ ] Bir örnek ürün silinip sunucu yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir.
-- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) yeni istekler `500` döner; yeniden açılınca düzelir.
+- [x] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [x] curl: ürün ekle (`201`), güncelle (`200`), sil (`204`); silinen ürün `404` döner ve yeniden silinince de `404` gelir.
+- [x] curl: V6 hata tablosunun her satırı beklenen kodu döner, ürünler değişmez.
+- [x] Fiyatı değişen ürün sepette yeni, eski siparişte eski fiyatla görünür.
+- [x] Sepetteki ürün silinince sepetten çıkar ve toplam düşer; o ürünün olduğu eski sipariş aynı kalır.
+- [x] V5'ten kalan veritabanında ürün eklenebilir, yeni numara var olanlarla çakışmaz.
+- [x] Bir örnek ürün silinip sunucu yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir.
+- [x] PostgreSQL kapatılınca (önce kullanıcıya sorulur) yeni istekler `500` döner; yeniden açılınca düzelir.
 - [ ] Kullanıcı kendisi denedi ve onayladı.
 
 ## Şimdilik yok
