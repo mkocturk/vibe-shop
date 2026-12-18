@@ -7,7 +7,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 5-9: sepet (V4)
 - [x] Görev 10-12: sipariş (V5)
 - [x] Görev 13: ürün ekle
-- [ ] Görev 14: ürün güncelle
+- [x] Görev 14: ürün güncelle
 - [ ] Ara kontrol: kullanıcı ekleme ve güncellemeyi görür
 - [ ] Görev 15: ürün sil
 - [ ] Son kontrol: V6 tamam
@@ -31,17 +31,17 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 Görev 13'e dayanır.
 
 **Kabul:**
-- [ ] `PUT /api/products/{id}` → `200`, ürünün son hali; diğer ürünler değişmez
-- [ ] Sepet yeni adı ve fiyatı, eski sipariş eskisini gösterir
-- [ ] Görev 13'teki geçersiz gövdeler ve sayı olmayan numara → `400`; olmayan ürün → `404`; hatada ürün değişmez
-- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [x] `PUT /api/products/{id}` → `200`, ürünün son hali; diğer ürünler değişmez
+- [x] Sepet yeni adı ve fiyatı, eski sipariş eskisini gösterir
+- [x] Görev 13'teki geçersiz gövdeler ve sayı olmayan numara → `400`; olmayan ürün → `404`; hatada ürün değişmez
+- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
 **Store'a eklenecekler:** `UpdateProduct(id int, name string, price int) (Product, error)`
 
 **Dosyalar:** `store/products.go`, `handlers/products.go`, `handlers/products_test.go`; birer satır `handlers/health_test.go`, `main.go`
 
 ## Ara kontrol
-- [ ] Bütün testler `-race` ile geçer, build temiz
+- [x] Bütün testler `-race` ile geçer, build temiz
 - [ ] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
 
 ## Görev 15: ürün sil

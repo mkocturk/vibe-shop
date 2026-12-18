@@ -394,3 +394,26 @@ Dosyalar temiz bir klasöre kopyalandı, README'deki adımlar Linux'ta denendi (
 | Bozuk JSON; ad yok, boşluk ya da `\u0000` içeriyor; fiyat yok, 0, 100.000.001, 1.5 | `400` |
 | `DELETE /api/products` | `405` |
 | Sunucu kapatılıp açıldı | 4 ürün yerinde, sipariş 3 aynı |
+
+## 2026-12-18 · V6 · Görev 14: ürün güncelle
+
+**`go test`, kod yazılmadan önce:** üç yeni testin üçü de beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductPUTChangesOnlyThatProduct     body = "", want "{\"id\":4,\"name\":\"Dolma Kalem\",...
+--- FAIL: TestProductPUTChangesCartsButNotOrders   total = 3000, want 5000
+--- FAIL: TestProductPUTErrorsChangeNothing        id 999999: 200 "", want 404 "product not found\n"
+```
+
+**`go test -race ./...`, sonra:** 46 testin 46'sı geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (17:28, `vibe-shop-db` ile). Ürün 4 (Kalem, `15,00 TL`) önce iki sepete eklendi, biri siparişe çevrildi:
+
+| İstek | Sonuç |
+|---|---|
+| `PUT /api/products/4`, `" Dolma Kalem "`, `2500` | `200`, `Dolma Kalem`, `25,00 TL`; diğer ürünler aynı |
+| `GET /api/carts/11` | `200`, yeni ad ve fiyat, toplam `50,00 TL` |
+| `GET /api/orders/6` | `200`, eski ad ve fiyat, toplam `30,00 TL` |
+| Ad yok, fiyat 0, `/api/products/abc` | `400` |
+| Olmayan ürün | `404`, `product not found` |
+
+**Docker Compose** (ayrı proje, boş veritabanı): `api.http`'deki bütün istekler beklenen kodu döndü, ürün silme henüz `405`.

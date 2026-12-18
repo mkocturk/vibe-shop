@@ -54,6 +54,20 @@ func CreateProduct(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, product, err)
 }
 
+// UpdateProduct replaces the name and price of the product whose id is in the URL.
+func UpdateProduct(w http.ResponseWriter, r *http.Request) {
+	id, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	name, price, ok := readProduct(w, r)
+	if !ok {
+		return
+	}
+	product, err := store.UpdateProduct(id, name, price)
+	respond(w, http.StatusOK, product, err)
+}
+
 // readProduct reads a name and a price from the body. It writes a 400 response and returns false when they are invalid.
 func readProduct(w http.ResponseWriter, r *http.Request) (name string, price int, ok bool) {
 	var body struct {

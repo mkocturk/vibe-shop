@@ -21,6 +21,12 @@ Content-Type: application/json
 
 {"name": "Kalem", "price": 1500}
 
+### Ürünü güncelle, ad ve fiyat birlikte → 200
+PUT {{host}}/api/products/2
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990}
+
 ### Sepet aç → 201
 POST {{host}}/api/carts
 
@@ -90,13 +96,7 @@ GET {{host}}/api/orders/999999
 ### Hata: yanlış metot → 405
 DELETE {{host}}/api/orders/{{order}}
 
-# V6: aşağıdakiler henüz yazılmadı, şimdilik 405 döner.
-
-### V6: ürünü güncelle → 200
-PUT {{host}}/api/products/2
-Content-Type: application/json
-
-{"name": "Kupa", "price": 9990}
+# V6: aşağıdaki henüz yazılmadı, şimdilik 405 döner.
 
 ### V6: ürünü sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3

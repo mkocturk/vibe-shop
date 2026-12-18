@@ -222,7 +222,7 @@ func TestProductPOSTAcceptsLimitsAndRepeatedNames(t *testing.T) {
 	}
 }
 
-// badProductBodies are the bodies that adding a product must reject with 400.
+// badProductBodies are the bodies that adding and updating a product must reject with 400.
 var badProductBodies = []string{
 	`not json`,
 	``,
@@ -316,5 +316,72 @@ func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	got, err := store.Products()
 	if err != nil || len(got) != 3 || got[0].ID <= 3 || got[0].Name != "Tişört" || got[1].Name != "Kupa" || got[2].Name != "Defter" {
 		t.Errorf("after deleting all: products = %v, %v, want the three samples with new numbers", got, err)
+	}
+}
+
+// putProduct sends PUT /api/products/{id} with the given body and returns the response.
+func putProduct(id, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/products/"+id, strings.NewReader(body)))
+	return rec
+}
+
+func TestProductPUTChangesOnlyThatProduct(t *testing.T) {
+	removeAddedProducts(t)
+	product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
+
+	rec := putProduct(fmt.Sprint(product.ID), `{"name": " Dolma Kalem ", "price": 2500}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", got, "application/json")
+	}
+	want := fmt.Sprintf(`{"id":%d,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL"}`+"\n", product.ID)
+	if rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body, want)
+	}
+	wantAll := append(slices.Clone(wantProducts), store.Product{ID: product.ID, Name: "Dolma Kalem", Price: 2500, PriceText: "25,00 TL"})
+	if got, err := store.Products(); err != nil || !slices.Equal(got, wantAll) {
+		t.Errorf("products = %v, %v, want %v", got, err, wantAll)
+	}
+}
+
+func TestProductPUTChangesCartsButNotOrders(t *testing.T) {
+	removeAddedProducts(t)
+	product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
+	item := fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID)
+	ordered, open := openCart(t), openCart(t)
+	addItem(ordered, item)
+	addItem(open, item)
+	order := orderCart(t, ordered)
+	before := getOrder(order.ID).Body.String()
+
+	if rec := putProduct(fmt.Sprint(product.ID), `{"name": "Dolma Kalem", "price": 2500}`); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	checkCart(t, open, []store.CartItem{{ProductID: product.ID, Name: "Dolma Kalem", Price: 2500, PriceText: "25,00 TL", Quantity: 2, Subtotal: 5000, SubtotalText: "50,00 TL"}}, 5000)
+	if after := getOrder(order.ID).Body.String(); after != before {
+		t.Errorf("order after the change = %q, want %q", after, before)
+	}
+}
+
+func TestProductPUTErrorsChangeNothing(t *testing.T) {
+	for _, body := range badProductBodies {
+		if rec := putProduct("2", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%.60q: status = %d, want %d", body, rec.Code, http.StatusBadRequest)
+		}
+	}
+	valid := `{"name": "Kalem", "price": 1500}`
+	if rec := putProduct("abc", valid); rec.Code != http.StatusBadRequest {
+		t.Errorf("id abc: status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	for _, id := range []string{"0", "999999"} {
+		if rec := putProduct(id, valid); rec.Code != http.StatusNotFound || rec.Body.String() != "product not found\n" {
+			t.Errorf("id %s: %d %q, want %d %q", id, rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
+		}
+	}
+	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
