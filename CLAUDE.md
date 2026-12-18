@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-vibe-shop: Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Kod `backend/` altında.
-
-**Önce `SPEC.md`'yi oku.** Teknik kararlar `tasks/plan.md`'de, görevler `tasks/todo.md`'de, test sonuçları `tasks/test-log.md`'de.
+Go ile yazılmış bir e-ticaret JSON API'si. **Önce `SPEC.md`'yi oku.** Teknik kararlar `tasks/plan.md`'de, görevler `tasks/todo.md`'de, test sonuçları `tasks/test-log.md`'de.
 
 ## Komutlar
 `backend/` içinden:
@@ -29,7 +27,7 @@ Kök klasörde `docker compose up --build` API'yi ve veritabanını birlikte aç
 ## Çalışma kuralları
 - Sürüm sırası: spec → plan → görevler → son kontrol → kullanıcı onayı. Onay gelmeden sonraki sürüme geçme.
 - Her görev: önce başarısız test → kod → testler, `gofmt`, `go vet`, build temiz → curl → sonuçları `tasks/test-log.md`'ye yaz → ayrı commit.
-- `vibe-shop-db`'yi açık bırak. Kullanıcı deneyip onay vermeden kapatma.
+- `vibe-shop-db`'yi kullanıcı deneyip onay vermeden kapatma.
 - Yeni özellikleri `SPEC.md`'ye ekle, ayrı `SPEC-<özellik>.md` açma.
 - Tasarım sorularını tek tek ve çoktan seçmeli sor, cevabı bekle. Boşlukları kendin doldurma.
 - Önce sor: yeni dış kütüphane, yeni tablo, yeni route, klasör yapısında değişiklik.
