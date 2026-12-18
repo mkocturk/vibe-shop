@@ -9,6 +9,7 @@ Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si. Adım adım 
 | V3 | Ürünleri PostgreSQL'den okuma | tamam |
 | V4 | Sepet | tamam |
 | **V5** | **Sipariş (sepeti siparişe çevirir)** | **yapılıyor** |
+| V6 | Ürün yönetimi (ekleme, güncelleme, silme) | sırada, V5 onaylanınca başlar |
 
 ## API
 | İstek | Yanıt |
@@ -126,12 +127,50 @@ Yukarıdaki tabloların `500` dışındaki her satırı test edilir. `500` ve a�
 - [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) sipariş `500`, `/health` `200`; yeniden açılınca düzelir.
 - [ ] Kullanıcı kendisi denedi ve onayladı; `vibe-shop-db` ancak bundan sonra kapatılır.
 
+## V6: Ürün yönetimi
+V5 bitip onaylanmadan başlanmaz. Yukarıdaki bölümler V5'i anlatır; V6 bitince bu bölüm onlara işlenir.
+
+| İstek | Yanıt |
+|---|---|
+| `POST /api/products`, gövde `{"name": "Kalem", "price": 1500}` | `201`, yeni ürün |
+| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990}` | `200`, ürünün son hali |
+| `DELETE /api/products/{id}` | `204`, gövdesiz |
+
+| Durum | Yanıt |
+|---|---|
+| Ad ya da fiyat yazılmamış (`PUT`'ta da ikisi zorunlu) | `400` |
+| Ad, baştaki ve sondaki boşluklar silindikten sonra 1-100 karakter değil | `400` |
+| Fiyat 1-100.000.000 kuruş (1 milyon TL) dışında ya da tam sayı değil | `400` |
+| Güncellenecek ya da silinecek ürün yok | `404` |
+
+Diğer hatalar V5'teki gibidir. Hatalı istek hiçbir şeyi değiştirmez.
+
+- Giriş yok: herkes ürün ekler, değiştirir ve siler.
+- Numarayı sunucu verir. Silinen numara yeniden kullanılmaz.
+- Aynı adla birden fazla ürün olabilir.
+- Fiyat ya da ad değişince sepetler yeni halini gösterir, verilmiş siparişler değişmez.
+- Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir. Sepet sahibine haber verilmez.
+- Silinen ürün verilmiş siparişlerde görünmeye devam eder. Bu yüzden `order_items`, `products` tablosuna foreign key ile bağlanmaz (V5'te de).
+- Örnek ürünler sunucu açılırken yalnızca hiç ürün yoksa eklenir. Silinen örnek ürün, başka ürün varken geri gelmez.
+
+### V6 ne zaman biter
+- [ ] Bütün testler geçer, geride container kalmaz; `gofmt`, `go vet` ve build temiz.
+- [ ] curl: ürün ekle (`201`), güncelle (`200`), sil (`204`); silinen ürün `404` döner ve yeniden silinince de `404` gelir.
+- [ ] curl: V6 hata tablosunun her satırı beklenen kodu döner, ürünler değişmez.
+- [ ] Fiyatı değişen ürün sepette yeni, eski siparişte eski fiyatla görünür.
+- [ ] Sepetteki ürün silinince sepetten çıkar ve toplam düşer; o ürünün olduğu eski sipariş aynı kalır.
+- [ ] V5'ten kalan veritabanında ürün eklenebilir, yeni numara var olanlarla çakışmaz.
+- [ ] Bir örnek ürün silinip sunucu yeniden açılınca geri gelmez; hiç ürün yokken üçü de eklenir.
+- [ ] PostgreSQL kapatılınca (önce kullanıcıya sorulur) yeni istekler `500` döner; yeniden açılınca düzelir.
+- [ ] Kullanıcı kendisi denedi ve onayladı.
+
 ## Şimdilik yok
 - Web arayüzü, giriş, ödeme, stok, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
-- Ürün ekleme/silme/güncelleme, arama, kategori, sayfalama.
+- Ürün arama, kategori, sayfalama. Ürün ekleme, güncelleme ve silme V6'da.
 - Sepetleri listeleme, sepet silme, eski sepetleri temizleme.
 - Siparişleri listeleme, iptal, sipariş durumu, müşteri bilgisi.
 - Canlıya alma, zaman aşımı ayarları, CI, GitHub'a gönderme.
 
 ## Sonrası için
 - Canlıya almadan önce sepet ve sipariş numaraları tahmin edilemez hale getirilmeli.
+- Canlıya almadan önce ürün ekleme, güncelleme ve silme yalnızca yöneticiye açık olmalı.
