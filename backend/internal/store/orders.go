@@ -1,0 +1,78 @@
+package store
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+var ErrCartEmpty = errors.New("cart is empty")
+
+// Order is one row of the orders table. Only the id and the time are stored; the amounts are filled in from its items.
+type Order struct {
+	ID        int        `json:"id" gorm:"primaryKey"`
+	CreatedAt time.Time  `json:"created_at" gorm:"not null"`
+	Items     []CartItem `json:"items" gorm:"-"`
+	Total     int        `json:"total" gorm:"-"`
+
+	TotalText string `json:"total_text" gorm:"-"`
+}
+
+// orderItemRow is one row of the order_items table. Name and price are copies, and there is
+// deliberately no foreign key to products: an order stays the same when a product changes or is deleted.
+type orderItemRow struct {
+	OrderID   int `gorm:"primaryKey;autoIncrement:false"`
+	Order     Order
+	ProductID int    `gorm:"primaryKey;autoIncrement:false"`
+	Name      string `gorm:"not null"`
+	Price     int    `gorm:"not null"`
+	Quantity  int    `gorm:"not null"`
+}
+
+func (orderItemRow) TableName() string { return "order_items" }
+
+// CreateOrder turns the cart into an order and empties the cart. Either both happen or neither does.
+func CreateOrder(cartID int) (Order, error) {
+	order := Order{CreatedAt: time.Now().UTC().Truncate(time.Second)}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// The lock makes a second order for the same cart wait, and then find the cart empty.
+		var id int
+		locked := tx.Raw("SELECT id FROM carts WHERE id = ? FOR UPDATE", cartID).Scan(&id)
+		if locked.Error != nil {
+			return locked.Error
+		}
+		if locked.RowsAffected == 0 {
+			return ErrCartNotFound
+		}
+		// The order is made of exactly the rows this removes, so a quantity changed meanwhile is not lost.
+		err := tx.Raw(`
+			DELETE FROM cart_items USING products
+			WHERE products.id = cart_items.product_id AND cart_items.cart_id = ?
+			RETURNING products.id AS product_id, products.name, products.price, cart_items.quantity`,
+			cartID).Scan(&order.Items).Error
+		if err != nil {
+			return err
+		}
+		if len(order.Items) == 0 {
+			return ErrCartEmpty
+		}
+		if err := tx.Create(&order).Error; err != nil {
+			return err
+		}
+		rows := make([]orderItemRow, len(order.Items))
+		for i, item := range order.Items {
+			rows[i] = orderItemRow{OrderID: order.ID, ProductID: item.ProductID, Name: item.Name, Price: item.Price, Quantity: item.Quantity}
+		}
+		return tx.Create(&rows).Error
+	})
+	if err != nil {
+		return Order{}, err
+	}
+	slices.SortFunc(order.Items, func(a, b CartItem) int { return cmp.Compare(a.ProductID, b.ProductID) })
+	order.Total = fillAmounts(order.Items)
+	order.TotalText = formatTL(order.Total)
+	return order, nil
+}

@@ -289,3 +289,28 @@ Davranış değişmediği için yeni test yazılmadı, test dosyalarına dokunul
 | `DELETE .../items/3` | `200`, `89,90 TL` |
 | `POST .../items`, 100 Kupa daha | `400` |
 | Olmayan sepet, sepette olmayan ürün | `404` |
+
+## 2026-12-18 · V5 · Görev 11: sipariş ver
+
+**`go test`, kod yazılmadan önce:** davranış testlerinin 7'si de beklendiği gibi başarısız (kısaltıldı). `GET /api/orders` → `405` testi bu aşamada da geçti, çünkü route kayıtlıydı.
+```
+--- FAIL: TestOrderPOSTReturnsOrderAndEmptiesCart      status = 200, want 201, body ""
+--- FAIL: TestOrderPOSTAtTheSameTimeMakesOneOrder      status counts = map[200:20], want one 201 and nineteen 400
+--- FAIL: TestOrderPOSTKeepsCartWhenOrderCannotBeSaved relation "order_items" does not exist
+```
+
+**`go test -race ./...`, sonra:** 35 testin 35'i geçti. Aynı anda 20 istek testi ayrıca 10 kez tekrarlandı, hepsi geçti. `gofmt`, `go vet`, build temiz. Geride test container'ı kalmadı.
+
+**curl** (16:34, `vibe-shop-db` ile), 8 numaralı sepet:
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/orders`, 2 Kupa ve 1 Defter | `201`, sipariş 1, `22480`, `224,80 TL`, saat UTC |
+| `GET /api/carts/8` | `200`, sepet boş |
+| Aynı istek yeniden | `400`, `cart is empty` |
+| Sepete 1 Tişört eklenip aynı anda 20 istek | 1 tane `201` (sipariş 2), 19 tane `400` |
+| Bozuk JSON, `{}`, `cart_id` 0, 1 MB'tan büyük gövde | `400` |
+| Olmayan sepet | `404`, `cart not found` |
+| `GET /api/orders` | `405` |
+
+**psql:** `orders`'ta 2, `order_items`'ta 3 satır var, değerler doğru. `order_items`'ın tek foreign key'i `orders`'a. Yeni tablolar açılınca ürün (3), sepet (7) ve sepet ürünü (5) sayıları değişmedi.

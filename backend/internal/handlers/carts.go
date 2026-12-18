@@ -124,7 +124,7 @@ func respond(w http.ResponseWriter, status int, body any, err error) {
 	switch {
 	case errors.Is(err, store.ErrCartNotFound), errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrTooMany):
+	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case err != nil:
 		log.Printf("store: %v", err)

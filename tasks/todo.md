@@ -6,7 +6,7 @@ Source spec: SPEC.md · Plan: tasks/plan.md · Test sonuçları: tasks/test-log.
 - [x] Görev 3-4: ürünleri PostgreSQL'den okuma (V3)
 - [x] Görev 5-9: sepet (V4)
 - [x] Görev 10: sepetin ortak kodunu ayır
-- [ ] Görev 11: sipariş ver
+- [x] Görev 11: sipariş ver
 - [ ] Ara kontrol: kullanıcı sipariş vermeyi görür
 - [ ] Görev 12: siparişi gör
 - [ ] Son kontrol: V5 tamam
@@ -27,12 +27,12 @@ Davranış değişmez, o yüzden yeni test yok: var olan testler korur.
 Görev 10'a dayanır.
 
 **Kabul:**
-- [ ] 2 Kupa ve 1 Defter olan sepetle `POST /api/orders` → `201`, gövde SPEC'teki biçimde, toplam `22480`, `224,80 TL`; sepet boş
-- [ ] Aynı istek yeniden → `400`, `cart is empty`. Aynı anda 20 istek → biri `201`, 19'u `400`
-- [ ] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilir, numarası farklıdır
-- [ ] Bozuk ya da 1 MB'tan büyük gövde, `cart_id` yok ya da 1'den küçük → `400`; olmayan sepet → `404`; `GET /api/orders` → `405`
-- [ ] Sipariş yazılamazsa `500` döner, sepet olduğu gibi kalır
-- [ ] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
+- [x] 2 Kupa ve 1 Defter olan sepetle `POST /api/orders` → `201`, gövde SPEC'teki biçimde, toplam `22480`, `224,80 TL`; sepet boş
+- [x] Aynı istek yeniden → `400`, `cart is empty`. Aynı anda 20 istek → biri `201`, 19'u `400`
+- [x] Boşalan sepete yeniden ürün eklenip ikinci sipariş verilir, numarası farklıdır
+- [x] Bozuk ya da 1 MB'tan büyük gövde, `cart_id` yok ya da 1'den küçük → `400`; olmayan sepet → `404`; `GET /api/orders` → `405`
+- [x] Sipariş yazılamazsa `500` döner, sepet olduğu gibi kalır
+- [x] `CLAUDE.md`'deki görev adımlarının hepsi yapıldı, commit atıldı
 
 **Store'a eklenecekler:** `CreateOrder(cartID int) (Order, error)`
 
@@ -41,7 +41,7 @@ Görev 10'a dayanır.
 **Elle:** `vibe-shop-db` açılır, curl ile sipariş verilir, tablolara `psql` ile bakılır.
 
 ## Ara kontrol
-- [ ] Bütün testler `-race` ile geçer, build temiz
+- [x] Bütün testler `-race` ile geçer, build temiz
 - [ ] Kullanıcıya curl sonucu gösterilir, devam onayı alınır
 
 ## Görev 12: siparişi gör

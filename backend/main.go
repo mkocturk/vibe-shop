@@ -23,6 +23,7 @@ func main() {
 	http.HandleFunc("POST /api/carts/{id}/items", handlers.AddCartItem)
 	http.HandleFunc("PUT /api/carts/{id}/items/{product_id}", handlers.SetCartItemQuantity)
 	http.HandleFunc("DELETE /api/carts/{id}/items/{product_id}", handlers.RemoveCartItem)
+	http.HandleFunc("POST /api/orders", handlers.CreateOrder)
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
