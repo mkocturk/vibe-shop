@@ -12,7 +12,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** kullanıcı kayıt sayfasını ve paneli dener.
 
-- [ ] **Görev 22: token doğrulama** (21'den sonra)
+- [x] **Görev 22: token doğrulama** (21'den sonra)
   - İmza, bitiş zamanı, veren ve hedef kontrol edilir; spec'teki altı kötü token'ın her biri reddedilir.
   - Anahtar hiç indirilemediyse ayrı bir hata döner ve adres gelince kendiliğinden düzelir; anahtar değişince yeni token kabul edilir; sahte token'lar 10 saniyede birden çok indirme yaptırmaz.
   - İndirme hatasının nedeni log'a yazılır, token yazılmaz.

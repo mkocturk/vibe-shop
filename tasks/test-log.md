@@ -619,3 +619,17 @@ Go kodu değişmedi. `go test ./...`, `gofmt`, `go vet`, build temiz. Denemeler 
 | `ADMIN_PASSWORD` `!#%&()*+,-./:;<=>?@[]^_{}~`, ters tırnak, boşluk ve `ş` ile | Çalıştı; önceki hatalı parolayı düzeltmek yetti, sıfırlamak gerekmedi |
 | Log | Token ve parola yok |
 | Bellek | Keycloak yaklaşık 600 MB |
+
+## 2026-12-20 · Görev 22: token doğrulama
+
+Önce testler: 7 yeni testin 7'si boş kodla başarısız oldu. Kodla `go test -race ./...` geçti, Keycloak testleri 3 kez tekrarlandı. `gofmt`, `go vet`, build temiz. Kod henüz hiçbir adrese bağlı değil.
+
+Aynı kod gerçek Keycloak 26.8.1 ile, geçici bir deneme dosyasıyla:
+
+| Deneme | Sonuç |
+|---|---|
+| Keycloak kapalı, anahtar hiç indirilmemiş | "Henüz kontrol edilemiyor" hatası; nedeni log'da, token yok |
+| Keycloak açıldı, 10 saniye sonra | Yeniden başlatmadan düzeldi; kapanmadan önceki token da geçti, `sub` ve `admin` rolü okundu |
+| Keycloak panelinin (`master`) token'ı | Reddedildi |
+| Keycloak'a yeni imza anahtarı eklendi | Yeni token kabul edildi |
+| Keycloak yeniden kapandı | Eldeki token geçti |
