@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 	if err := store.Open(testDSN); err != nil {
 		log.Panic(err)
 	}
+	if err := store.EnsureAdmin("admin", testAdminPassword); err != nil {
+		log.Panic(err)
+	}
 	if err := SetJWTSecret(testSecret); err != nil {
 		log.Panic(err)
 	}
@@ -148,11 +151,9 @@ func TestOldProductsPathReturnsNotFound(t *testing.T) {
 	}
 }
 
-// postProduct sends POST /api/products with the given body and returns the response.
+// postProduct, as the admin, sends POST /api/products with the given body and returns the response.
 func postProduct(body string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/products", strings.NewReader(body)))
-	return rec
+	return sendAs(adminToken(), http.MethodPost, "/api/products", body)
 }
 
 // createProduct adds a product, fails the test unless that works, and returns the product.
@@ -278,6 +279,9 @@ func reopen(t *testing.T, dsn string) {
 	if err := store.Open(dsn); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.EnsureAdmin("admin", testAdminPassword); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestOpenNumbersProductsInDatabaseFromV5(t *testing.T) {
@@ -323,11 +327,9 @@ func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	}
 }
 
-// putProduct sends PUT /api/products/{id} with the given body and returns the response.
+// putProduct, as the admin, sends PUT /api/products/{id} with the given body and returns the response.
 func putProduct(id, body string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/products/"+id, strings.NewReader(body)))
-	return rec
+	return sendAs(adminToken(), http.MethodPut, "/api/products/"+id, body)
 }
 
 func TestProductPUTChangesOnlyThatProduct(t *testing.T) {
@@ -390,11 +392,9 @@ func TestProductPUTErrorsChangeNothing(t *testing.T) {
 	}
 }
 
-// sendProduct sends a request without a body to /api/products/{id} and returns the response.
+// sendProduct, as the admin, sends a request without a body to /api/products/{id} and returns the response.
 func sendProduct(method, id string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(method, "/api/products/"+id, nil))
-	return rec
+	return sendAs(adminToken(), method, "/api/products/"+id, "")
 }
 
 func TestProductDELETERemovesProduct(t *testing.T) {

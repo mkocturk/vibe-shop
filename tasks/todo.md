@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her gör
   - Veritabanında parola yoktur, aynı parolanın iki özeti farklıdır. `JWT_SECRET` yoksa rastgele üretilir, 32 karakterden kısaysa sunucu açılmaz.
   - Dosyalar: `store/users.go`, `handlers/auth.go`, testleri, `main.go`, `go.mod`, `compose.yaml`, `.env.example`
   - Dene: kayıt ol, giriş yap, yanlış parolayla `401` al; `psql` ile `users`'ta parolanın görünmediğine bak; kısa `JWT_SECRET` ile sunucunun açılmadığını gör.
-- [ ] **Görev 17: yönetici ve ürün yetkisi** (16'dan sonra)
+- [x] **Görev 17: yönetici ve ürün yetkisi** (16'dan sonra)
   - Sunucu yönetici yoksa `ADMIN_USERNAME` ve `ADMIN_PASSWORD` ile ekler, varsa dokunmaz; geçersiz ya da müşteriye ait adda açılmaz.
   - Ürün ekleme, değiştirme ve silme: tokensız `401`, müşteriyle `403`, yöneticiyle çalışır. Bozuk, süresi dolmuş, başka algoritmayla imzalanmış ve kullanıcısı olmayan token `401`. Ürünleri görmek girişsiz kalır.
   - Dosyalar: `store/users.go`, `handlers/auth.go`, `main.go`, ürün testleri, `compose.yaml`, `.env.example`

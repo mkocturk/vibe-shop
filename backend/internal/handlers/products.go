@@ -45,7 +45,7 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateProduct adds a new product.
-func CreateProduct(w http.ResponseWriter, r *http.Request) {
+func CreateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	name, price, ok := readProduct(w, r)
 	if !ok {
 		return
@@ -55,7 +55,7 @@ func CreateProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateProduct replaces the name and price of the product whose id is in the URL.
-func UpdateProduct(w http.ResponseWriter, r *http.Request) {
+func UpdateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, ok := readPathID(w, r, "id")
 	if !ok {
 		return
@@ -69,7 +69,7 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteProduct deletes the product whose id is in the URL and takes it out of every cart.
-func DeleteProduct(w http.ResponseWriter, r *http.Request) {
+func DeleteProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, ok := readPathID(w, r, "id")
 	if !ok {
 		return

@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,9 +18,42 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+
+	"vibe-shop/internal/store"
 )
 
-const testSecret = "only-for-tests-only-for-tests-123"
+const (
+	testSecret        = "only-for-tests-only-for-tests-123"
+	testAdminPassword = "test-admin-parola"
+)
+
+// signToken makes a token for a user. With other arguments than tokenFor uses, it makes a bad one.
+func signToken(method jwt.SigningMethod, key any, id, username string, expires *jwt.NumericDate) string {
+	token, err := jwt.NewWithClaims(method, tokenClaims{Username: username,
+		RegisteredClaims: jwt.RegisteredClaims{Subject: id, ExpiresAt: expires}}).SignedString(key)
+	if err != nil {
+		panic(err)
+	}
+	return token
+}
+
+func tokenFor(id, username string) string {
+	return signToken(jwt.SigningMethodHS256, []byte(testSecret), id, username, jwt.NewNumericDate(time.Now().Add(time.Hour)))
+}
+
+// adminToken works in every test database, because the admin is always the first user.
+func adminToken() string { return tokenFor("1", "admin") }
+
+// sendAs sends a request with a token, or without one if it is empty, and returns the response.
+func sendAs(token, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	newMux().ServeHTTP(rec, req)
+	return rec
+}
 
 // postUser sends a username and password to /api/register or /api/login and returns the response.
 func postUser(path, username, password string) *httptest.ResponseRecorder {
@@ -238,5 +273,95 @@ func TestSetJWTSecret(t *testing.T) {
 	SetJWTSecret("")
 	if len(first) < 32 || first == string(jwtSecret) {
 		t.Error("an empty secret must be replaced by a new random one each time")
+	}
+}
+
+// Every request that changes products, once valid and once with other mistakes in it: permission is checked first.
+var productChanges = []struct{ method, path, body string }{
+	{http.MethodPost, "/api/products", `{"name": "Kalem", "price": 1500}`},
+	{http.MethodPut, "/api/products/2", `{"name": "Kalem", "price": 1500}`},
+	{http.MethodDelete, "/api/products/2", ""},
+	{http.MethodPost, "/api/products", "not json"},
+	{http.MethodPut, "/api/products/abc", "not json"},
+	{http.MethodDelete, "/api/products/999999", ""},
+}
+
+func TestProductChangesNeedAdmin(t *testing.T) {
+	postUser("/api/register", "customer", "gizli-parola")
+	customer := tokenFor(userColumn(t, "customer", "id"), "customer")
+	for _, c := range productChanges {
+		if rec := sendAs("", c.method, c.path, c.body); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s without a token: status = %d, want %d", c.method, c.path, rec.Code, http.StatusUnauthorized)
+		}
+		if rec := sendAs(customer, c.method, c.path, c.body); rec.Code != http.StatusForbidden {
+			t.Errorf("%s %s as a customer: status = %d, want %d", c.method, c.path, rec.Code, http.StatusForbidden)
+		}
+	}
+	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	}
+}
+
+func TestBadTokensAreRefused(t *testing.T) {
+	later := jwt.NewNumericDate(time.Now().Add(time.Hour))
+	key := []byte(testSecret)
+	good := adminToken()
+	headers := map[string]string{
+		"not a token":     "Bearer abc",
+		"empty":           "Bearer ",
+		"no scheme":       good,
+		"other scheme":    "Basic " + good,
+		"changed":         "Bearer " + good[:len(good)-5] + "AAAAA",
+		"expired":         "Bearer " + signToken(jwt.SigningMethodHS256, key, "1", "admin", jwt.NewNumericDate(time.Now().Add(-time.Second))),
+		"never expires":   "Bearer " + signToken(jwt.SigningMethodHS256, key, "1", "admin", nil),
+		"other secret":    "Bearer " + signToken(jwt.SigningMethodHS256, []byte("another-secret-another-secret-12"), "1", "admin", later),
+		"other algorithm": "Bearer " + signToken(jwt.SigningMethodHS512, key, "1", "admin", later),
+		"not signed":      "Bearer " + signToken(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, "1", "admin", later),
+		"no such user":    "Bearer " + tokenFor("999999", "admin"),
+		"other name":      "Bearer " + tokenFor("1", "someone"),
+		"id not a number": "Bearer " + tokenFor("abc", "admin"),
+	}
+	for name, header := range headers {
+		req := httptest.NewRequest(http.MethodDelete, "/api/products/2", nil)
+		req.Header.Set("Authorization", header)
+		rec := httptest.NewRecorder()
+		newMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s: status = %d, want %d", name, rec.Code, http.StatusUnauthorized)
+		}
+	}
+	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	}
+}
+
+func TestEnsureAdmin(t *testing.T) {
+	if err := store.Open(useNewDatabase(t, "ensure_admin")); err != nil {
+		t.Fatal(err)
+	}
+	postUser("/api/register", "customer", "gizli-parola")
+	for _, tt := range []struct{ username, password string }{{"customer", "gizli-parola"}, {"a b", "gizli-parola"}, {"boss", "kisa"}} {
+		if err := store.EnsureAdmin(tt.username, tt.password); err == nil {
+			t.Errorf("%q, %q: no error", tt.username, tt.password)
+		}
+	}
+	if err := store.EnsureAdmin("Boss", "ilk-parola"); err != nil {
+		t.Fatal(err)
+	}
+	if user, err := store.CheckLogin("boss", "ilk-parola"); err != nil || !user.IsAdmin {
+		t.Errorf("admin's login = %v, %v, want an admin", user, err)
+	}
+	if user, err := store.CheckLogin("customer", "gizli-parola"); err != nil || user.IsAdmin {
+		t.Errorf("customer's login = %v, %v, want a customer", user, err)
+	}
+
+	// There is an admin now, so other settings change nothing.
+	for _, tt := range []struct{ username, password string }{{"second", "gizli-parola"}, {"boss", "yeni-parola"}} {
+		if err := store.EnsureAdmin(tt.username, tt.password); err != nil {
+			t.Errorf("%q: %v", tt.username, err)
+		}
+		if _, err := store.CheckLogin(tt.username, tt.password); !errors.Is(err, store.ErrWrongLogin) {
+			t.Errorf("%q: login = %v, want %v", tt.username, err, store.ErrWrongLogin)
+		}
 	}
 }

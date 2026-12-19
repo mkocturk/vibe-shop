@@ -18,6 +18,10 @@ func main() {
 	if err := store.Open(cmp.Or(os.Getenv("DATABASE_URL"), defaultDSN)); err != nil {
 		log.Fatalf("open database: %v", err)
 	}
+	// The default admin is for local development only: its password is public.
+	if err := store.EnsureAdmin(cmp.Or(os.Getenv("ADMIN_USERNAME"), "admin"), cmp.Or(os.Getenv("ADMIN_PASSWORD"), "admin1234")); err != nil {
+		log.Fatalf("add the admin from ADMIN_USERNAME and ADMIN_PASSWORD: %v", err)
+	}
 	if err := handlers.SetJWTSecret(os.Getenv("JWT_SECRET")); err != nil {
 		log.Fatal(err)
 	}
@@ -26,9 +30,9 @@ func main() {
 	http.HandleFunc("POST /api/login", handlers.Login)
 	http.HandleFunc("GET /api/products", handlers.ListProducts)
 	http.HandleFunc("GET /api/products/{id}", handlers.GetProduct)
-	http.HandleFunc("POST /api/products", handlers.CreateProduct)
-	http.HandleFunc("PUT /api/products/{id}", handlers.UpdateProduct)
-	http.HandleFunc("DELETE /api/products/{id}", handlers.DeleteProduct)
+	http.HandleFunc("POST /api/products", handlers.WithAdmin(handlers.CreateProduct))
+	http.HandleFunc("PUT /api/products/{id}", handlers.WithAdmin(handlers.UpdateProduct))
+	http.HandleFunc("DELETE /api/products/{id}", handlers.WithAdmin(handlers.DeleteProduct))
 	http.HandleFunc("POST /api/carts", handlers.CreateCart)
 	http.HandleFunc("GET /api/carts/{id}", handlers.GetCart)
 	http.HandleFunc("POST /api/carts/{id}/items", handlers.AddCartItem)

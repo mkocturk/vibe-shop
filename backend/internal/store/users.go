@@ -32,7 +32,21 @@ type User struct {
 
 // CreateUser adds a customer. It returns ErrBadUsername, ErrBadPassword or ErrUsernameTaken when it cannot.
 func CreateUser(username, password string) (User, error) {
-	user := User{Username: strings.ToLower(username)}
+	return createUser(username, password, false)
+}
+
+// EnsureAdmin adds an admin if there is none yet. An admin that exists is left as it is.
+func EnsureAdmin(username, password string) error {
+	var count int64
+	if err := db.Model(&User{}).Where("is_admin").Count(&count).Error; err != nil || count > 0 {
+		return err
+	}
+	_, err := createUser(username, password, true)
+	return err
+}
+
+func createUser(username, password string, isAdmin bool) (User, error) {
+	user := User{Username: strings.ToLower(username), IsAdmin: isAdmin}
 	if !usernamePattern.MatchString(user.Username) {
 		return User{}, ErrBadUsername
 	}
@@ -55,6 +69,13 @@ func CreateUser(username, password string) (User, error) {
 		return User{}, ErrUsernameTaken
 	}
 	return user, nil
+}
+
+// FindUser returns the user with this id and username, or false if there is none.
+func FindUser(id int, username string) (User, bool, error) {
+	var user User
+	result := db.Where("id = ? AND username = ?", id, username).Limit(1).Find(&user)
+	return user, result.RowsAffected == 1, result.Error
 }
 
 // CheckLogin returns the user with this username and password, or ErrWrongLogin.

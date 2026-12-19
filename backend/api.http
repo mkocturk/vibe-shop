@@ -1,10 +1,12 @@
 # vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
-# "Sepet aç" ve "Sipariş ver" yanıtlarındaki id'leri aşağıdaki cart ve order'a yaz.
+# "Sepet aç" ve "Sipariş ver" yanıtlarındaki id'leri aşağıdaki cart ve order'a,
+# "Yönetici girişi" yanıtındaki token'ı admin'e yaz.
 
 @host = http://localhost:8080
 @cart = 1
 @order = 1
+@admin = yonetici-token
 
 ### Sunucu ayakta mı → 200
 GET {{host}}/health
@@ -21,6 +23,12 @@ Content-Type: application/json
 
 {"username": "ayse", "password": "ayse-parola"}
 
+### Yönetici girişi → 200, .env'de değiştirdiysen kendi bilgilerini yaz
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin1234"}
+
 ### Hata: yanlış parola → 401
 POST {{host}}/api/login
 Content-Type: application/json
@@ -33,14 +41,16 @@ GET {{host}}/api/products
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
-### Ürün ekle → 201
+### Ürün ekle, yalnızca yönetici → 201
 POST {{host}}/api/products
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kalem", "price": 1500}
 
 ### Ürünü güncelle, ad ve fiyat birlikte → 200
 PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kupa", "price": 9990}
@@ -87,8 +97,15 @@ Content-Type: application/json
 
 {"cart_id": {{cart}}}
 
+### Hata: girişsiz ürün ekleme → 401
+POST {{host}}/api/products
+Content-Type: application/json
+
+{"name": "Kalem", "price": 1500}
+
 ### Hata: fiyatı olmayan ürün → 400
 POST {{host}}/api/products
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kalem"}
@@ -116,3 +133,4 @@ DELETE {{host}}/api/orders/{{order}}
 
 ### Dikkat, Defter'i gerçekten siler: ürünü sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3
+Authorization: Bearer {{admin}}

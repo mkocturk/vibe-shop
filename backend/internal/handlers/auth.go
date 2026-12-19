@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -77,4 +78,42 @@ func readLogin(w http.ResponseWriter, r *http.Request) (username, password strin
 	}
 	ok = readJSON(w, r, &body)
 	return body.Username, body.Password, ok
+}
+
+// WithAdmin lets only an admin through to next, which gets the user: 401 without a valid token, 403 for a customer.
+func WithAdmin(next func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := readUser(w, r)
+		if !ok {
+			return
+		}
+		if !user.IsAdmin {
+			http.Error(w, "only an admin can do this", http.StatusForbidden)
+			return
+		}
+		next(w, r, user)
+	}
+}
+
+// readUser returns the user the token belongs to. It writes the error response and returns false when there is none.
+// The user is read from the database, so a token from before a reset does not open someone else's account.
+func readUser(w http.ResponseWriter, r *http.Request) (store.User, bool) {
+	var user store.User
+	var found bool
+	scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	var claims tokenClaims
+	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return jwtSecret, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
+	if id, idErr := strconv.Atoi(claims.Subject); err == nil && idErr == nil && strings.EqualFold(scheme, "Bearer") {
+		user, found, err = store.FindUser(id, claims.Username)
+		if err != nil {
+			respond(w, 0, nil, err)
+			return store.User{}, false
+		}
+	}
+	if !found {
+		http.Error(w, "log in first: the token is missing, invalid or expired", http.StatusUnauthorized)
+		return store.User{}, false
+	}
+	return user, true
 }

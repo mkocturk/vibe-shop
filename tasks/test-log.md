@@ -499,3 +499,31 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | Veritabanı kapalı ya da `users` okunamıyor | `500`; log'da hata var, parola, özet ve token yok |
 | Veritabanı ve API yeniden açıldı | Aynı kullanıcı giriş yapabildi |
 | `JWT_SECRET=kisa` | Sunucu açılmadı, `JWT_SECRET must be at least 32 characters` |
+
+## 2026-12-19 · Görev 17 · Yönetici ve ürün yetkisi
+
+**`go test`, kod yazılmadan önce:** üç yeni test beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductChangesNeedAdmin    POST /api/products without a token: status = 201, want 401
+--- FAIL: TestBadTokensAreRefused        expired: status = 404, want 401
+--- FAIL: TestEnsureAdmin                "customer", "gizli-parola": no error
+```
+**`go test -race ./...`, sonra:** 63 testin 63'ü geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (20:21, geçici bir Compose projesi, boş veritabanı):
+
+| İstek | Tokensız | Müşteri | Yönetici |
+|---|---|---|---|
+| `POST /api/products` | `401` | `403` | `201` |
+| `PUT /api/products/2` | `401` | `403` | `200` |
+| `DELETE /api/products/2` | `401` | `403` | `204` |
+| `GET /api/products` | `200` | - | - |
+
+| Deneme | Sonuç |
+|---|---|
+| Değiştirilmiş token | `401` |
+| `JWT_SECRET` boşken yeniden başlatma | Eski token `401`; hâlâ tek yönetici var |
+| Yönetici varken başka `ADMIN_` ayarları | Yönetici değişmedi, yenisi eklenmedi |
+| Boş veritabanında `ADMIN_USERNAME=patron` | Yönetici `patron`; `admin` / `admin1234` `401` |
+| Boş veritabanında kısa `ADMIN_PASSWORD` | Sunucu açılmadı, nedeni log'da |
+| Veritabanı kapalı | `500`; log'da parola, özet ve token yok |
