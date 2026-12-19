@@ -22,6 +22,18 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 | Kodu değiştirdikten ya da `git pull`'dan sonra açmak | `docker compose up --build` |
 | Her şeyi sıfırlamak | `docker compose down -v` (**bütün sepet ve siparişler silinir**) |
 
+## Ayarlar
+
+Varsayılan ayarlarla `.env` gerekmez. Port, veritabanı adı, kullanıcı ya da parolayı değiştirmek için kök klasörde `cp .env.example .env` çalıştır ve `.env`'i düzenle. `.env` git'e girmez.
+
+Veritabanı adı, kullanıcı ve parola yalnızca veritabanı ilk kez oluşurken uygulanır. Sonradan değiştirirsen `docker compose down -v` ile sıfırla (**bütün veriler silinir**).
+
+`go run .` `.env`'i okumaz. `.env`'de bir `DB_` ayarını değiştirdiysen adresi kendin ver (Linux ve macOS):
+
+```
+DATABASE_URL='postgres://KULLANICI:PAROLA@127.0.0.1:PORT/AD?sslmode=disable' go run .
+```
+
 ## İstekleri dene
 
 `backend/api.http` dosyasında bütün istekler hazır. VS Code'da **REST Client** eklentisini kur, dosyayı aç ve isteğin üstündeki "Send Request"e bas. GoLand ve IntelliJ IDEA Ultimate'ta eklenti gerekmez.
@@ -59,7 +71,8 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `unknown command: docker compose` ya da `unknown flag: --build` | Docker eski ya da Compose eklentisi yok. Docker'ı güncelle. |
 | `no configuration file provided` | Yanlış klasördesin. `compose.yaml`'ın olduğu klasöre geç. |
 | `port is already allocated` ya da `address already in use`, **8080** | `.env.example`'ı `.env` adıyla kopyala, içinde `API_PORT=8081` yap. Adres `localhost:8081` olur; `api.http`'deki `@host`'u da değiştir. |
-| Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da aynı şekilde `.env`'de `DB_PORT=5433` yap. `go run .` kullanacaksan `DATABASE_URL`'i de ver: `postgres://postgres@127.0.0.1:5433/vibeshop?sslmode=disable` |
+| Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da aynı şekilde `.env`'de `DB_PORT=5433` yap. `go run .` kullanacaksan "Ayarlar" bölümüne bak. |
+| `password authentication failed` ya da `database "..." does not exist` | Veritabanı eski ayarlarla oluşmuş. `.env`'i eski haline getir ya da `docker compose down -v` ile sıfırla (**bütün veriler silinir**). |
 | Başka bir şey | `docker compose logs` çıktısını ekiple paylaş. |
 
-Yalnızca yerel geliştirme içindir: veritabanında parola, API'de giriş yok. İnternete açma.
+Yalnızca yerel geliştirme içindir: varsayılan parola herkese açık, API'de giriş yok. İnternete açma.

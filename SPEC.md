@@ -74,8 +74,8 @@ Sepetle aynı alanlar, ek olarak UTC saat: `"created_at": "2026-12-16T10:30:00Z"
 
 ## Teknoloji
 - Go 1.27 (`net/http`), GORM, PostgreSQL 17. Tabloları sunucu açılırken oluşturur.
-- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: veritabanında parola yok, Docker portlarına yalnızca bu bilgisayardan erişilir.
-- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
+- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: veritabanının varsayılan parolası herkese açıktır, Docker portlarına yalnızca bu bilgisayardan erişilir.
+- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. Docker Compose portları, veritabanı adını, kullanıcıyı ve parolayı `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
 - Testler geçici bir PostgreSQL açar, mock yok. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 
 ## Şimdilik yok

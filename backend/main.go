@@ -10,9 +10,9 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// defaultDSN is for local development only: no password, and the database listens on 127.0.0.1 only.
+// defaultDSN is for local development only: it matches the defaults in compose.yaml, and the database listens on 127.0.0.1 only.
 // DATABASE_URL replaces it when set, as compose.yaml does.
-const defaultDSN = "postgres://postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
+const defaultDSN = "postgres://postgres:postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
 
 func main() {
 	if err := store.Open(cmp.Or(os.Getenv("DATABASE_URL"), defaultDSN)); err != nil {
