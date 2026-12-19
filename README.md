@@ -58,8 +58,8 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `permission denied` ve `docker.sock` (Linux) | `sudo usermod -aG docker $USER` çalıştır, oturumu kapatıp aç. |
 | `unknown command: docker compose` ya da `unknown flag: --build` | Docker eski ya da Compose eklentisi yok. Docker'ı güncelle. |
 | `no configuration file provided` | Yanlış klasördesin. `compose.yaml`'ın olduğu klasöre geç. |
-| `port is already allocated` ya da `address already in use`, **8080** | `compose.yaml`'ın yanına `.env` adlı bir dosya aç, içine `API_PORT=8081` yaz. Adres `localhost:8081` olur; `api.http`'deki `@host`'u da değiştir. |
-| Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da `.env`'e `DB_PORT=5433` yaz. `go run .` kullanacaksan `DATABASE_URL`'i de ver: `postgres://postgres@127.0.0.1:5433/vibeshop?sslmode=disable` |
+| `port is already allocated` ya da `address already in use`, **8080** | `.env.example`'ı `.env` adıyla kopyala, içinde `API_PORT=8081` yap. Adres `localhost:8081` olur; `api.http`'deki `@host`'u da değiştir. |
+| Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da aynı şekilde `.env`'de `DB_PORT=5433` yap. `go run .` kullanacaksan `DATABASE_URL`'i de ver: `postgres://postgres@127.0.0.1:5433/vibeshop?sslmode=disable` |
 | Başka bir şey | `docker compose logs` çıktısını ekiple paylaş. |
 
 Yalnızca yerel geliştirme içindir: veritabanında parola, API'de giriş yok. İnternete açma.
