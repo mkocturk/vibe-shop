@@ -72,6 +72,61 @@ Sepetle aynı alanlar, ek olarak UTC saat: `"created_at": "2026-12-16T10:30:00Z"
 - Siparişi kaydetmek ve sepeti boşaltmak tek işlemdir. Aynı istek iki kez gelirse, aynı anda gelse bile, tek sipariş oluşur.
 - Boşalan sepet yeniden kullanılabilir. Verilen sipariş değiştirilemez.
 
+## V7 · Giriş ve yetki (planlanan)
+Bu bölüm bitince yukarıdaki bölümlere işlenir; o zamana kadar yukarısı bugünkü davranışı anlatır.
+
+Amaç: ürünleri yalnızca yönetici değiştirsin, herkes yalnızca kendi sepetini ve siparişini görsün.
+
+| İstek | Kim | Yanıt |
+|---|---|---|
+| `POST /api/register`, gövde `{"username": "ayse", "password": "..."}` | herkes | `201`, `{"id": 2, "username": "ayse"}` |
+| `POST /api/login`, aynı gövde | herkes | `200`, `{"token": "...", "expires_at": "2026-12-20T10:30:00Z"}` |
+| `GET /health`, `GET /api/products`, `GET /api/products/{id}` | herkes | değişmez |
+| `POST`, `PUT`, `DELETE` `/api/products...` | yönetici | değişmez |
+| `GET /api/cart` | giriş yapan | `200`, kendi sepeti; hiç ürün eklemediyse boş sepet |
+| `POST /api/cart/items`, `PUT` ve `DELETE` `/api/cart/items/{product_id}` | giriş yapan | `200`, sepetin son hali; gövdeler değişmez |
+| `POST /api/orders`, gövdesiz | giriş yapan | `201`, kendi sepetinden sipariş |
+| `GET /api/orders/{id}` | sahibi ya da yönetici | `200`, sipariş |
+
+`/api/carts` ile başlayan bütün adresler kalkar. Sepet yanıtında artık `id` yoktur.
+
+| Durum | Yanıt |
+|---|---|
+| Kayıtta kullanıcı adı ya da parola kurala uymuyor | `400` |
+| Token yok, bozuk, süresi dolmuş ya da kullanıcısı artık yok | `401` |
+| Girişte kullanıcı adı ya da parola yanlış | `401`; hangisinin yanlış olduğu söylenmez |
+| Müşteri ürün eklemeye, değiştirmeye ya da silmeye çalışıyor | `403` |
+| Başkasının siparişi | `404`, hiç yokmuş gibi |
+| Kullanıcı adı alınmış | `409` |
+
+Kurallar:
+- Token JWT'dir, `Authorization: Bearer <token>` başlığıyla gönderilir ve 24 saat geçerlidir. Çıkış adresi yoktur: istemci token'ı siler, ama süresi dolana kadar token geçerli kalır.
+- Giriş ve yetki, istekteki diğer hatalardan önce kontrol edilir.
+- Kullanıcı adı 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir. Büyük harf küçüğe çevrilir.
+- Parola 8-72 karakterdir, korunması aşağıda.
+- Her kullanıcının tek sepeti vardır. Yönetici de alışveriş yapabilir.
+- Kayıt olan herkes müşteridir. Yönetici `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur: sunucu açılırken hiç yönetici yoksa hesabı ekler, varsa dokunmaz. Ayar yoksa yerel örnek `admin` / `admin1234` kullanılır. Bu ad bir müşterideyse ya da ayar kurala uymuyorsa sunucu hatayı yazıp çıkar.
+- `JWT_SECRET` yoksa sunucu her açılışta rastgele üretir, yani yeniden başlayınca herkes yeniden giriş yapar. Verilirse en az 32 karakter olmalıdır, kısaysa sunucu açılmaz.
+- Yeni tablo: `users`. Yeni dış kütüphane: `golang-jwt/jwt/v5`.
+- V7'ye geçerken veritabanı bir kez sıfırlanır (`docker compose down -v`), eski veriler taşınmaz.
+
+Parolaların korunması:
+- Parola hiçbir yerde saklanmaz; `users` tablosunda yalnızca geri çevrilemeyen özeti durur. Yöntem PBKDF2-HMAC-SHA256, 600.000 tur, Go'nun standart kütüphanesinden (`crypto/pbkdf2`).
+- Her parola için ayrı, rastgele 16 baytlık bir tuz (salt) üretilir: aynı parolayı seçen iki kişinin özeti farklı olur.
+- Tur sayısı ve tuz özetle birlikte saklanır; tur sayısı ileride artırılırsa eski parolalar çalışmaya devam eder.
+- Özetler sabit sürede karşılaştırılır (`crypto/subtle`). Kullanıcı adı yoksa da aynı hesap yapılır, böylece yanıt süresinden kimin kayıtlı olduğu anlaşılmaz.
+- Parola, özeti ve token log'a yazılmaz. Parola ve özeti hiçbir yanıtta, token giriş dışında hiçbir yanıtta dönmez.
+- Parola ve token ağda şifrelenmeden gider, çünkü API HTTP kullanır. Yerelde portlar yalnızca bu bilgisayara açıktır; canlıya almadan önce HTTPS şarttır.
+
+Bitti sayılması için:
+- [ ] Yukarıdaki iki tablonun her satırı test edilir; token süresi ve başka algoritmayla imzalanmış token dahil.
+- [ ] Bir müşteri, başka müşterinin sepetini ve siparişini hiçbir adresle göremez ve değiştiremez.
+- [ ] Veritabanında parolanın kendisi yoktur ve aynı parolayı seçen iki kullanıcının özeti farklıdır; ikisi de test edilir.
+- [ ] `.env` olmadan `docker compose up --build` açılır; yönetici girişiyle ürün eklenebilir.
+- [ ] `README.md`, `.env.example` ve `api.http` yeni akışı anlatır.
+
+Bu sürümde yok: parola değiştirme ve sıfırlama, hesap silme, token iptali, art arda yanlış giriş denemesini sınırlama, başka yönetici ekleme, sipariş listesi.
+
 ## Teknoloji
 - Go 1.27 (`net/http`), GORM, PostgreSQL 17. Tabloları sunucu açılırken oluşturur.
 - Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: veritabanının varsayılan parolası herkese açıktır, Docker portlarına yalnızca bu bilgisayardan erişilir.

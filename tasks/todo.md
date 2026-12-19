@@ -1,6 +1,6 @@
 # Görevler
 
-Bekleyen görev yok. V7'nin konusu henüz seçilmedi.
+Bekleyen görev yok. V7'nin (giriş ve yetki) spec'i onaylandı, planı yazılıyor.
 
 Tamamlanan:
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
