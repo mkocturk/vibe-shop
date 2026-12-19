@@ -31,10 +31,13 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 **Ara kontrol:** kullanıcı yeni girişle ürün ekler ve sipariş verir. Kendi veritabanını sıfırlaması gerekir, önce sorulur.
 
 - [ ] **Görev 24: belgeler** (23'ten sonra)
-  - `README.md`: kayıt sayfası, token alma, panel, yeni ayarlar, V8 öncesi veritabanını sıfırlama, Keycloak hataları (8081 dolu, `503`); 8080 doluysa önerilen port 8090 olur.
-  - `SPEC.md`: V8 bölümü yukarıdaki bölümlere işlenir ve kalkar. `CLAUDE.md`: Keycloak ve testlerin token'ı. `plan.md`: kalıcı kararlar kalır.
+  - `README.md` eski girişi hiçbir yerde anlatmaz (`/api/login`, `JWT_SECRET`, 24 saat, "Giriş sayfası yoktur"). Yerine: kayıt sayfası, curl ve `api.http` ile token alma, panel ve yeni yönetici ekleme.
+  - `README.md`, ayarlar ve çalıştırma: `KEYCLOAK_PORT`; parolada kullanılmayan üç karakter; `go run .` için Keycloak da açılır, port değiştiyse `KEYCLOAK_ISSUER` verilir; Keycloak'ın bellek ihtiyacı ve ilk açılış süresi.
+  - `README.md`, sorun tablosu: 8081 dolu, `before V8`, `503`, Keycloak açılmıyor. 8080 doluysa önerilen port 8090 olur.
+  - `SPEC.md`: V8 bölümü yukarıdaki bölümlere işlenir ve kalkar; iki giriş adresi, `409` ve parola özeti kuralları gider. Bugünkü her kural kalır.
+  - `CLAUDE.md`: Compose'un Keycloak'ı da açtığı, testlerin kendi token'ını imzaladığı, `keycloak/` klasörü; "özeti" sözcüğü gider. `plan.md`: V7 ve V8 giriş kararları tek bölümde birleşir, eskiyenler ve riskler gider.
   - Dosyalar: `README.md`, `SPEC.md`, `CLAUDE.md`, `tasks/plan.md`
-  - Dene: README adımları GitHub'dan alınmış temiz kopyada, `.env` olmadan; `api.http`'deki her istek başlığındaki kodu döner.
+  - Dene: README adımları GitHub'dan alınmış temiz kopyada, `.env` olmadan; `api.http`'deki her istek başlığındaki kodu döner; `KEYCLOAK_PORT` ve `API_PORT` değiştirilmiş `.env` ile giriş yine çalışır.
 
 **Son kontrol:** `SPEC.md`'deki "Bitti sayılması için" listesi tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
 
