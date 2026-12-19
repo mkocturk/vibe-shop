@@ -30,7 +30,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** kullanıcı yeni girişle ürün ekler ve sipariş verir. Kendi veritabanını sıfırlaması gerekir, önce sorulur.
 
-- [ ] **Görev 24: belgeler** (23'ten sonra)
+- [x] **Görev 24: belgeler** (23'ten sonra)
   - `README.md` eski girişi hiçbir yerde anlatmaz (`/api/login`, `JWT_SECRET`, 24 saat, "Giriş sayfası yoktur"). Yerine: kayıt sayfası, curl ve `api.http` ile token alma, panel ve yeni yönetici ekleme.
   - `README.md`, ayarlar ve çalıştırma: `KEYCLOAK_PORT`; parolada kullanılmayan üç karakter; `go run .` için Keycloak da açılır, port değiştiyse `KEYCLOAK_ISSUER` verilir; Keycloak'ın bellek ihtiyacı ve ilk açılış süresi.
   - `README.md`, sorun tablosu: 8081 dolu, `before V8`, `503`, Keycloak açılmıyor. 8080 doluysa önerilen port 8090 olur.

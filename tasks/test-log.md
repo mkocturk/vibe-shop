@@ -656,3 +656,18 @@ Geçici Compose projesi, gerçek Keycloak 26.8.1:
 | `api.http`'deki 26 istek, dosyadaki sırayla | 26'sı da başlığında yazan kodu döndü |
 | API Docker dışında, `KEYCLOAK_KEYS_URL` olmadan | Token'ı kabul etti |
 | Log | Token ve parola yok |
+
+## 2026-12-20 · Görev 24: belgeler
+
+GitHub'dan alınmış temiz kopya ve yeni README, ayrı Compose proje adıyla, gerçek Keycloak 26.8.1:
+
+| Deneme | Sonuç |
+|---|---|
+| `.env` olmadan `docker compose up --build` | Ürünler hemen geldi, Keycloak 24 saniyede hazır oldu |
+| README'deki terminal komutları: token alma, ürün ekleme | `201`, Kalem `15,00 TL` |
+| Tarayıcıda "Register" ile hesap açma | Yalnızca ad ve parola istedi, hesap sayfası açıldı |
+| Tarayıcıda panelden `zeynep`'e `admin` rolü verme, README'deki düğmelerle | Önce `403`, yeni token'la `201` |
+| `api.http`'deki 26 istek | 26'sı da başlığında yazan kodu döndü |
+| `.env`'de `API_PORT=8090`, `KEYCLOAK_PORT=8091` | Giriş ve ürün ekleme çalıştı |
+| `go run .` yerine derlenmiş API, Keycloak 8081'de; sonra 8091'de `KEYCLOAK_ISSUER` ile | İkisinde de `201` |
+| Belgelerde `JWT_SECRET`, `/api/login`, 24 saat, parola özeti araması | Kalmadı |
