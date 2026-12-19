@@ -3,7 +3,7 @@
 ## V7 · Giriş ve yetki
 Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. `api.http` her görevde güncellenir.
 
-- [ ] **Görev 16: kayıt ve giriş**
+- [x] **Görev 16: kayıt ve giriş**
   - `POST /api/register` ve `POST /api/login` spec'teki yanıtları ve `400`, `401`, `409` hatalarını döner; aynı anda gelen iki aynı kayıttan biri `409` alır.
   - Veritabanında parola yoktur, aynı parolanın iki özeti farklıdır. `JWT_SECRET` yoksa rastgele üretilir, 32 karakterden kısaysa sunucu açılmaz.
   - Dosyalar: `store/users.go`, `handlers/auth.go`, testleri, `main.go`, `go.mod`, `compose.yaml`, `.env.example`

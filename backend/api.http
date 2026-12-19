@@ -9,6 +9,24 @@
 ### Sunucu ayakta mı → 200
 GET {{host}}/health
 
+### Kayıt ol → 201, ikinci kez 409
+POST {{host}}/api/register
+Content-Type: application/json
+
+{"username": "ayse", "password": "ayse-parola"}
+
+### Giriş yap → 200, 24 saat geçerli token
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "ayse", "password": "ayse-parola"}
+
+### Hata: yanlış parola → 401
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "ayse", "password": "yanlis-parola"}
+
 ### Bütün ürünler → 200
 GET {{host}}/api/products
 

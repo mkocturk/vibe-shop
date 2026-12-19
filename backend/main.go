@@ -18,7 +18,12 @@ func main() {
 	if err := store.Open(cmp.Or(os.Getenv("DATABASE_URL"), defaultDSN)); err != nil {
 		log.Fatalf("open database: %v", err)
 	}
+	if err := handlers.SetJWTSecret(os.Getenv("JWT_SECRET")); err != nil {
+		log.Fatal(err)
+	}
 	http.HandleFunc("GET /health", handlers.Health)
+	http.HandleFunc("POST /api/register", handlers.Register)
+	http.HandleFunc("POST /api/login", handlers.Login)
 	http.HandleFunc("GET /api/products", handlers.ListProducts)
 	http.HandleFunc("GET /api/products/{id}", handlers.GetProduct)
 	http.HandleFunc("POST /api/products", handlers.CreateProduct)

@@ -6,6 +6,7 @@ import (
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // MaxPrice is the highest price a product can have: 1,000,000 TL, in kuruş.
@@ -46,11 +47,12 @@ const numberProducts = `
 
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	// GORM would log failed and slow statements with their values, password hashes included. Handlers log the errors.
+	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
 	if err != nil {
 		return err
 	}
-	if err := conn.AutoMigrate(&Product{}, &Cart{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
+	if err := conn.AutoMigrate(&User{}, &Product{}, &Cart{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
 	if err := conn.Exec(numberProducts).Error; err != nil {

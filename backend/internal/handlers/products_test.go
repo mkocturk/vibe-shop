@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 	if err := store.Open(testDSN); err != nil {
 		log.Panic(err)
 	}
+	if err := SetJWTSecret(testSecret); err != nil {
+		log.Panic(err)
+	}
 	m.Run()
 }
 

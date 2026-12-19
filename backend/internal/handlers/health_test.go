@@ -10,6 +10,8 @@ import (
 func newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", Health)
+	mux.HandleFunc("POST /api/register", Register)
+	mux.HandleFunc("POST /api/login", Login)
 	mux.HandleFunc("GET /api/products", ListProducts)
 	mux.HandleFunc("GET /api/products/{id}", GetProduct)
 	mux.HandleFunc("POST /api/products", CreateProduct)

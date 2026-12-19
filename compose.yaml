@@ -28,6 +28,7 @@ services:
       PGDATABASE: ${DB_NAME:-vibeshop}
       PGUSER: ${DB_USER:-postgres}
       PGPASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:

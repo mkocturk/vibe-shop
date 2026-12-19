@@ -476,3 +476,26 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | Başka ad ve kullanıcı, içinde `@ / : #`, boşluk ve `$` olan parola | Üç ürün, `200` |
 | Var olan veritabanında kullanıcı ve parola değiştirildi | API açılmadı, `password authentication failed`; `README.md`'de çözümü var |
 | Eski `compose.yaml` ile parolasız oluşmuş veritabanı, yeni `compose.yaml` | Açıldı, eski sepet duruyor |
+
+## 2026-12-19 · Görev 16 · Kayıt ve giriş
+
+**`go test`, kod yazılmadan önce:** yeni testler beklendiği gibi başarısız (`status = 501, want 201`).
+
+**Denemede bulunan hata:** veritabanı hatası olunca GORM başarısız SQL'i değerleriyle, yani parola özetiyle birlikte log'a yazıyordu. `ParameterizedQueries` ayarı `Raw(...).Scan(...)` sorgularında işlemiyor. GORM'un log'u kapatıldı; hatayı handler'lar zaten yazıyor. Bunun testi düzeltmeden önce başarısız, sonra geçti.
+
+**`go test -race ./...`, sonra:** 60 testin 60'ı geçti. `gofmt`, `go vet`, build temiz. Süre `-race` olmadan yaklaşık 4 saniyeden 6 saniyeye çıktı.
+
+**curl** (geçici bir Compose projesi, boş veritabanı):
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/register`, `Ayse` | `201`, `{"id":1,"username":"ayse"}` |
+| Aynı ad yeniden | `409` |
+| 2 harfli ad; 4 karakterli parola | `400` |
+| `POST /api/login` | `200`, token ve 24 saat sonrası |
+| Yanlış parola; olmayan kullanıcı | İkisi de `401`, aynı metin, ikisi de yaklaşık 0,1 saniye |
+| `GET /api/login` | `405` |
+| `psql` ile `users` | Parola yok, `pbkdf2-sha256$600000$...` var |
+| Veritabanı kapalı ya da `users` okunamıyor | `500`; log'da hata var, parola, özet ve token yok |
+| Veritabanı ve API yeniden açıldı | Aynı kullanıcı giriş yapabildi |
+| `JWT_SECRET=kisa` | Sunucu açılmadı, `JWT_SECRET must be at least 32 characters` |
