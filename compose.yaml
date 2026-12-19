@@ -1,19 +1,21 @@
-# Local development only: the database has no password, so both ports are open to this computer only.
+# Local development only: the default password is public, so both ports are open to this computer only.
+# Every ${...} value can be changed in .env, see .env.example.
 name: vibe-shop
 
 services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_DB: vibeshop
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: ${DB_NAME:-vibeshop}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
       # -h matters: while the database is first being created, the server answers only on its local socket.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "vibeshop"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -21,7 +23,11 @@ services:
   api:
     build: backend
     environment:
-      DATABASE_URL: postgres://postgres@db:5432/vibeshop?sslmode=disable
+      # The driver reads the PG* values itself, so a password with @ or / does not break the URL.
+      DATABASE_URL: postgres://db:5432/?sslmode=disable
+      PGDATABASE: ${DB_NAME:-vibeshop}
+      PGUSER: ${DB_USER:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:

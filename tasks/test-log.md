@@ -464,3 +464,15 @@ Asıl hata yalnızca sunucu log'una yazıldı. Örnek ürünlerin geri gelme kur
 ## 2026-12-18 · V6 · Kullanıcı onayı
 
 Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durduruldu.
+
+## 2026-12-19 · Veritabanı ayarları `.env`'de
+
+`go test ./...` geçti; `gofmt`, `go vet`, build temiz. Docker Compose, her satır ayrı ve geçici bir projede (portlar 18081 ve 15433):
+
+| Deneme | Sonuç |
+|---|---|
+| Varsayılan ad, kullanıcı, parola | Üç ürün, `200`; bilgisayardan yanlış parolayla bağlantı reddedildi |
+| Sunucu Docker dışında, `DATABASE_URL` ile | `listening on :8080` |
+| Başka ad ve kullanıcı, içinde `@ / : #`, boşluk ve `$` olan parola | Üç ürün, `200` |
+| Var olan veritabanında kullanıcı ve parola değiştirildi | API açılmadı, `password authentication failed`; `README.md`'de çözümü var |
+| Eski `compose.yaml` ile parolasız oluşmuş veritabanı, yeni `compose.yaml` | Açıldı, eski sepet duruyor |
