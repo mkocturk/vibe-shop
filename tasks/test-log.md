@@ -598,3 +598,24 @@ Kod değişmedi, bu yüzden `go test` yeniden çalıştırılmadı. `README.md` 
 | Sunucuyu yeniden başlatma, aynı `JWT_SECRET` | Token, sepet ve sipariş duruyor |
 | Kısa `JWT_SECRET` | Sunucu açılmadı, nedenini yazdı |
 | Sunucu log'u | Parola, özet ve token yok; data race yok |
+
+## 2026-12-20 · Görev 21: Keycloak Docker ile açılır
+
+Go kodu değişmedi. `go test ./...`, `gofmt`, `go vet`, build temiz. Denemeler geçici Compose projelerinde, gerçek Keycloak 26.8.1 ile yapıldı:
+
+| Deneme | Sonuç |
+|---|---|
+| İlk açılış, yönetici ayarı olmadan | Yaklaşık 25 saniyede açıldı, `vibe-shop` alanı yüklendi; `admin` / `admin1234` hem token aldı hem panele girdi |
+| Yönetici token'ı | `RS256`, veren `http://localhost:18081/realms/vibe-shop`, hedefte `vibe-shop-api`, `sub` var, `admin` rolü var, 3600 saniye |
+| Müşteri token'ı | Aynı alanlar, `admin` rolü yok |
+| Kayıt formu | Yalnızca kullanıcı adı, parola, parola tekrarı |
+| Kayıt: `ayse`, `Mehmet`, 30 karakter ad ve 72 karakter parola | Hesap açıldı, hemen token alındı |
+| Kayıt: 2 ve 31 karakter, `ayşe`, `a b c`, 7 ve 73 karakter parola, alınmış ad | Hepsi reddedildi, nedeni formda yazdı |
+| Yanlış parolayla token | `400`, `Invalid user credentials` |
+| `docker compose down`, sonra `up` | Hesaplar duruyor |
+| Keycloak açılırken API | Beklemeden açıldı, `/api/products` `200` |
+| Başka container'dan `http://keycloak:8080` anahtar listesi | Geldi: biri imza, biri şifreleme için |
+| `ADMIN_PASSWORD` içinde `"` ya da `\`; `${X}` | Keycloak açılmadı. `.env.example`'a not düşüldü |
+| `ADMIN_PASSWORD` `!#%&()*+,-./:;<=>?@[]^_{}~`, ters tırnak, boşluk ve `ş` ile | Çalıştı; önceki hatalı parolayı düzeltmek yetti, sıfırlamak gerekmedi |
+| Log | Token ve parola yok |
+| Bellek | Keycloak yaklaşık 600 MB |

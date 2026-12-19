@@ -1,4 +1,4 @@
-# Local development only: the default password is public, so both ports are open to this computer only.
+# Local development only: the default password is public, so the ports are open to this computer only.
 # Every ${...} value can be changed in .env, see .env.example.
 name: vibe-shop
 
@@ -20,6 +20,24 @@ services:
       timeout: 3s
       retries: 30
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.1
+    # The realm file is read only when the realm does not exist yet. Later changes to it need a reset.
+    command: start-dev --import-realm
+    environment:
+      # One admin for both: the shop (filled into the realm file) and Keycloak's own admin panel.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      # Tokens name this address as their issuer, whichever address Keycloak is reached at.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak:/opt/keycloak/data/import:ro
+
   api:
     build: backend
     environment:
@@ -40,3 +58,4 @@ services:
 
 volumes:
   db-data:
+  keycloak-data:

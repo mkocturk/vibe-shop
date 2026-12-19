@@ -3,7 +3,7 @@
 ## V8 · Keycloak ile giriş
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit.
 
-- [ ] **Görev 21: Keycloak Docker ile açılır**
+- [x] **Görev 21: Keycloak Docker ile açılır**
   - `docker compose up --build` elle kurulum olmadan Keycloak'ı da açar: `vibe-shop` alanı, `admin` rolü, curl istemcisi, 1 saatlik token, yalnızca ad ve parola isteyen kayıt formu ve kuralları.
   - Mağaza yöneticisi `.env`'den, yoksa `admin` / `admin1234` ile oluşur. Yeniden başlatınca kullanıcılar durur.
   - Kod değişmediği için birim testi yoktur; API ve eski giriş aynen çalışır. API, Keycloak'ın açılmasını beklemez. `make run` Keycloak'ı da açar.

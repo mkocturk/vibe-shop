@@ -49,7 +49,7 @@ Her görev öncekinin çıktısını kullanır, aynı anda yapılabilecek görev
 ### Riskler
 | Risk | Önlem |
 |---|---|
-| `.env`'deki yönetici adı ve parolası ayar dosyasına yerleşmeyebilir, özel karakterde bozulabilir | Görev 21'de ilk iş denenir. Olmazsa durup sorulur |
+| Yönetici parolasındaki `"`, `\` ve `$` Keycloak'ı açılmaz yapabilir: parola ayar dosyasına ham metin olarak yerleşir | Görev 21'de bulundu, `.env.example`'da yazıyor. Görev 24'te README'ye de yazılır |
 | Sade kayıt formu, "hesap kurulumu eksik" hatasıyla curl girişini engelleyebilir | Görev 21'de kayıt sayfasından açılan hesapla token alınır |
 | Ayar dosyası istemci kapsamlarını ezerse token'da kullanıcı kimliği (`sub`) çıkmaz | Dosyada kapsam tanımlanmaz; token'ın içi Görev 21'de okunur |
 | Testler kendi token'ını imzaladığı için gerçek token'dan farklı olabilir | Test token'ı Görev 21'de alınan gerçek token'ın alanlarıyla kurulur; 23 ve son kontrol gerçek Keycloak ile yapılır |
