@@ -1,46 +1,42 @@
 # Görevler
 
-## V7 · Giriş ve yetki
-Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. `api.http` her görevde güncellenir.
+## V8 · Keycloak ile giriş
+Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit.
 
-- [x] **Görev 16: kayıt ve giriş**
-  - `POST /api/register` ve `POST /api/login` spec'teki yanıtları ve `400`, `401`, `409` hatalarını döner; aynı anda gelen iki aynı kayıttan biri `409` alır.
-  - Veritabanında parola yoktur, aynı parolanın iki özeti farklıdır. `JWT_SECRET` yoksa rastgele üretilir, 32 karakterden kısaysa sunucu açılmaz.
-  - Dosyalar: `store/users.go`, `handlers/auth.go`, testleri, `main.go`, `go.mod`, `compose.yaml`, `.env.example`
-  - Dene: kayıt ol, giriş yap, yanlış parolayla `401` al; `psql` ile `users`'ta parolanın görünmediğine bak; kısa `JWT_SECRET` ile sunucunun açılmadığını gör.
-- [x] **Görev 17: yönetici ve ürün yetkisi** (16'dan sonra)
-  - Sunucu yönetici yoksa `ADMIN_USERNAME` ve `ADMIN_PASSWORD` ile ekler, varsa dokunmaz; geçersiz ya da müşteriye ait adda açılmaz.
-  - Ürün ekleme, değiştirme ve silme: tokensız `401`, müşteriyle `403`, yöneticiyle çalışır. Bozuk, süresi dolmuş, başka algoritmayla imzalanmış ve kullanıcısı olmayan token `401`. Ürünleri görmek girişsiz kalır.
-  - Dosyalar: `store/users.go`, `handlers/auth.go`, `main.go`, ürün testleri, `compose.yaml`, `.env.example`
-  - Dene: aynı ürünü tokensız, müşteri ve yönetici olarak eklemeyi dene (`401`, `403`, `201`); sunucuyu yeniden başlat, ikinci yönetici oluşmadığına bak.
+- [ ] **Görev 21: Keycloak Docker ile açılır**
+  - `docker compose up --build` elle kurulum olmadan Keycloak'ı da açar: `vibe-shop` alanı, `admin` rolü, curl istemcisi, 1 saatlik token, yalnızca ad ve parola isteyen kayıt formu ve kuralları.
+  - Mağaza yöneticisi `.env`'den, yoksa `admin` / `admin1234` ile oluşur. Yeniden başlatınca kullanıcılar durur.
+  - Kod değişmediği için birim testi yoktur; API ve eski giriş aynen çalışır. API, Keycloak'ın açılmasını beklemez. `make run` Keycloak'ı da açar.
+  - Dosyalar: `compose.yaml`, `keycloak/vibe-shop-realm.json` (yeni klasör), `.env.example`, `Makefile`
+  - Dene: kayıt sayfasından müşteri aç, kısa parola ve kötü adın reddedildiğini gör; müşteri ve yönetici için curl ile token al, içindeki veren, hedef, kimlik, rol ve süreye bak; özel karakterli bir `ADMIN_PASSWORD` dene.
 
-**Ara kontrol:** kullanıcı giriş ve ürün yönetimini dener.
+**Ara kontrol:** kullanıcı kayıt sayfasını ve paneli dener.
 
-- [x] **Görev 18: kişisel sepet ve sipariş verme** (17'den sonra)
-  - `/api/cart` adresleri ve gövdesiz `POST /api/orders` giriş ister, yalnızca giriş yapanın sepetinde çalışır; `/api/carts` adresleri `404` döner.
-  - V4-V6'nın sepet ve sipariş kuralları (toplama, 100 sınırı, aynı anda istekler, tek sipariş) yeni adreslerde de test edilir.
-  - Eski veritabanında sunucu açılmaz ve ne yapılacağını yazar.
-  - Dosyalar: `store/carts.go`, `store/orders.go`, `store/products.go`, handler'ları, testleri, `main.go`
-  - Dene: iki müşteriyle ayrı sepet doldur, birinin siparişi ötekinin sepetini değiştirmesin; V6 ile oluşmuş geçici bir veritabanında sunucunun açılmadığını gör.
-  - En büyük görev budur. Bölünmez: sepet tablosu değişince sipariş verme de aynı anda değişmek zorunda, yoksa arada proje çalışmaz.
-- [x] **Görev 19: siparişi yalnızca sahibi ve yönetici görür** (18'den sonra)
-  - `GET /api/orders/{id}`: sahibi ve yönetici `200`, başka müşteri `404`, tokensız `401`. Başkasının siparişiyle olmayan siparişin yanıtı aynıdır.
-  - Dosyalar: `store/orders.go`, `handlers/orders.go`, testi, `main.go`
-  - Dene: aynı siparişi sahibi, başka müşteri, yönetici olarak ve tokensız aç.
-- [x] **Görev 20: belgeler** (19'dan sonra)
-  - `README.md`: terminalden ve `api.http` ile yönetici ve müşteri girişi; V7 öncesi veritabanını sıfırlama ve `before V7` hatası; `.env`'deki `ADMIN_` ve `JWT_SECRET` ayarları. "API'de giriş yok" cümlesi gider.
-  - `SPEC.md`: V7 bölümü ilgili bölümlere işlenir ve kalkar; eski `/api/carts` adresleri ve "Giriş yok" kuralı gider. Bugünkü her kural kalır.
-  - `CLAUDE.md`: izinli kütüphanelere `golang-jwt` eklenir; giriş isteyen route'un `WithUser` ya da `WithAdmin` ile kaydedildiği yazılır.
-  - `plan.md`: V7'nin kalıcı kararları kalır, biten işin riskleri gider.
-  - Dene: README adımları GitHub'dan alınmış temiz bir kopyada, `.env` olmadan; `api.http`'deki her istek başlığında yazan kodu döner; V6 veritabanıyla README'nin söylediği hata ve çözüm görülür.
+- [ ] **Görev 22: token doğrulama** (21'den sonra)
+  - İmza, bitiş zamanı, veren ve hedef kontrol edilir; spec'teki altı kötü token'ın her biri reddedilir.
+  - Anahtar hiç indirilemediyse ayrı bir hata döner ve adres gelince kendiliğinden düzelir; anahtar değişince yeni token kabul edilir; sahte token'lar 10 saniyede birden çok indirme yaptırmaz.
+  - İndirme hatasının nedeni log'a yazılır, token yazılmaz.
+  - Henüz hiçbir adrese bağlanmaz, eski giriş çalışır.
+  - Dosyalar: `handlers/keycloak.go`, testi
+  - Dene: Görev 21'deki Keycloak'ın gerçek anahtar listesi ve token'ıyla bir kez doğrula.
+- [ ] **Görev 23: Keycloak eski girişin yerine geçer** (22'den sonra)
+  - Ürün yazma `admin` rolü, sepet ve sipariş geçerli giriş ister; token'sız `401`, müşteri `403`, anahtar yoksa `503`. Ürün okuma ve `/health` açık kalır. `/api/register` ve `/api/login` `404` döner.
+  - `users` yalnızca numara ve Keycloak kimliği tutar; aynı anda gelen iki ilk istek tek satır ekler. V8'den önceki veritabanıyla sunucu açılmaz.
+  - Veritabanı hatasında asıl hata log'a yazılır, token yazılmaz; V7'nin log testi buna çevrilir.
+  - Parola özeti, `EnsureAdmin` ve `JWT_SECRET` kodu silinir. `api.http`'de kayıt ve giriş istekleri yerine Keycloak'tan token alma gelir. V7'nin sepet ve sipariş testleri yeni token'la geçer.
+  - Dosyalar: `store/users.go`, `store/products.go`, `handlers/auth.go`, `handlers/carts.go`, `main.go`, testler, `compose.yaml`, `.env.example`, `api.http`
+  - Dene: gerçek token'la ürün ekle (`401`, `403`, `201`), iki müşteriyle sepet ve sipariş; Keycloak'ı kapatıp aç; V7 veritabanıyla sunucunun açılmadığını gör.
+  - En büyük görev budur. Bölünmez: `users` tablosu değişince eski giriş aynı anda çalışmaz olur.
+
+**Ara kontrol:** kullanıcı yeni girişle ürün ekler ve sipariş verir. Kendi veritabanını sıfırlaması gerekir, önce sorulur.
+
+- [ ] **Görev 24: belgeler** (23'ten sonra)
+  - `README.md`: kayıt sayfası, token alma, panel, yeni ayarlar, V8 öncesi veritabanını sıfırlama, Keycloak hataları (8081 dolu, `503`); 8080 doluysa önerilen port 8090 olur.
+  - `SPEC.md`: V8 bölümü yukarıdaki bölümlere işlenir ve kalkar. `CLAUDE.md`: Keycloak ve testlerin token'ı. `plan.md`: kalıcı kararlar kalır.
   - Dosyalar: `README.md`, `SPEC.md`, `CLAUDE.md`, `tasks/plan.md`
+  - Dene: README adımları GitHub'dan alınmış temiz kopyada, `.env` olmadan; `api.http`'deki her istek başlığındaki kodu döner.
 
-**Son kontrol:** aşağıdaki maddeler tek tek; testler `-race` ile; derlenmiş sunucu ve veritabanı kapatılıp açılarak. Sonra kullanıcı onayı, ardından `main` için PR.
-- [x] `SPEC.md`'deki iki tablonun her satırı test edilir; token süresi ve başka algoritmayla imzalanmış token dahil.
-- [x] Bir müşteri, başka müşterinin sepetini ve siparişini hiçbir adresle göremez ve değiştiremez.
-- [x] Veritabanında parolanın kendisi yoktur ve aynı parolayı seçen iki kullanıcının özeti farklıdır; ikisi de test edilir.
-- [x] `.env` olmadan `docker compose up --build` açılır; yönetici girişiyle ürün eklenebilir.
-- [x] `README.md`, `.env.example` ve `api.http` yeni akışı anlatır.
+**Son kontrol:** `SPEC.md`'deki "Bitti sayılması için" listesi tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
@@ -48,3 +44,4 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 - [x] Görev 5-9: sepet (V4)
 - [x] Görev 10-12: sipariş (V5)
 - [x] Görev 13-15: ürün ekleme, güncelleme, silme (V6)
+- [x] Görev 16-20: giriş ve yetki, kişisel sepet (V7)
