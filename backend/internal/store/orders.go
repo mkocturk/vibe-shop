@@ -14,9 +14,11 @@ var (
 	ErrOrderNotFound = errors.New("order not found")
 )
 
-// Order is one row of the orders table. Only the id and the time are stored; the amounts are filled in from its items.
+// Order is one row of the orders table. Only the id, the user and the time are stored; the amounts are filled in from its items.
 type Order struct {
 	ID        int        `json:"id" gorm:"primaryKey"`
+	UserID    int        `json:"-" gorm:"not null"`
+	User      User       `json:"-"`
 	CreatedAt time.Time  `json:"created_at" gorm:"not null"`
 	Items     []CartItem `json:"items" gorm:"-"`
 	Total     int        `json:"total" gorm:"-"`
@@ -37,25 +39,20 @@ type orderItemRow struct {
 
 func (orderItemRow) TableName() string { return "order_items" }
 
-// CreateOrder turns the cart into an order and empties the cart. Either both happen or neither does.
-func CreateOrder(cartID int) (Order, error) {
-	order := Order{CreatedAt: time.Now().UTC().Truncate(time.Second)}
+// CreateOrder turns the user's cart into an order and empties the cart. Either both happen or neither does.
+func CreateOrder(userID int) (Order, error) {
+	order := Order{UserID: userID, CreatedAt: time.Now().UTC().Truncate(time.Second)}
 	err := db.Transaction(func(tx *gorm.DB) error {
-		// The lock makes a second order for the same cart wait, and then find the cart empty.
-		var id int
-		locked := tx.Raw("SELECT id FROM carts WHERE id = ? FOR UPDATE", cartID).Scan(&id)
-		if locked.Error != nil {
-			return locked.Error
-		}
-		if locked.RowsAffected == 0 {
-			return ErrCartNotFound
+		// The lock makes a second order by the same user wait, and then find the cart empty.
+		if err := tx.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Error; err != nil {
+			return err
 		}
 		// The order is made of exactly the rows this removes, so a quantity changed meanwhile is not lost.
 		err := tx.Raw(`
 			DELETE FROM cart_items USING products
-			WHERE products.id = cart_items.product_id AND cart_items.cart_id = ?
+			WHERE products.id = cart_items.product_id AND cart_items.user_id = ?
 			RETURNING products.id AS product_id, products.name, products.price, cart_items.quantity`,
-			cartID).Scan(&order.Items).Error
+			userID).Scan(&order.Items).Error
 		if err != nil {
 			return err
 		}

@@ -6,19 +6,17 @@ import "errors"
 const MaxQuantity = 100
 
 var (
-	ErrCartNotFound    = errors.New("cart not found")
 	ErrProductNotFound = errors.New("product not found")
 	ErrNotInCart       = errors.New("product is not in the cart")
 	ErrTooMany         = errors.New("a cart can hold at most 100 of one product")
 )
 
-// Cart is one row of the carts table. Only the id is stored; the rest is filled in when the cart is read.
+// Cart is what a user has in cart_items. Nothing else about a cart is stored, so every user has exactly one.
 type Cart struct {
-	ID    int        `json:"id" gorm:"primaryKey"`
-	Items []CartItem `json:"items" gorm:"-"`
-	Total int        `json:"total" gorm:"-"`
+	Items []CartItem `json:"items"`
+	Total int        `json:"total"`
 
-	TotalText string `json:"total_text" gorm:"-"`
+	TotalText string `json:"total_text"`
 }
 
 // CartItem is one product in a cart. Price is the current price of a single product; amounts are in kuruş.
@@ -32,10 +30,10 @@ type CartItem struct {
 	SubtotalText string `json:"subtotal_text"`
 }
 
-// cartItemRow is one row of the cart_items table. A product has at most one row per cart.
+// cartItemRow is one row of the cart_items table. A product has at most one row per user.
 type cartItemRow struct {
-	CartID    int `gorm:"primaryKey;autoIncrement:false"`
-	Cart      Cart
+	UserID    int `gorm:"primaryKey;autoIncrement:false"`
+	User      User
 	ProductID int `gorm:"primaryKey;autoIncrement:false"`
 	Product   Product
 	Quantity  int `gorm:"not null"`
@@ -43,27 +41,13 @@ type cartItemRow struct {
 
 func (cartItemRow) TableName() string { return "cart_items" }
 
-// CreateCart opens a new empty cart.
-func CreateCart() (Cart, error) {
-	cart := Cart{Items: []CartItem{}, TotalText: formatTL(0)}
-	err := db.Create(&cart).Error
-	return cart, err
-}
-
-// CartByID returns the cart with the given id, or ErrCartNotFound.
-func CartByID(id int) (Cart, error) {
+// CartOf returns the user's cart, which is empty until something is added.
+func CartOf(userID int) (Cart, error) {
 	cart := Cart{Items: []CartItem{}}
-	result := db.Where("id = ?", id).Limit(1).Find(&cart)
-	if result.Error != nil {
-		return Cart{}, result.Error
-	}
-	if result.RowsAffected == 0 {
-		return Cart{}, ErrCartNotFound
-	}
 	err := db.Table("cart_items").
 		Select("products.id AS product_id, products.name, products.price, cart_items.quantity").
 		Joins("JOIN products ON products.id = cart_items.product_id").
-		Where("cart_items.cart_id = ?", id).
+		Where("cart_items.user_id = ?", userID).
 		Order("products.id").
 		Scan(&cart.Items).Error
 	if err != nil {
@@ -87,11 +71,8 @@ func fillAmounts(items []CartItem) int {
 	return total
 }
 
-// AddItem adds quantity of a product to the cart, on top of what is already there.
-func AddItem(cartID, productID, quantity int) error {
-	if _, err := CartByID(cartID); err != nil {
-		return err
-	}
+// AddItem adds quantity of a product to the user's cart, on top of what is already there.
+func AddItem(userID, productID, quantity int) error {
 	_, found, err := ProductByID(productID)
 	if err != nil {
 		return err
@@ -101,12 +82,12 @@ func AddItem(cartID, productID, quantity int) error {
 	}
 	// One statement, so two requests at the same time cannot overwrite each other.
 	result := db.Exec(`
-		INSERT INTO cart_items (cart_id, product_id, quantity) VALUES (?, ?, ?)
-		ON CONFLICT (cart_id, product_id) DO UPDATE
+		INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
+		ON CONFLICT (user_id, product_id) DO UPDATE
 		SET quantity = cart_items.quantity + excluded.quantity
 		WHERE cart_items.quantity + excluded.quantity <= ?`,
-		cartID, productID, quantity, MaxQuantity)
-	// 23503 is a foreign key violation: the product was deleted after the check above. Carts are never deleted.
+		userID, productID, quantity, MaxQuantity)
+	// 23503 is a foreign key violation: the product was deleted after the check above. Users are never deleted.
 	var pgErr interface{ SQLState() string }
 	if errors.As(result.Error, &pgErr) && pgErr.SQLState() == "23503" {
 		return ErrProductNotFound
@@ -120,24 +101,18 @@ func AddItem(cartID, productID, quantity int) error {
 	return nil
 }
 
-// SetQuantity changes the quantity of a product that is already in the cart.
-func SetQuantity(cartID, productID, quantity int) error {
-	if _, err := CartByID(cartID); err != nil {
-		return err
-	}
-	result := db.Exec("UPDATE cart_items SET quantity = ? WHERE cart_id = ? AND product_id = ?", quantity, cartID, productID)
+// SetQuantity changes the quantity of a product that is already in the user's cart.
+func SetQuantity(userID, productID, quantity int) error {
+	result := db.Exec("UPDATE cart_items SET quantity = ? WHERE user_id = ? AND product_id = ?", quantity, userID, productID)
 	if result.Error == nil && result.RowsAffected == 0 {
 		return ErrNotInCart
 	}
 	return result.Error
 }
 
-// RemoveItem takes a product out of the cart.
-func RemoveItem(cartID, productID int) error {
-	if _, err := CartByID(cartID); err != nil {
-		return err
-	}
-	result := db.Exec("DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?", cartID, productID)
+// RemoveItem takes a product out of the user's cart.
+func RemoveItem(userID, productID int) error {
+	result := db.Exec("DELETE FROM cart_items WHERE user_id = ? AND product_id = ?", userID, productID)
 	if result.Error == nil && result.RowsAffected == 0 {
 		return ErrNotInCart
 	}

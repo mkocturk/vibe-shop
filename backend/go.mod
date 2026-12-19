@@ -3,6 +3,7 @@ module vibe-shop
 go 1.27
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	gorm.io/driver/postgres v1.6.3

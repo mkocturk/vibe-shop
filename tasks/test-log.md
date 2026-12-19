@@ -476,3 +476,125 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | Başka ad ve kullanıcı, içinde `@ / : #`, boşluk ve `$` olan parola | Üç ürün, `200` |
 | Var olan veritabanında kullanıcı ve parola değiştirildi | API açılmadı, `password authentication failed`; `README.md`'de çözümü var |
 | Eski `compose.yaml` ile parolasız oluşmuş veritabanı, yeni `compose.yaml` | Açıldı, eski sepet duruyor |
+
+## 2026-12-19 · Görev 16 · Kayıt ve giriş
+
+**`go test`, kod yazılmadan önce:** yeni testler beklendiği gibi başarısız (`status = 501, want 201`).
+
+**Denemede bulunan hata:** veritabanı hatası olunca GORM başarısız SQL'i değerleriyle, yani parola özetiyle birlikte log'a yazıyordu. `ParameterizedQueries` ayarı `Raw(...).Scan(...)` sorgularında işlemiyor. GORM'un log'u kapatıldı; hatayı handler'lar zaten yazıyor. Bunun testi düzeltmeden önce başarısız, sonra geçti.
+
+**`go test -race ./...`, sonra:** 60 testin 60'ı geçti. `gofmt`, `go vet`, build temiz. Süre `-race` olmadan yaklaşık 4 saniyeden 6 saniyeye çıktı.
+
+**curl** (geçici bir Compose projesi, boş veritabanı):
+
+| İstek | Sonuç |
+|---|---|
+| `POST /api/register`, `Ayse` | `201`, `{"id":1,"username":"ayse"}` |
+| Aynı ad yeniden | `409` |
+| 2 harfli ad; 4 karakterli parola | `400` |
+| `POST /api/login` | `200`, token ve 24 saat sonrası |
+| Yanlış parola; olmayan kullanıcı | İkisi de `401`, aynı metin, ikisi de yaklaşık 0,1 saniye |
+| `GET /api/login` | `405` |
+| `psql` ile `users` | Parola yok, `pbkdf2-sha256$600000$...` var |
+| Veritabanı kapalı ya da `users` okunamıyor | `500`; log'da hata var, parola, özet ve token yok |
+| Veritabanı ve API yeniden açıldı | Aynı kullanıcı giriş yapabildi |
+| `JWT_SECRET=kisa` | Sunucu açılmadı, `JWT_SECRET must be at least 32 characters` |
+
+## 2026-12-19 · Görev 17 · Yönetici ve ürün yetkisi
+
+**`go test`, kod yazılmadan önce:** üç yeni test beklendiği gibi başarısız (kısaltıldı).
+```
+--- FAIL: TestProductChangesNeedAdmin    POST /api/products without a token: status = 201, want 401
+--- FAIL: TestBadTokensAreRefused        expired: status = 404, want 401
+--- FAIL: TestEnsureAdmin                "customer", "gizli-parola": no error
+```
+**`go test -race ./...`, sonra:** 63 testin 63'ü geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (20:21, geçici bir Compose projesi, boş veritabanı):
+
+| İstek | Tokensız | Müşteri | Yönetici |
+|---|---|---|---|
+| `POST /api/products` | `401` | `403` | `201` |
+| `PUT /api/products/2` | `401` | `403` | `200` |
+| `DELETE /api/products/2` | `401` | `403` | `204` |
+| `GET /api/products` | `200` | - | - |
+
+| Deneme | Sonuç |
+|---|---|
+| Değiştirilmiş token | `401` |
+| `JWT_SECRET` boşken yeniden başlatma | Eski token `401`; hâlâ tek yönetici var |
+| Yönetici varken başka `ADMIN_` ayarları | Yönetici değişmedi, yenisi eklenmedi |
+| Boş veritabanında `ADMIN_USERNAME=patron` | Yönetici `patron`; `admin` / `admin1234` `401` |
+| Boş veritabanında kısa `ADMIN_PASSWORD` | Sunucu açılmadı, nedeni log'da |
+| Veritabanı kapalı | `500`; log'da parola, özet ve token yok |
+
+## 2026-12-19 · Görev 18 · Kişisel sepet ve sipariş verme
+
+**`go test`, kod değişmeden önce:** yeni adreslere çevrilen sepet, sipariş ve ürün testlerinden 28'i beklendiği gibi başarısız.
+
+**`go test -race ./...`, sonra:** 62 testin 62'si geçti. Eski sepet numarasını deneyen testler ve V5 veritabanını yükseltme testi artık gerekmediği için çıktı. `gofmt`, `go vet`, build temiz. Aynı anda gelen istekleri deneyen testler 10 kez tekrarlandı, hepsi geçti; kayıt testi tekrarlanabilsin diye her seferinde yeni ad kullanır.
+
+**curl** (20:38, geçici bir Compose projesi):
+
+| Deneme | Sonuç |
+|---|---|
+| V6 sunucusunun oluşturduğu veritabanıyla açma | Sunucu açılmadı, `docker compose down -v` gerektiğini yazdı; tablolar değişmedi |
+| Sıfırlanınca tablolar | `cart_items`, `order_items`, `orders`, `products`, `users` |
+| `GET /api/cart`, `POST /api/orders`, tokensız | `401` |
+| `GET /api/carts/1` | `404` |
+| `ayse` 2 Kupa, `veli` 1 Defter ekledi | Herkes yalnızca kendininkini görüyor |
+| `veli`, `ayse`'nin sepetindeki Kupa'nın adedini değiştirmeye çalıştı | `404`, `ayse`'nin sepeti aynı |
+| `ayse` adedi 3 yaptı, sonra 98 daha ekledi | `200`, `400` |
+| `ayse` sipariş verdi, yeniden denedi | `201` (`269,70 TL`), `400`; `veli`'nin sepeti aynı |
+| `orders` tablosu | Sipariş 1'in sahibi `ayse` |
+| Veritabanı kapalı, sonra açık | `500`, sonra `200` |
+
+## 2026-12-19 · Görev 19 · Siparişi yalnızca sahibi ve yönetici görür
+
+**`go test`, kod değişmeden önce:** yeni test beklendiği gibi başarısız (`other customer: 200, want 404`; `without a token: status = 200, want 401`).
+
+**`go test -race ./...`, sonra:** 63 testin 63'ü geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (geçici bir Compose projesi; sipariş 1'in sahibi `ayse`):
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/orders/1`, `ayse` ve yönetici | `200`, aynı sipariş |
+| `GET /api/orders/1`, `veli` | `404`, `order not found` |
+| `GET /api/orders/999999`, `veli` | `404`, aynı metin |
+| `GET /api/orders/1`, tokensız | `401` |
+| `GET /api/orders/abc`, `DELETE /api/orders/1` | `400`, `405` |
+
+## 2026-12-19 · Görev 20 · Belgeler
+
+Kod değişmedi, bu yüzden `go test` yeniden çalıştırılmadı. `README.md` adımları, `development`'ın GitHub'dan alınmış temiz kopyasında, `.env` olmadan ve varsayılan portlarla denendi (ayrı bir Compose proje adıyla).
+
+| Deneme | Sonuç |
+|---|---|
+| V6'nın oluşturduğu veritabanıyla `docker compose up --build` | Sunucu açılmadı, `this database is from before V7` yazdı |
+| README'deki çözüm: `docker compose down -v`, sonra `up --build` | Açıldı, üç örnek ürün geldi |
+| README'deki terminal komutları: yönetici girişi, ürün ekleme | `201`, Kalem `15,00 TL` |
+| `api.http`'deki 27 istek, dosyadaki sırayla | 27'si de başlığında yazan kodu döndü |
+| `JWT_SECRET` boşken sunucuyu yeniden başlatma | Eski token `401` |
+
+## 2026-12-19 · V7 son kontrol
+
+**`go test -race ./...`:** 63 testin 63'ü geçti, atlanan yok. `gofmt`, `go vet`, build temiz.
+
+**Derlenmiş sunucu** (`-race` ile) ve geçici PostgreSQL 17, 21:06:
+
+| Madde | Nasıl bakıldı | Sonuç |
+|---|---|---|
+| `SPEC.md`'deki iki tablonun her satırı | Testlerle satır satır karşılaştırma; `500` elle | Hepsinin karşılığı var |
+| Müşteri başkasının sepetine ve siparişine ulaşamaz | İkisinin sepetinde de Kupa varken `veli` adedi değiştirdi, ürünü çıkardı, `ayse`'nin siparişini istedi | `ayse`'nin sepeti aynı; sipariş `404`, yöneticiye `200` |
+| Parola saklanmaz | `users` tablosunda arama; iki müşteri aynı parolayla | Parola yok, özetler farklı |
+| `.env` olmadan açılır, yönetici ürün ekler | Görev 20'deki temiz kopya; o günden beri kod değişmedi | Çalışıyor |
+| Belgeler yeni akışı anlatır | Görev 20'deki README ve `api.http` denemesi | Çalışıyor |
+
+| Deneme | Sonuç |
+|---|---|
+| Veritabanı kapalı | `/health` `200`, diğerleri `500`; ikinci sunucu hatayla çıktı |
+| Veritabanı yeniden açık | Sunucuyu yeniden başlatmadan çalıştı, sepet duruyor |
+| Sunucuyu yeniden başlatma, aynı `JWT_SECRET` | Token, sepet ve sipariş duruyor |
+| Kısa `JWT_SECRET` | Sunucu açılmadı, nedenini yazdı |
+| Sunucu log'u | Parola, özet ve token yok; data race yok |

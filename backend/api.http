@@ -1,13 +1,39 @@
 # vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
-# "Sepet aç" ve "Sipariş ver" yanıtlarındaki id'leri aşağıdaki cart ve order'a yaz.
+# "Giriş yap" yanıtındaki token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
+# "Sipariş ver" yanıtındaki id'yi order'a yaz.
 
 @host = http://localhost:8080
-@cart = 1
 @order = 1
+@user = musteri-token
+@admin = yonetici-token
 
 ### Sunucu ayakta mı → 200
 GET {{host}}/health
+
+### Kayıt ol → 201, ikinci kez 409
+POST {{host}}/api/register
+Content-Type: application/json
+
+{"username": "ayse", "password": "ayse-parola"}
+
+### Giriş yap → 200, 24 saat geçerli token
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "ayse", "password": "ayse-parola"}
+
+### Yönetici girişi → 200, .env'de değiştirdiysen kendi bilgilerini yaz
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin1234"}
+
+### Hata: yanlış parola → 401
+POST {{host}}/api/login
+Content-Type: application/json
+
+{"username": "ayse", "password": "yanlis-parola"}
 
 ### Bütün ürünler → 200
 GET {{host}}/api/products
@@ -15,68 +41,77 @@ GET {{host}}/api/products
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
-### Ürün ekle → 201
+### Ürün ekle, yalnızca yönetici → 201
 POST {{host}}/api/products
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kalem", "price": 1500}
 
 ### Ürünü güncelle, ad ve fiyat birlikte → 200
 PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kupa", "price": 9990}
 
-### Sepet aç → 201
-POST {{host}}/api/carts
-
 ### Sepete 2 Kupa ekle → 200
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 2, "quantity": 2}
 
 ### Sepete 1 Defter ekle → 200
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 3, "quantity": 1}
 
 ### Kupa adedini 3 yap → 200
-PUT {{host}}/api/carts/{{cart}}/items/2
+PUT {{host}}/api/cart/items/2
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"quantity": 3}
 
 ### Defteri sepetten çıkar → 200
-DELETE {{host}}/api/carts/{{cart}}/items/3
+DELETE {{host}}/api/cart/items/3
+Authorization: Bearer {{user}}
 
 ### Sepeti gör → 200
-GET {{host}}/api/carts/{{cart}}
+GET {{host}}/api/cart
+Authorization: Bearer {{user}}
 
 ### Sipariş ver → 201, sepet boşalır
 POST {{host}}/api/orders
-Content-Type: application/json
+Authorization: Bearer {{user}}
 
-{"cart_id": {{cart}}}
-
-### Siparişi gör → 200
+### Siparişi gör, yalnızca sahibi ve yönetici → 200
 GET {{host}}/api/orders/{{order}}
+Authorization: Bearer {{user}}
 
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
+Authorization: Bearer {{user}}
+
+### Hata: girişsiz ürün ekleme → 401
+POST {{host}}/api/products
 Content-Type: application/json
 
-{"cart_id": {{cart}}}
+{"name": "Kalem", "price": 1500}
 
 ### Hata: fiyatı olmayan ürün → 400
 POST {{host}}/api/products
+Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kalem"}
 
 ### Hata: adet 100'den büyük → 400
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 2, "quantity": 101}
@@ -87,14 +122,19 @@ GET {{host}}/api/products/abc
 ### Hata: olmayan ürün → 404
 GET {{host}}/api/products/999999
 
-### Hata: olmayan sepet → 404
-GET {{host}}/api/carts/999999
+### Hata: girişsiz sepet → 401
+GET {{host}}/api/cart
+
+### Hata: girişsiz sipariş görme → 401
+GET {{host}}/api/orders/{{order}}
 
 ### Hata: olmayan sipariş → 404
 GET {{host}}/api/orders/999999
+Authorization: Bearer {{user}}
 
 ### Hata: yanlış metot → 405
 DELETE {{host}}/api/orders/{{order}}
 
 ### Dikkat, Defter'i gerçekten siler: ürünü sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3
+Authorization: Bearer {{admin}}

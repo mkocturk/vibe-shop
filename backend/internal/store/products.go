@@ -1,11 +1,13 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 // MaxPrice is the highest price a product can have: 1,000,000 TL, in kuruş.
@@ -35,25 +37,18 @@ func formatTL(kurus int) string {
 
 var db *gorm.DB
 
-// numberProducts makes the database give new products their id. GORM does this only for a table it creates,
-// not for a products table from before V6. The sequence only moves forward, so a deleted id is never used again.
-const numberProducts = `
-	CREATE SEQUENCE IF NOT EXISTS products_id_seq OWNED BY products.id;
-	ALTER TABLE products ALTER COLUMN id SET DEFAULT nextval('products_id_seq');
-	SELECT setval('products_id_seq', p.max_id)
-	FROM (SELECT max(id) AS max_id FROM products) p, products_id_seq s
-	WHERE p.max_id >= s.last_value`
-
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	// GORM would log failed and slow statements with their values, password hashes included. Handlers log the errors.
+	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
 	if err != nil {
 		return err
 	}
-	if err := conn.AutoMigrate(&Product{}, &Cart{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
-		return err
+	// GORM would add the new columns to the old tables and leave the old ones, and then no cart could be filled.
+	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") {
+		return errors.New("this database is from before V7 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
 	}
-	if err := conn.Exec(numberProducts).Error; err != nil {
+	if err := conn.AutoMigrate(&User{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
 	var count int64

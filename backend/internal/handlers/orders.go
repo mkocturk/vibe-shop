@@ -6,28 +6,21 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// CreateOrder turns a cart into an order and empties the cart.
-func CreateOrder(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		CartID int `json:"cart_id"`
-	}
-	if !readJSON(w, r, &body) {
-		return
-	}
-	if body.CartID < 1 {
-		http.Error(w, "cart_id is missing or invalid", http.StatusBadRequest)
-		return
-	}
-	order, err := store.CreateOrder(body.CartID)
+// CreateOrder turns the user's cart into an order and empties the cart.
+func CreateOrder(w http.ResponseWriter, r *http.Request, user store.User) {
+	order, err := store.CreateOrder(user.ID)
 	respond(w, http.StatusCreated, order, err)
 }
 
-// GetOrder returns the order whose id is in the URL.
-func GetOrder(w http.ResponseWriter, r *http.Request) {
+// GetOrder returns the order whose id is in the URL to its owner or an admin. For others it does not exist.
+func GetOrder(w http.ResponseWriter, r *http.Request, user store.User) {
 	orderID, ok := readPathID(w, r, "id")
 	if !ok {
 		return
 	}
 	order, err := store.OrderByID(orderID)
+	if err == nil && order.UserID != user.ID && !user.IsAdmin {
+		err = store.ErrOrderNotFound
+	}
 	respond(w, http.StatusOK, order, err)
 }
