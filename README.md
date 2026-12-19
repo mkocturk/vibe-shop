@@ -60,6 +60,8 @@ go vet ./...
 gofmt -l .
 ```
 
+`make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make check`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
+
 Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` hiçbir şey yazdırmamalı. Kod kuralları [CLAUDE.md](CLAUDE.md)'de.
 
 ## Çalışmadıysa
