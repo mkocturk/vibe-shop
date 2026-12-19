@@ -564,3 +564,15 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | `GET /api/orders/999999`, `veli` | `404`, aynı metin |
 | `GET /api/orders/1`, tokensız | `401` |
 | `GET /api/orders/abc`, `DELETE /api/orders/1` | `400`, `405` |
+
+## 2026-12-19 · Görev 20 · Belgeler
+
+Kod değişmedi, bu yüzden `go test` yeniden çalıştırılmadı. `README.md` adımları, `development`'ın GitHub'dan alınmış temiz kopyasında, `.env` olmadan ve varsayılan portlarla denendi (ayrı bir Compose proje adıyla).
+
+| Deneme | Sonuç |
+|---|---|
+| V6'nın oluşturduğu veritabanıyla `docker compose up --build` | Sunucu açılmadı, `this database is from before V7` yazdı |
+| README'deki çözüm: `docker compose down -v`, sonra `up --build` | Açıldı, üç örnek ürün geldi |
+| README'deki terminal komutları: yönetici girişi, ürün ekleme | `201`, Kalem `15,00 TL` |
+| `api.http`'deki 27 istek, dosyadaki sırayla | 27'si de başlığında yazan kodu döndü |
+| `JWT_SECRET` boşken sunucuyu yeniden başlatma | Eski token `401` |

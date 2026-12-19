@@ -1,7 +1,7 @@
 # Görevler
 
 ## V7 · Giriş ve yetki
-Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. `api.http` her görevde güncellenir.
+Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. `api.http` her görevde güncellenir.
 
 - [x] **Görev 16: kayıt ve giriş**
   - `POST /api/register` ve `POST /api/login` spec'teki yanıtları ve `400`, `401`, `409` hatalarını döner; aynı anda gelen iki aynı kayıttan biri `409` alır.
@@ -27,11 +27,20 @@ Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her gör
   - `GET /api/orders/{id}`: sahibi ve yönetici `200`, başka müşteri `404`, tokensız `401`. Başkasının siparişiyle olmayan siparişin yanıtı aynıdır.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, testi, `main.go`
   - Dene: aynı siparişi sahibi, başka müşteri, yönetici olarak ve tokensız aç.
-- [ ] **Görev 20: belgeler** (19'dan sonra)
-  - `README.md` girişi ve sıfırlamayı anlatır; V7 bölümü `SPEC.md`'nin ilgili bölümlerine işlenir; `CLAUDE.md`'deki izinli kütüphanelere `golang-jwt` eklenir.
-  - README adımları temiz bir klasörde, `.env` olmadan denenir; `api.http`'deki her istek beklenen kodu döner.
+- [x] **Görev 20: belgeler** (19'dan sonra)
+  - `README.md`: terminalden ve `api.http` ile yönetici ve müşteri girişi; V7 öncesi veritabanını sıfırlama ve `before V7` hatası; `.env`'deki `ADMIN_` ve `JWT_SECRET` ayarları. "API'de giriş yok" cümlesi gider.
+  - `SPEC.md`: V7 bölümü ilgili bölümlere işlenir ve kalkar; eski `/api/carts` adresleri ve "Giriş yok" kuralı gider. Bugünkü her kural kalır.
+  - `CLAUDE.md`: izinli kütüphanelere `golang-jwt` eklenir; giriş isteyen route'un `WithUser` ya da `WithAdmin` ile kaydedildiği yazılır.
+  - `plan.md`: V7'nin kalıcı kararları kalır, biten işin riskleri gider.
+  - Dene: README adımları GitHub'dan alınmış temiz bir kopyada, `.env` olmadan; `api.http`'deki her istek başlığında yazan kodu döner; V6 veritabanıyla README'nin söylediği hata ve çözüm görülür.
+  - Dosyalar: `README.md`, `SPEC.md`, `CLAUDE.md`, `tasks/plan.md`
 
-**Son kontrol:** testler `-race` ile, derlenmiş sunucu ve veritabanı kapatılıp açılarak. Sonra kullanıcı onayı.
+**Son kontrol:** aşağıdaki maddeler tek tek; testler `-race` ile; derlenmiş sunucu ve veritabanı kapatılıp açılarak. Sonra kullanıcı onayı, ardından `main` için PR.
+- [ ] `SPEC.md`'deki iki tablonun her satırı test edilir; token süresi ve başka algoritmayla imzalanmış token dahil.
+- [ ] Bir müşteri, başka müşterinin sepetini ve siparişini hiçbir adresle göremez ve değiştiremez.
+- [ ] Veritabanında parolanın kendisi yoktur ve aynı parolayı seçen iki kullanıcının özeti farklıdır; ikisi de test edilir.
+- [ ] `.env` olmadan `docker compose up --build` açılır; yönetici girişiyle ürün eklenebilir.
+- [ ] `README.md`, `.env.example` ve `api.http` yeni akışı anlatır.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

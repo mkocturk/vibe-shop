@@ -16,11 +16,12 @@ go run .                                      # sunucu, :8080; veritabanı açı
 Kök klasörde `docker compose up --build` API'yi ve veritabanını birlikte açar (`README.md`).
 
 ## Kod kuralları
-- HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, PostgreSQL sürücüsü, testlerde `testcontainers-go`.
+- HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, PostgreSQL sürücüsü, `golang-jwt`, testlerde `testcontainers-go`.
 - Handler'lar ve store düz fonksiyonlardır; interface ve dependency injection yok.
 - Route'lar `main.go`'da metotla kaydedilir (`"GET /health"`). 405'i Go döner, handler metodu kontrol etmez.
 - Testler handler'ı doğrudan çağırmaz, `health_test.go`'daki `newMux()` üzerinden gider. Yeni route'u hem `main.go`'ya hem oraya ekle.
-- Hatalar `http.Error` ile düz metin döner. Veritabanı hatası yalnızca log'a yazılır.
+- Giriş isteyen route `WithUser`, yönetici isteyen `WithAdmin` ile kaydedilir; handler kullanıcıyı parametre olarak alır.
+- Hatalar `http.Error` ile düz metin döner. Veritabanı hatası yalnızca log'a yazılır. Parola, özeti ve token log'a yazılmaz.
 - Para kuruş cinsinden tam sayıdır, asla float değil.
 - `backend/` dışına kod, hiçbir yere gerçek parola ya da anahtar koyma.
 
