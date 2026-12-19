@@ -40,13 +40,13 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Dene: README adımları GitHub'dan alınmış temiz kopyada, `.env` olmadan; `api.http`'deki her istek başlığındaki kodu döner; `KEYCLOAK_PORT` ve `API_PORT` değiştirilmiş `.env` ile giriş yine çalışır.
 
 **Son kontrol:** aşağıdaki maddeler tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
-- [ ] Testler: ürün yazma token'sız `401`, müşteriyle `403`, yöneticiyle `201`/`200`/`204`; ürün okuma token'sız `200`.
-- [ ] Testler: süresi dolmuş, yanlış anahtarla imzalı, başka yerden verilmiş, hedefi başka, bitiş zamanı olmayan ve `RS256` dışında imzalı token'ların her biri `401`.
-- [ ] Testler: anahtar hiç indirilemediyse `503`, adres düzelince aynı sunucu çalışır; anahtar değişince yeni token kabul edilir.
-- [ ] Testler: kişinin aynı anda gelen iki ilk isteği tek kullanıcı ekler; sepet ve siparişin V7 testleri Keycloak token'ıyla geçer.
-- [ ] Gerçek Keycloak ile, boş veritabanında ve `.env` olmadan: kayıt sayfasından müşteri açılır, curl ile token alınır, yönetici ürün ekler, müşteri `403` alır ve sipariş verir.
-- [ ] Keycloak kapatılıp açılır, yeniden başlatılır: kullanıcılar durur, eldeki token'lar çalışır.
-- [ ] `README.md`, `api.http`, `.env.example` ve `CLAUDE.md` yeni girişe göre güncellenir. Parola ve token log'a yazılmaz.
+- [x] Testler: ürün yazma token'sız `401`, müşteriyle `403`, yöneticiyle `201`/`200`/`204`; ürün okuma token'sız `200`.
+- [x] Testler: süresi dolmuş, yanlış anahtarla imzalı, başka yerden verilmiş, hedefi başka, bitiş zamanı olmayan ve `RS256` dışında imzalı token'ların her biri `401`.
+- [x] Testler: anahtar hiç indirilemediyse `503`, adres düzelince aynı sunucu çalışır; anahtar değişince yeni token kabul edilir.
+- [x] Testler: kişinin aynı anda gelen iki ilk isteği tek kullanıcı ekler; sepet ve siparişin V7 testleri Keycloak token'ıyla geçer.
+- [x] Gerçek Keycloak ile, boş veritabanında ve `.env` olmadan: kayıt sayfasından müşteri açılır, curl ile token alınır, yönetici ürün ekler, müşteri `403` alır ve sipariş verir.
+- [x] Keycloak kapatılıp açılır, yeniden başlatılır: kullanıcılar durur, eldeki token'lar çalışır.
+- [x] `README.md`, `api.http`, `.env.example` ve `CLAUDE.md` yeni girişe göre güncellenir. Parola ve token log'a yazılmaz.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
