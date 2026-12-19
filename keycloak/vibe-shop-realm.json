@@ -1,0 +1,67 @@
+{
+  "realm": "vibe-shop",
+  "enabled": true,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": false,
+  "resetPasswordAllowed": false,
+  "passwordPolicy": "length(8) and maxLength(72)",
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Can add, change and delete products and see every order"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "vibe-shop-cli",
+      "name": "curl and api.http, local development only",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "vibe-shop-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "vibe-shop-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "${ADMIN_USERNAME}",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ADMIN_PASSWORD}"
+        }
+      ],
+      "realmRoles": [
+        "default-roles-vibe-shop",
+        "admin"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 30}, \"pattern\": {\"pattern\": \"^[a-z0-9_-]+$\", \"error-message\": \"Use only a-z, 0-9, - and _\"}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"email\": {}}}]}"
+          ]
+        }
+      }
+    ]
+  }
+}

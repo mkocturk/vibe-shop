@@ -102,12 +102,8 @@ func respond(w http.ResponseWriter, status int, body any, err error) {
 	switch {
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty), errors.Is(err, store.ErrBadUsername), errors.Is(err, store.ErrBadPassword):
+	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, store.ErrWrongLogin):
-		http.Error(w, err.Error(), http.StatusUnauthorized)
-	case errors.Is(err, store.ErrUsernameTaken):
-		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		log.Printf("store: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)

@@ -598,3 +598,76 @@ Kod değişmedi, bu yüzden `go test` yeniden çalıştırılmadı. `README.md` 
 | Sunucuyu yeniden başlatma, aynı `JWT_SECRET` | Token, sepet ve sipariş duruyor |
 | Kısa `JWT_SECRET` | Sunucu açılmadı, nedenini yazdı |
 | Sunucu log'u | Parola, özet ve token yok; data race yok |
+
+## 2026-12-20 · Görev 21: Keycloak Docker ile açılır
+
+Go kodu değişmedi. `go test ./...`, `gofmt`, `go vet`, build temiz. Denemeler geçici Compose projelerinde, gerçek Keycloak 26.8.1 ile yapıldı:
+
+| Deneme | Sonuç |
+|---|---|
+| İlk açılış, yönetici ayarı olmadan | Yaklaşık 25 saniyede açıldı, `vibe-shop` alanı yüklendi; `admin` / `admin1234` hem token aldı hem panele girdi |
+| Yönetici token'ı | `RS256`, veren `http://localhost:18081/realms/vibe-shop`, hedefte `vibe-shop-api`, `sub` var, `admin` rolü var, 3600 saniye |
+| Müşteri token'ı | Aynı alanlar, `admin` rolü yok |
+| Kayıt formu | Yalnızca kullanıcı adı, parola, parola tekrarı |
+| Kayıt: `ayse`, `Mehmet`, 30 karakter ad ve 72 karakter parola | Hesap açıldı, hemen token alındı |
+| Kayıt: 2 ve 31 karakter, `ayşe`, `a b c`, 7 ve 73 karakter parola, alınmış ad | Hepsi reddedildi, nedeni formda yazdı |
+| Yanlış parolayla token | `400`, `Invalid user credentials` |
+| `docker compose down`, sonra `up` | Hesaplar duruyor |
+| Keycloak açılırken API | Beklemeden açıldı, `/api/products` `200` |
+| Başka container'dan `http://keycloak:8080` anahtar listesi | Geldi: biri imza, biri şifreleme için |
+| `ADMIN_PASSWORD` içinde `"` ya da `\`; `${X}` | Keycloak açılmadı. `.env.example`'a not düşüldü |
+| `ADMIN_PASSWORD` `!#%&()*+,-./:;<=>?@[]^_{}~`, ters tırnak, boşluk ve `ş` ile | Çalıştı; önceki hatalı parolayı düzeltmek yetti, sıfırlamak gerekmedi |
+| Log | Token ve parola yok |
+| Bellek | Keycloak yaklaşık 600 MB |
+
+## 2026-12-20 · Görev 22: token doğrulama
+
+Önce testler: 7 yeni testin 7'si boş kodla başarısız oldu. Kodla `go test -race ./...` geçti, Keycloak testleri 3 kez tekrarlandı. `gofmt`, `go vet`, build temiz. Kod henüz hiçbir adrese bağlı değil.
+
+Aynı kod gerçek Keycloak 26.8.1 ile, geçici bir deneme dosyasıyla:
+
+| Deneme | Sonuç |
+|---|---|
+| Keycloak kapalı, anahtar hiç indirilmemiş | "Henüz kontrol edilemiyor" hatası; nedeni log'da, token yok |
+| Keycloak açıldı, 10 saniye sonra | Yeniden başlatmadan düzeldi; kapanmadan önceki token da geçti, `sub` ve `admin` rolü okundu |
+| Keycloak panelinin (`master`) token'ı | Reddedildi |
+| Keycloak'a yeni imza anahtarı eklendi | Yeni token kabul edildi |
+| Keycloak yeniden kapandı | Eldeki token geçti |
+
+## 2026-12-20 · Görev 23: Keycloak eski girişin yerine geçer
+
+Önce testler: eski kodla 40 test başarısız oldu. Yeni kodla 64 testin 64'ü geçti (`-race`), eşzamanlılık testleri 10 kez tekrarlandı. `gofmt`, `go vet`, build temiz.
+
+Geçici Compose projesi, gerçek Keycloak 26.8.1:
+
+| Deneme | Sonuç |
+|---|---|
+| V7'nin oluşturduğu veritabanı | Sunucu açılmadı, `this database is from before V8` yazdı |
+| Yalnızca mağaza volume'unu silmek | Açıldı; Keycloak'ta önceden açılan hesap duruyor |
+| Ürün ekleme: token'sız, müşteri, yönetici, Keycloak panelinin token'ı | `401`, `403`, `201`, `401` |
+| `/api/register`, `/api/login` | `404` |
+| `ayse` sipariş verdi; `veli`'nin sepeti | `201`; değişmedi |
+| Siparişi görme: `ayse`, `veli`, yönetici, token'sız | `200`, `404`, `200`, `401` |
+| Keycloak kapalı | Sepet `200`, ürünler `200` |
+| Keycloak kapalıyken API yeniden başladı | Sepet `503`, ürünler ve `/health` `200`; nedeni log'da |
+| Keycloak yeniden açıldı | 10 saniyede kendiliğinden düzeldi |
+| Veritabanı kapalı, sonra açık | Sepet `500`, `/health` `200`; açılınca `200` |
+| `users` tablosu | Yalnızca `id` ve `keycloak_id` |
+| `api.http`'deki 26 istek, dosyadaki sırayla | 26'sı da başlığında yazan kodu döndü |
+| API Docker dışında, `KEYCLOAK_KEYS_URL` olmadan | Token'ı kabul etti |
+| Log | Token ve parola yok |
+
+## 2026-12-20 · Görev 24: belgeler
+
+GitHub'dan alınmış temiz kopya ve yeni README, ayrı Compose proje adıyla, gerçek Keycloak 26.8.1:
+
+| Deneme | Sonuç |
+|---|---|
+| `.env` olmadan `docker compose up --build` | Ürünler hemen geldi, Keycloak 24 saniyede hazır oldu |
+| README'deki terminal komutları: token alma, ürün ekleme | `201`, Kalem `15,00 TL` |
+| Tarayıcıda "Register" ile hesap açma | Yalnızca ad ve parola istedi, hesap sayfası açıldı |
+| Tarayıcıda panelden `zeynep`'e `admin` rolü verme, README'deki düğmelerle | Önce `403`, yeni token'la `201` |
+| `api.http`'deki 26 istek | 26'sı da başlığında yazan kodu döndü |
+| `.env`'de `API_PORT=8090`, `KEYCLOAK_PORT=8091` | Giriş ve ürün ekleme çalıştı |
+| `go run .` yerine derlenmiş API, Keycloak 8081'de; sonra 8091'de `KEYCLOAK_ISSUER` ile | İkisinde de `201` |
+| Belgelerde `JWT_SECRET`, `/api/login`, 24 saat, parola özeti araması | Kalmadı |

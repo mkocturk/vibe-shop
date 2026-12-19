@@ -3,7 +3,7 @@
 help: ## Komutları listele
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "make %-6s %s\n", $$1, $$2}'
 
-up: ## API'yi ve veritabanını Docker'da aç
+up: ## API'yi, veritabanını ve Keycloak'ı Docker'da aç
 	docker compose up --build
 
 down: ## Docker'dakileri kapat, veriler kalır
@@ -15,7 +15,8 @@ logs: ## Docker log'larını izle
 db: ## Yalnızca veritabanını aç
 	docker compose up -d --wait db
 
-run: db ## Veritabanını Docker'da, API'yi bilgisayarında çalıştır
+run: db ## Veritabanını ve Keycloak'ı Docker'da, API'yi bilgisayarında çalıştır
+	docker compose up -d keycloak
 	cd backend && go run .
 
 test: ## Testleri çalıştır, Docker açık olmalı

@@ -16,7 +16,7 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// newUser adds a customer directly to the test database, which is faster than registering, and returns the id.
+// newUser adds a customer directly to the test database and returns the id.
 func newUser(t *testing.T) int {
 	t.Helper()
 	db, err := gorm.Open(postgres.Open(testDSN), &gorm.Config{})
@@ -29,8 +29,7 @@ func newUser(t *testing.T) int {
 	var id int
 	err = db.Raw(`
 		WITH new AS (SELECT nextval('users_id_seq') AS id)
-		INSERT INTO users (id, username, password_hash, is_admin)
-		SELECT id, 'user-' || id, 'none', false FROM new RETURNING id`).Scan(&id).Error
+		INSERT INTO users (id, keycloak_id) SELECT id, 'user-' || id FROM new RETURNING id`).Scan(&id).Error
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,8 +38,7 @@ func newUser(t *testing.T) int {
 
 // sendAsUser sends a request as a customer made by newUser and returns the response.
 func sendAsUser(userID int, method, path, body string) *httptest.ResponseRecorder {
-	id := fmt.Sprint(userID)
-	return sendAs(tokenFor(id, "user-"+id), method, path, body)
+	return sendAs(tokenFor(fmt.Sprintf("user-%d", userID)), method, path, body)
 }
 
 func TestCartGETIsEmptyAtFirst(t *testing.T) {
