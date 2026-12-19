@@ -36,11 +36,11 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Dosyalar: `README.md`, `SPEC.md`, `CLAUDE.md`, `tasks/plan.md`
 
 **Son kontrol:** aşağıdaki maddeler tek tek; testler `-race` ile; derlenmiş sunucu ve veritabanı kapatılıp açılarak. Sonra kullanıcı onayı, ardından `main` için PR.
-- [ ] `SPEC.md`'deki iki tablonun her satırı test edilir; token süresi ve başka algoritmayla imzalanmış token dahil.
-- [ ] Bir müşteri, başka müşterinin sepetini ve siparişini hiçbir adresle göremez ve değiştiremez.
-- [ ] Veritabanında parolanın kendisi yoktur ve aynı parolayı seçen iki kullanıcının özeti farklıdır; ikisi de test edilir.
-- [ ] `.env` olmadan `docker compose up --build` açılır; yönetici girişiyle ürün eklenebilir.
-- [ ] `README.md`, `.env.example` ve `api.http` yeni akışı anlatır.
+- [x] `SPEC.md`'deki iki tablonun her satırı test edilir; token süresi ve başka algoritmayla imzalanmış token dahil.
+- [x] Bir müşteri, başka müşterinin sepetini ve siparişini hiçbir adresle göremez ve değiştiremez.
+- [x] Veritabanında parolanın kendisi yoktur ve aynı parolayı seçen iki kullanıcının özeti farklıdır; ikisi de test edilir.
+- [x] `.env` olmadan `docker compose up --build` açılır; yönetici girişiyle ürün eklenebilir.
+- [x] `README.md`, `.env.example` ve `api.http` yeni akışı anlatır.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

@@ -576,3 +576,25 @@ Kod değişmedi, bu yüzden `go test` yeniden çalıştırılmadı. `README.md` 
 | README'deki terminal komutları: yönetici girişi, ürün ekleme | `201`, Kalem `15,00 TL` |
 | `api.http`'deki 27 istek, dosyadaki sırayla | 27'si de başlığında yazan kodu döndü |
 | `JWT_SECRET` boşken sunucuyu yeniden başlatma | Eski token `401` |
+
+## 2026-12-19 · V7 son kontrol
+
+**`go test -race ./...`:** 63 testin 63'ü geçti, atlanan yok. `gofmt`, `go vet`, build temiz.
+
+**Derlenmiş sunucu** (`-race` ile) ve geçici PostgreSQL 17, 21:06:
+
+| Madde | Nasıl bakıldı | Sonuç |
+|---|---|---|
+| `SPEC.md`'deki iki tablonun her satırı | Testlerle satır satır karşılaştırma; `500` elle | Hepsinin karşılığı var |
+| Müşteri başkasının sepetine ve siparişine ulaşamaz | İkisinin sepetinde de Kupa varken `veli` adedi değiştirdi, ürünü çıkardı, `ayse`'nin siparişini istedi | `ayse`'nin sepeti aynı; sipariş `404`, yöneticiye `200` |
+| Parola saklanmaz | `users` tablosunda arama; iki müşteri aynı parolayla | Parola yok, özetler farklı |
+| `.env` olmadan açılır, yönetici ürün ekler | Görev 20'deki temiz kopya; o günden beri kod değişmedi | Çalışıyor |
+| Belgeler yeni akışı anlatır | Görev 20'deki README ve `api.http` denemesi | Çalışıyor |
+
+| Deneme | Sonuç |
+|---|---|
+| Veritabanı kapalı | `/health` `200`, diğerleri `500`; ikinci sunucu hatayla çıktı |
+| Veritabanı yeniden açık | Sunucuyu yeniden başlatmadan çalıştı, sepet duruyor |
+| Sunucuyu yeniden başlatma, aynı `JWT_SECRET` | Token, sepet ve sipariş duruyor |
+| Kısa `JWT_SECRET` | Sunucu açılmadı, nedenini yazdı |
+| Sunucu log'u | Parola, özet ve token yok; data race yok |
