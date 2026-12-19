@@ -12,12 +12,15 @@ func CreateOrder(w http.ResponseWriter, r *http.Request, user store.User) {
 	respond(w, http.StatusCreated, order, err)
 }
 
-// GetOrder returns the order whose id is in the URL.
-func GetOrder(w http.ResponseWriter, r *http.Request) {
+// GetOrder returns the order whose id is in the URL to its owner or an admin. For others it does not exist.
+func GetOrder(w http.ResponseWriter, r *http.Request, user store.User) {
 	orderID, ok := readPathID(w, r, "id")
 	if !ok {
 		return
 	}
 	order, err := store.OrderByID(orderID)
+	if err == nil && order.UserID != user.ID && !user.IsAdmin {
+		err = store.ErrOrderNotFound
+	}
 	respond(w, http.StatusOK, order, err)
 }

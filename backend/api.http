@@ -88,8 +88,9 @@ Authorization: Bearer {{user}}
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}
 
-### Siparişi gör → 200
+### Siparişi gör, yalnızca sahibi ve yönetici → 200
 GET {{host}}/api/orders/{{order}}
+Authorization: Bearer {{user}}
 
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
@@ -124,8 +125,12 @@ GET {{host}}/api/products/999999
 ### Hata: girişsiz sepet → 401
 GET {{host}}/api/cart
 
+### Hata: girişsiz sipariş görme → 401
+GET {{host}}/api/orders/{{order}}
+
 ### Hata: olmayan sipariş → 404
 GET {{host}}/api/orders/999999
+Authorization: Bearer {{user}}
 
 ### Hata: yanlış metot → 405
 DELETE {{host}}/api/orders/{{order}}

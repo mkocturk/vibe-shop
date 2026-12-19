@@ -23,7 +23,7 @@ Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her gör
   - Dosyalar: `store/carts.go`, `store/orders.go`, `store/products.go`, handler'ları, testleri, `main.go`
   - Dene: iki müşteriyle ayrı sepet doldur, birinin siparişi ötekinin sepetini değiştirmesin; V6 ile oluşmuş geçici bir veritabanında sunucunun açılmadığını gör.
   - En büyük görev budur. Bölünmez: sepet tablosu değişince sipariş verme de aynı anda değişmek zorunda, yoksa arada proje çalışmaz.
-- [ ] **Görev 19: siparişi yalnızca sahibi ve yönetici görür** (18'den sonra)
+- [x] **Görev 19: siparişi yalnızca sahibi ve yönetici görür** (18'den sonra)
   - `GET /api/orders/{id}`: sahibi ve yönetici `200`, başka müşteri `404`, tokensız `401`. Başkasının siparişiyle olmayan siparişin yanıtı aynıdır.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, testi, `main.go`
   - Dene: aynı siparişi sahibi, başka müşteri, yönetici olarak ve tokensız aç.

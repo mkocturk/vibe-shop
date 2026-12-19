@@ -548,3 +548,19 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | `ayse` sipariş verdi, yeniden denedi | `201` (`269,70 TL`), `400`; `veli`'nin sepeti aynı |
 | `orders` tablosu | Sipariş 1'in sahibi `ayse` |
 | Veritabanı kapalı, sonra açık | `500`, sonra `200` |
+
+## 2026-12-19 · Görev 19 · Siparişi yalnızca sahibi ve yönetici görür
+
+**`go test`, kod değişmeden önce:** yeni test beklendiği gibi başarısız (`other customer: 200, want 404`; `without a token: status = 200, want 401`).
+
+**`go test -race ./...`, sonra:** 63 testin 63'ü geçti. `gofmt`, `go vet`, build temiz.
+
+**curl** (geçici bir Compose projesi; sipariş 1'in sahibi `ayse`):
+
+| İstek | Sonuç |
+|---|---|
+| `GET /api/orders/1`, `ayse` ve yönetici | `200`, aynı sipariş |
+| `GET /api/orders/1`, `veli` | `404`, `order not found` |
+| `GET /api/orders/999999`, `veli` | `404`, aynı metin |
+| `GET /api/orders/1`, tokensız | `401` |
+| `GET /api/orders/abc`, `DELETE /api/orders/1` | `400`, `405` |

@@ -176,11 +176,37 @@ func TestOrdersGETReturnsMethodNotAllowed(t *testing.T) {
 	}
 }
 
-// getOrder sends GET /api/orders/{id} and returns the response.
+// getOrder, as the admin, sends GET /api/orders/{id} and returns the response.
 func getOrder(id int) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/orders/%d", id), nil))
-	return rec
+	return sendAs(adminToken(), http.MethodGet, fmt.Sprintf("/api/orders/%d", id), "")
+}
+
+func TestOrderGETOnlyForOwnerAndAdmin(t *testing.T) {
+	owner, other := newUser(t), newUser(t)
+	addItem(owner, `{"product_id": 2, "quantity": 1}`)
+	placed := placeOrder(owner)
+	var order store.Order
+	if err := json.Unmarshal(placed.Body.Bytes(), &order); err != nil {
+		t.Fatalf("body %q is not a JSON order: %v", placed.Body, err)
+	}
+	path := fmt.Sprintf("/api/orders/%d", order.ID)
+
+	if rec := sendAsUser(owner, http.MethodGet, path, ""); rec.Code != http.StatusOK || rec.Body.String() != placed.Body.String() {
+		t.Errorf("owner: %d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, placed.Body)
+	}
+	if rec := getOrder(order.ID); rec.Code != http.StatusOK || rec.Body.String() != placed.Body.String() {
+		t.Errorf("admin: %d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, placed.Body)
+	}
+	// The response is the same as for an order that does not exist, so it does not tell that this one does.
+	missing := sendAsUser(other, http.MethodGet, "/api/orders/999999", "")
+	if rec := sendAsUser(other, http.MethodGet, path, ""); rec.Code != http.StatusNotFound || rec.Body.String() != missing.Body.String() {
+		t.Errorf("other customer: %d %q, want %d %q", rec.Code, rec.Body, http.StatusNotFound, missing.Body)
+	}
+	for _, path := range []string{path, "/api/orders/999999", "/api/orders/abc"} {
+		if rec := sendAs("", http.MethodGet, path, ""); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s without a token: status = %d, want %d", path, rec.Code, http.StatusUnauthorized)
+		}
+	}
 }
 
 func TestOrderGETReturnsTheSameBodyAsPOST(t *testing.T) {
@@ -235,10 +261,9 @@ func TestOrderGETErrors(t *testing.T) {
 		{http.MethodPut, "/api/orders/1", http.StatusMethodNotAllowed, "Method Not Allowed\n"},
 		{http.MethodDelete, "/api/orders/1", http.StatusMethodNotAllowed, "Method Not Allowed\n"},
 	}
+	id := newUser(t)
 	for _, tt := range tests {
-		rec := httptest.NewRecorder()
-		newMux().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
-
+		rec := sendAsUser(id, tt.method, tt.path, "")
 		if rec.Code != tt.want || rec.Body.String() != tt.body {
 			t.Errorf("%s %s: %d %q, want %d %q", tt.method, tt.path, rec.Code, rec.Body, tt.want, tt.body)
 		}
