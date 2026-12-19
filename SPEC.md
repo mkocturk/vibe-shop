@@ -117,7 +117,7 @@ Yeni hata satırı:
 ### Keycloak
 - `docker compose up --build` Keycloak 26.8.1'i de açar. Adresi `http://localhost:8081`, yalnızca bu bilgisayardan erişilir; port `.env`'deki `KEYCLOAK_PORT` ile değişir.
 - Ayarları repodaki bir dosyadan, ilk açılışta yüklenir: `vibe-shop` alanı (realm), `admin` rolü, curl için bir istemci, token süresi, kayıt kuralları. Elle kurulum gerekmez.
-- Mağaza yöneticisi ilk açılışta `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur, ayar yoksa `admin` / `admin1234`. Keycloak paneline de aynı ad ve parolayla girilir. Sonradan `.env`'i değiştirmek hesabı değiştirmez. Yeni yönetici panelden, `admin` rolü verilerek eklenir.
+- Mağaza yöneticisi ilk açılışta `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur, ayar yoksa `admin` / `admin1234`. Keycloak paneline de aynı ad ve parolayla girilir. Sonradan `.env`'i değiştirmek hesabı değiştirmez. `ADMIN_PASSWORD`'de `"`, `\` ve `$` kullanılmaz, Keycloak bunlarla açılmayabilir. Yeni yönetici panelden, `admin` rolü verilerek eklenir.
 - Kayıt formu yalnızca kullanıcı adı ve parola ister. Kurallar aynı kalır: ad 3-30 karakter (`a-z`, `0-9`, `-`, `_`), parola 8-72 karakter.
 - Token curl ile tek istekte alınır. Bu yöntem yalnızca yerel geliştirme içindir, web arayüzü gelince kapatılır.
 - Keycloak verisi kendi Docker volume'unda durur, yeniden başlatınca silinmez. `docker compose down -v` mağaza verisiyle birlikte onu da siler.
