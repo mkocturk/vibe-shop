@@ -633,3 +633,26 @@ Aynı kod gerçek Keycloak 26.8.1 ile, geçici bir deneme dosyasıyla:
 | Keycloak panelinin (`master`) token'ı | Reddedildi |
 | Keycloak'a yeni imza anahtarı eklendi | Yeni token kabul edildi |
 | Keycloak yeniden kapandı | Eldeki token geçti |
+
+## 2026-12-20 · Görev 23: Keycloak eski girişin yerine geçer
+
+Önce testler: eski kodla 40 test başarısız oldu. Yeni kodla 64 testin 64'ü geçti (`-race`), eşzamanlılık testleri 10 kez tekrarlandı. `gofmt`, `go vet`, build temiz.
+
+Geçici Compose projesi, gerçek Keycloak 26.8.1:
+
+| Deneme | Sonuç |
+|---|---|
+| V7'nin oluşturduğu veritabanı | Sunucu açılmadı, `this database is from before V8` yazdı |
+| Yalnızca mağaza volume'unu silmek | Açıldı; Keycloak'ta önceden açılan hesap duruyor |
+| Ürün ekleme: token'sız, müşteri, yönetici, Keycloak panelinin token'ı | `401`, `403`, `201`, `401` |
+| `/api/register`, `/api/login` | `404` |
+| `ayse` sipariş verdi; `veli`'nin sepeti | `201`; değişmedi |
+| Siparişi görme: `ayse`, `veli`, yönetici, token'sız | `200`, `404`, `200`, `401` |
+| Keycloak kapalı | Sepet `200`, ürünler `200` |
+| Keycloak kapalıyken API yeniden başladı | Sepet `503`, ürünler ve `/health` `200`; nedeni log'da |
+| Keycloak yeniden açıldı | 10 saniyede kendiliğinden düzeldi |
+| Veritabanı kapalı, sonra açık | Sepet `500`, `/health` `200`; açılınca `200` |
+| `users` tablosu | Yalnızca `id` ve `keycloak_id` |
+| `api.http`'deki 26 istek, dosyadaki sırayla | 26'sı da başlığında yazan kodu döndü |
+| API Docker dışında, `KEYCLOAK_KEYS_URL` olmadan | Token'ı kabul etti |
+| Log | Token ve parola yok |

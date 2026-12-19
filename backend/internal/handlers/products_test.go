@@ -37,12 +37,10 @@ func TestMain(m *testing.M) {
 	if err := store.Open(testDSN); err != nil {
 		log.Panic(err)
 	}
-	if err := store.EnsureAdmin("admin", testAdminPassword); err != nil {
-		log.Panic(err)
-	}
-	if err := SetJWTSecret(testSecret); err != nil {
-		log.Panic(err)
-	}
+	var stop func()
+	sharedKeycloak, stop = startFakeKeycloak(jwk("enc", "enc", "RSA-OAEP", otherKey), jwk("one", "sig", "RS256", testKey))
+	defer stop()
+	SetKeycloak(testIssuer, sharedKeycloak.url)
 	m.Run()
 }
 
@@ -279,20 +277,22 @@ func reopen(t *testing.T, dsn string) {
 	if err := store.Open(dsn); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.EnsureAdmin("admin", testAdminPassword); err != nil {
-		t.Fatal(err)
-	}
 }
 
-func TestOpenRefusesDatabaseFromBeforeV7(t *testing.T) {
-	dsn := useNewDatabase(t, "from_v6")
-	execSQLIn(t, dsn, "CREATE TABLE cart_items (cart_id bigint, product_id bigint, quantity bigint NOT NULL, PRIMARY KEY (cart_id, product_id))")
+func TestOpenRefusesDatabaseFromBeforeV8(t *testing.T) {
+	for name, table := range map[string]string{
+		"from_v6": "CREATE TABLE cart_items (cart_id bigint, product_id bigint, quantity bigint NOT NULL, PRIMARY KEY (cart_id, product_id))",
+		"from_v7": "CREATE TABLE users (id bigserial PRIMARY KEY, username text NOT NULL UNIQUE, password_hash text NOT NULL, is_admin boolean NOT NULL)",
+	} {
+		dsn := useNewDatabase(t, name)
+		execSQLIn(t, dsn, table)
 
-	if err := store.Open(dsn); err == nil || !strings.Contains(err.Error(), "docker compose down -v") {
-		t.Errorf("error = %v, want one that says how to reset", err)
+		if err := store.Open(dsn); err == nil || !strings.Contains(err.Error(), "docker compose down -v") {
+			t.Errorf("%s: error = %v, want one that says how to reset", name, err)
+		}
+		// Nothing was added: creating the table would fail if it were already there.
+		execSQLIn(t, dsn, "CREATE TABLE products (id bigint)")
 	}
-	// Nothing was added: creating the table would fail if it were already there.
-	execSQLIn(t, dsn, "CREATE TABLE users (id bigint)")
 }
 
 func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {

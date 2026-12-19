@@ -19,7 +19,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Henüz hiçbir adrese bağlanmaz, eski giriş çalışır.
   - Dosyalar: `handlers/keycloak.go`, testi
   - Dene: Görev 21'deki Keycloak'ın gerçek anahtar listesi ve token'ıyla bir kez doğrula.
-- [ ] **Görev 23: Keycloak eski girişin yerine geçer** (22'den sonra)
+- [x] **Görev 23: Keycloak eski girişin yerine geçer** (22'den sonra)
   - Ürün yazma `admin` rolü, sepet ve sipariş geçerli giriş ister; token'sız `401`, müşteri `403`, anahtar yoksa `503`. Ürün okuma ve `/health` açık kalır. `/api/register` ve `/api/login` `404` döner.
   - `users` yalnızca numara ve Keycloak kimliği tutar; aynı anda gelen iki ilk istek tek satır ekler. V8'den önceki veritabanıyla sunucu açılmaz.
   - Veritabanı hatasında asıl hata log'a yazılır, token yazılmaz; V7'nin log testi buna çevrilir.

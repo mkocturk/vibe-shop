@@ -39,14 +39,15 @@ var db *gorm.DB
 
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
-	// GORM would log failed and slow statements with their values, password hashes included. Handlers log the errors.
+	// GORM would log failed and slow statements with their values. Handlers log the errors.
 	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
 	if err != nil {
 		return err
 	}
-	// GORM would add the new columns to the old tables and leave the old ones, and then no cart could be filled.
-	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") {
-		return errors.New("this database is from before V7 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
+	// GORM would add the new columns to the old tables and leave the old ones, and then no user could be added.
+	// cart_id was used until V6, password_hash in V7.
+	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") || conn.Migrator().HasColumn(&User{}, "password_hash") {
+		return errors.New("this database is from before V8 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
 	}
 	if err := conn.AutoMigrate(&User{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err

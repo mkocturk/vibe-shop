@@ -48,10 +48,20 @@ func jwk(kid, use, alg string, key *rsa.PrivateKey) map[string]string {
 		"n": encode(key.N.Bytes()), "e": encode(big.NewInt(int64(key.E)).Bytes())}
 }
 
+// sharedKeycloak is what tests use unless they call useFakeKeycloak. TestMain starts it.
+var sharedKeycloak *fakeKeycloak
+
 // useFakeKeycloak makes the API read its keys from a new fake Keycloak, with nothing downloaded yet.
+// When the test ends, the API goes back to the shared one.
 func useFakeKeycloak(t *testing.T, keys ...map[string]string) *fakeKeycloak {
-	t.Helper()
-	fake := &fakeKeycloak{}
+	fake, stop := startFakeKeycloak(keys...)
+	t.Cleanup(func() { stop(); SetKeycloak(testIssuer, sharedKeycloak.url) })
+	SetKeycloak(testIssuer, fake.url)
+	return fake
+}
+
+func startFakeKeycloak(keys ...map[string]string) (fake *fakeKeycloak, stop func()) {
+	fake = &fakeKeycloak{}
 	fake.keys.Store(keys)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fake.fetches.Add(1)
@@ -61,10 +71,8 @@ func useFakeKeycloak(t *testing.T, keys ...map[string]string) *fakeKeycloak {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"keys": fake.keys.Load()})
 	}))
-	t.Cleanup(server.Close)
 	fake.url = server.URL
-	SetKeycloak(testIssuer, server.URL)
-	return fake
+	return fake, server.Close
 }
 
 // letKeysBeFetchedAgain stands for waiting keysInterval.
@@ -112,12 +120,12 @@ func TestKeycloakTokenIsAccepted(t *testing.T) {
 	}
 }
 
-func TestKeycloakBadTokensAreRefused(t *testing.T) {
-	useFakeKeycloak(t, jwk("enc", "enc", "RSA-OAEP", otherKey), jwk("one", "sig", "RS256", testKey))
+// badTokens returns one token for every way a token can be wrong, when Keycloak signs with testKey as "one".
+func badTokens() map[string]string {
 	rs256 := jwt.SigningMethodRS256
 	publicKey := []byte(base64.RawURLEncoding.EncodeToString(testKey.N.Bytes()))
 	good := goodToken("one", testKey)
-	tokens := map[string]string{
+	return map[string]string{
 		"empty":               "",
 		"not a token":         "abc",
 		"changed":             good[:len(good)-5] + "AAAAA",
@@ -136,7 +144,11 @@ func TestKeycloakBadTokensAreRefused(t *testing.T) {
 		"HS256 by public key": keycloakToken(jwt.SigningMethodHS256, "one", publicKey, nil),
 		"not signed":          keycloakToken(jwt.SigningMethodNone, "one", jwt.UnsafeAllowNoneSignatureType, nil),
 	}
-	for name, token := range tokens {
+}
+
+func TestKeycloakBadTokensAreRefused(t *testing.T) {
+	useFakeKeycloak(t, jwk("enc", "enc", "RSA-OAEP", otherKey), jwk("one", "sig", "RS256", testKey))
+	for name, token := range badTokens() {
 		if _, err := parseKeycloakToken(token); err == nil || errors.Is(err, errNoKeys) {
 			t.Errorf("%s: error = %v, want a refused token", name, err)
 		}
@@ -213,6 +225,7 @@ func TestKeycloakKeysAreFetchedOnce(t *testing.T) {
 }
 
 func TestSetKeycloakFindsTheKeysAddress(t *testing.T) {
+	t.Cleanup(func() { SetKeycloak(testIssuer, sharedKeycloak.url) })
 	SetKeycloak(testIssuer, "")
 	if want := testIssuer + "/protocol/openid-connect/certs"; keycloakKeysURL != want {
 		t.Errorf("keys address = %q, want %q", keycloakKeysURL, want)

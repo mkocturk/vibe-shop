@@ -1,9 +1,11 @@
 # vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
-# "Giriş yap" yanıtındaki token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
-# "Sipariş ver" yanıtındaki id'yi order'a yaz.
+# Müşteri hesabını tarayıcıda aç: http://localhost:8081/realms/vibe-shop/account → Register
+# "Giriş yap" yanıtındaki access_token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
+# "Sipariş ver" yanıtındaki id'yi order'a yaz. Token 1 saat geçerlidir.
 
 @host = http://localhost:8080
+@login = http://localhost:8081/realms/vibe-shop/protocol/openid-connect/token
 @order = 1
 @user = musteri-token
 @admin = yonetici-token
@@ -11,29 +13,23 @@
 ### Sunucu ayakta mı → 200
 GET {{host}}/health
 
-### Kayıt ol → 201, ikinci kez 409
-POST {{host}}/api/register
-Content-Type: application/json
+### Giriş yap, kayıt olurken yazdığın bilgilerle → 200, 1 saat geçerli access_token
+POST {{login}}
+Content-Type: application/x-www-form-urlencoded
 
-{"username": "ayse", "password": "ayse-parola"}
-
-### Giriş yap → 200, 24 saat geçerli token
-POST {{host}}/api/login
-Content-Type: application/json
-
-{"username": "ayse", "password": "ayse-parola"}
+grant_type=password&client_id=vibe-shop-cli&username=ayse&password=ayse-parola
 
 ### Yönetici girişi → 200, .env'de değiştirdiysen kendi bilgilerini yaz
-POST {{host}}/api/login
-Content-Type: application/json
+POST {{login}}
+Content-Type: application/x-www-form-urlencoded
 
-{"username": "admin", "password": "admin1234"}
+grant_type=password&client_id=vibe-shop-cli&username=admin&password=admin1234
 
-### Hata: yanlış parola → 401
-POST {{host}}/api/login
-Content-Type: application/json
+### Hata: yanlış parola → 400
+POST {{login}}
+Content-Type: application/x-www-form-urlencoded
 
-{"username": "ayse", "password": "yanlis-parola"}
+grant_type=password&client_id=vibe-shop-cli&username=ayse&password=yanlis-parola
 
 ### Bütün ürünler → 200
 GET {{host}}/api/products
