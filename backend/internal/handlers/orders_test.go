@@ -16,17 +16,15 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// placeOrder sends POST /api/orders with the given body and returns the response.
-func placeOrder(body string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/orders", strings.NewReader(body)))
-	return rec
+// placeOrder orders the user's cart and returns the response.
+func placeOrder(userID int) *httptest.ResponseRecorder {
+	return sendAsUser(userID, http.MethodPost, "/api/orders", "")
 }
 
-// orderCart orders the cart, fails the test unless that works, and returns the order.
-func orderCart(t *testing.T, cartID int) store.Order {
+// orderCart orders the user's cart, fails the test unless that works, and returns the order.
+func orderCart(t *testing.T, userID int) store.Order {
 	t.Helper()
-	rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	rec := placeOrder(userID)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusCreated, rec.Body)
 	}
@@ -58,11 +56,11 @@ func execSQLIn(t *testing.T, dsn, sql string) {
 }
 
 func TestOrderPOSTReturnsOrderAndEmptiesCart(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 3, "quantity": 1}`)
-	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 3, "quantity": 1}`)
+	addItem(userID, `{"product_id": 2, "quantity": 2}`)
 
-	rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	rec := placeOrder(userID)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusCreated, rec.Body)
 	}
@@ -91,38 +89,38 @@ func TestOrderPOSTReturnsOrderAndEmptiesCart(t *testing.T) {
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
-	checkCart(t, cartID, nil, 0)
+	checkCart(t, userID, nil, 0)
 }
 
 func TestOrderPOSTLeavesOtherCartsAlone(t *testing.T) {
-	cartID, other := openCart(t), openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 1}`)
+	userID, other := newUser(t), newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 1}`)
 	addItem(other, `{"product_id": 2, "quantity": 1}`)
 
-	orderCart(t, cartID)
+	orderCart(t, userID)
 	checkCart(t, other, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
 }
 
 func TestOrderPOSTTwiceMakesOneOrder(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 1}`)
-	orderCart(t, cartID)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 1}`)
+	orderCart(t, userID)
 
-	rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	rec := placeOrder(userID)
 	if rec.Code != http.StatusBadRequest || rec.Body.String() != "cart is empty\n" {
 		t.Errorf("second order: %d %q, want %d %q", rec.Code, rec.Body, http.StatusBadRequest, "cart is empty\n")
 	}
 }
 
 func TestOrderPOSTAtTheSameTimeMakesOneOrder(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
-	addItem(cartID, `{"product_id": 3, "quantity": 1}`)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 2}`)
+	addItem(userID, `{"product_id": 3, "quantity": 1}`)
 
 	codes := make([]int, 20)
 	var wg sync.WaitGroup
 	for i := range codes {
-		wg.Go(func() { codes[i] = placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID)).Code })
+		wg.Go(func() { codes[i] = placeOrder(userID).Code })
 	}
 	wg.Wait()
 
@@ -136,11 +134,11 @@ func TestOrderPOSTAtTheSameTimeMakesOneOrder(t *testing.T) {
 }
 
 func TestOrderedCartCanBeUsedAgain(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 1}`)
-	first := orderCart(t, cartID)
-	addItem(cartID, `{"product_id": 3, "quantity": 2}`)
-	second := orderCart(t, cartID)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 1}`)
+	first := orderCart(t, userID)
+	addItem(userID, `{"product_id": 3, "quantity": 2}`)
+	second := orderCart(t, userID)
 
 	if first.ID == second.ID {
 		t.Errorf("both orders have id %d", first.ID)
@@ -150,43 +148,23 @@ func TestOrderedCartCanBeUsedAgain(t *testing.T) {
 	}
 }
 
-func TestOrderPOSTErrorsLeaveCartUnchanged(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 1}`)
-
-	tests := []struct {
-		body string
-		want int
-	}{
-		{`not json`, http.StatusBadRequest},
-		{``, http.StatusBadRequest},
-		{`{}`, http.StatusBadRequest},
-		{`{"cart_id": 0}`, http.StatusBadRequest},
-		{`{"cart_id": -1}`, http.StatusBadRequest},
-		{fmt.Sprintf(`{"cart_id": "%d"}`, cartID), http.StatusBadRequest},
-		{fmt.Sprintf(`{"cart_id": %d, "note": "%s"}`, cartID, strings.Repeat("a", 1<<20)), http.StatusBadRequest}, // over 1 MB
-		{fmt.Sprintf(`{"cart_id": %d}`, openCart(t)), http.StatusBadRequest},                                      // empty cart
-		{`{"cart_id": 999999}`, http.StatusNotFound},
+func TestOrderPOSTWithEmptyCart(t *testing.T) {
+	if rec := placeOrder(newUser(t)); rec.Code != http.StatusBadRequest || rec.Body.String() != "cart is empty\n" {
+		t.Errorf("response = %d %q, want %d %q", rec.Code, rec.Body, http.StatusBadRequest, "cart is empty\n")
 	}
-	for _, tt := range tests {
-		if rec := placeOrder(tt.body); rec.Code != tt.want {
-			t.Errorf("%.60q: status = %d, want %d", tt.body, rec.Code, tt.want)
-		}
-	}
-	checkCart(t, cartID, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
 }
 
 func TestOrderPOSTKeepsCartWhenOrderCannotBeSaved(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 77}`)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 77}`)
 	execSQL(t, "ALTER TABLE order_items ADD CONSTRAINT test_reject_77 CHECK (quantity <> 77)")
 	t.Cleanup(func() { execSQL(t, "ALTER TABLE order_items DROP CONSTRAINT test_reject_77") })
 
-	rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	rec := placeOrder(userID)
 	if rec.Code != http.StatusInternalServerError || rec.Body.String() != "internal server error\n" {
 		t.Errorf("response = %d %q, want %d %q", rec.Code, rec.Body, http.StatusInternalServerError, "internal server error\n")
 	}
-	checkCart(t, cartID, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 77, Subtotal: 692230, SubtotalText: "6.922,30 TL"}}, 692230)
+	checkCart(t, userID, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 77, Subtotal: 692230, SubtotalText: "6.922,30 TL"}}, 692230)
 }
 
 func TestOrdersGETReturnsMethodNotAllowed(t *testing.T) {
@@ -206,17 +184,17 @@ func getOrder(id int) *httptest.ResponseRecorder {
 }
 
 func TestOrderGETReturnsTheSameBodyAsPOST(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 3, "quantity": 1}`)
-	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
-	placed := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 3, "quantity": 1}`)
+	addItem(userID, `{"product_id": 2, "quantity": 2}`)
+	placed := placeOrder(userID)
 	var order store.Order
 	if err := json.Unmarshal(placed.Body.Bytes(), &order); err != nil {
 		t.Fatalf("body %q is not a JSON order: %v", placed.Body, err)
 	}
 	// A second order, to see that its items are not mixed in.
-	addItem(cartID, `{"product_id": 1, "quantity": 1}`)
-	orderCart(t, cartID)
+	addItem(userID, `{"product_id": 1, "quantity": 1}`)
+	orderCart(t, userID)
 
 	rec := getOrder(order.ID)
 	if rec.Code != http.StatusOK {
@@ -231,9 +209,9 @@ func TestOrderGETReturnsTheSameBodyAsPOST(t *testing.T) {
 }
 
 func TestOrderStaysTheSameWhenProductChanges(t *testing.T) {
-	cartID := openCart(t)
-	addItem(cartID, `{"product_id": 2, "quantity": 2}`)
-	order := orderCart(t, cartID)
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 2}`)
+	order := orderCart(t, userID)
 	before := getOrder(order.ID).Body.String()
 
 	t.Cleanup(func() { execSQL(t, "UPDATE products SET name = 'Kupa', price = 8990 WHERE id = 2") })

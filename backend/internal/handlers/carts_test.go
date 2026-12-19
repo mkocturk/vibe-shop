@@ -16,55 +16,35 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// openCart opens a new cart through the API and returns its id.
-func openCart(t *testing.T) int {
+// newUser adds a customer directly to the test database, which is faster than registering, and returns the id.
+func newUser(t *testing.T) int {
 	t.Helper()
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/carts", nil))
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+	db, err := gorm.Open(postgres.Open(testDSN), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	var cart store.Cart
-	if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
-		t.Fatalf("body %q is not a JSON cart: %v", rec.Body, err)
+	if conn, err := db.DB(); err == nil {
+		defer conn.Close()
 	}
-	return cart.ID
+	var id int
+	err = db.Raw(`
+		WITH new AS (SELECT nextval('users_id_seq') AS id)
+		INSERT INTO users (id, username, password_hash, is_admin)
+		SELECT id, 'user-' || id, 'none', false FROM new RETURNING id`).Scan(&id).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
-func TestCartPOSTOpensEmptyCart(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/carts", nil))
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
-	}
-	if got := rec.Header().Get("Content-Type"); got != "application/json" {
-		t.Errorf("Content-Type = %q, want %q", got, "application/json")
-	}
-	var cart store.Cart
-	if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
-		t.Fatalf("body %q is not a JSON cart: %v", rec.Body, err)
-	}
-	if cart.ID < 1 {
-		t.Errorf("id = %d, want a positive number", cart.ID)
-	}
-	// The raw text is compared because items must be [], not null.
-	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0,"total_text":"0,00 TL"}`+"\n", cart.ID); rec.Body.String() != want {
-		t.Errorf("body = %q, want %q", rec.Body, want)
-	}
+// sendAsUser sends a request as a customer made by newUser and returns the response.
+func sendAsUser(userID int, method, path, body string) *httptest.ResponseRecorder {
+	id := fmt.Sprint(userID)
+	return sendAs(tokenFor(id, "user-"+id), method, path, body)
 }
 
-func TestCartPOSTGivesEachCartItsOwnID(t *testing.T) {
-	if first, second := openCart(t), openCart(t); first == second {
-		t.Errorf("both carts have id %d", first)
-	}
-}
-
-func TestCartGETReturnsCart(t *testing.T) {
-	id := openCart(t)
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/carts/%d", id), nil))
+func TestCartGETIsEmptyAtFirst(t *testing.T) {
+	rec := sendAsUser(newUser(t), http.MethodGet, "/api/cart", "")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -72,45 +52,62 @@ func TestCartGETReturnsCart(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := fmt.Sprintf(`{"id":%d,"items":[],"total":0,"total_text":"0,00 TL"}`+"\n", id); rec.Body.String() != want {
+	// The raw text is compared because items must be [], not null.
+	if want := `{"items":[],"total":0,"total_text":"0,00 TL"}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
 
-func TestCartErrors(t *testing.T) {
-	tests := []struct {
-		method, path string
-		want         int
-	}{
-		{http.MethodGet, "/api/carts/abc", http.StatusBadRequest},
-		{http.MethodGet, "/api/carts/999999", http.StatusNotFound},
-		{http.MethodGet, "/api/carts/0", http.StatusNotFound},
-		{http.MethodGet, "/api/carts", http.StatusMethodNotAllowed},
-		{http.MethodDelete, "/api/carts/1", http.StatusMethodNotAllowed},
-	}
-	for _, tt := range tests {
-		rec := httptest.NewRecorder()
-		newMux().ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
-
-		if rec.Code != tt.want {
-			t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, tt.want)
+// Every request that needs a login, with mistakes in some of them: the login is checked first.
+func TestCartAndOrderNeedLogin(t *testing.T) {
+	for _, tt := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/cart", ""},
+		{http.MethodPost, "/api/cart/items", `{"product_id": 2, "quantity": 1}`},
+		{http.MethodPost, "/api/cart/items", "not json"},
+		{http.MethodPut, "/api/cart/items/2", `{"quantity": 1}`},
+		{http.MethodPut, "/api/cart/items/abc", "not json"},
+		{http.MethodDelete, "/api/cart/items/2", ""},
+		{http.MethodPost, "/api/orders", ""},
+	} {
+		if rec := sendAs("", tt.method, tt.path, tt.body); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, http.StatusUnauthorized)
 		}
 	}
 }
 
-// addItem adds a product to a cart through the API and returns the response.
-func addItem(cartID int, body string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	path := fmt.Sprintf("/api/carts/%d/items", cartID)
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
-	return rec
+func TestAdminCanShop(t *testing.T) {
+	if rec := sendAs(adminToken(), http.MethodPost, "/api/cart/items", `{"product_id": 2, "quantity": 1}`); rec.Code != http.StatusOK {
+		t.Fatalf("add: status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if rec := sendAs(adminToken(), http.MethodPost, "/api/orders", ""); rec.Code != http.StatusCreated {
+		t.Errorf("order: status = %d, want %d, body %q", rec.Code, http.StatusCreated, rec.Body)
+	}
+}
+
+func TestOldCartPathsAreGone(t *testing.T) {
+	id := newUser(t)
+	for _, tt := range []struct{ method, path string }{
+		{http.MethodPost, "/api/carts"},
+		{http.MethodGet, "/api/carts/1"},
+		{http.MethodPost, "/api/carts/1/items"},
+		{http.MethodPut, "/api/carts/1/items/2"},
+		{http.MethodDelete, "/api/carts/1/items/2"},
+	} {
+		if rec := sendAsUser(id, tt.method, tt.path, ""); rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, http.StatusNotFound)
+		}
+	}
+}
+
+// addItem adds a product to the user's cart through the API and returns the response.
+func addItem(userID int, body string) *httptest.ResponseRecorder {
+	return sendAsUser(userID, http.MethodPost, "/api/cart/items", body)
 }
 
 // checkCart fails the test unless GET returns exactly these items and this total.
-func checkCart(t *testing.T, id int, wantItems []store.CartItem, wantTotal int) {
+func checkCart(t *testing.T, userID int, wantItems []store.CartItem, wantTotal int) {
 	t.Helper()
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/carts/%d", id), nil))
+	rec := sendAsUser(userID, http.MethodGet, "/api/cart", "")
 
 	var cart store.Cart
 	if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
@@ -125,28 +122,28 @@ func checkCart(t *testing.T, id int, wantItems []store.CartItem, wantTotal int) 
 }
 
 func TestCartItemPOSTReturnsUpdatedCart(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	rec := addItem(id, `{"product_id": 2, "quantity": 2}`)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	want := fmt.Sprintf(`{"id":%d,"items":[{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"}],"total":17980,"total_text":"179,80 TL"}`+"\n", id)
+	want := `{"items":[{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"}],"total":17980,"total_text":"179,80 TL"}` + "\n"
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
 
 func TestCartItemPOSTSameProductAddsQuantities(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 2}`)
 	addItem(id, `{"product_id": 2, "quantity": 1}`)
 
 	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 3, Subtotal: 26970, SubtotalText: "269,70 TL"}}, 26970)
 }
 
-func TestCartItemsAreOrderedByProductAndKeptPerCart(t *testing.T) {
-	id, other := openCart(t), openCart(t)
+func TestCartItemsAreOrderedByProductAndKeptPerUser(t *testing.T) {
+	id, other := newUser(t), newUser(t)
 	addItem(id, `{"product_id": 3, "quantity": 2}`)
 	addItem(id, `{"product_id": 1, "quantity": 1}`)
 	addItem(other, `{"product_id": 2, "quantity": 1}`)
@@ -158,7 +155,7 @@ func TestCartItemsAreOrderedByProductAndKeptPerCart(t *testing.T) {
 }
 
 func TestCartItemPOSTAtTheSameTimeLosesNothing(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Go(func() { addItem(id, `{"product_id": 2, "quantity": 1}`) })
@@ -169,7 +166,7 @@ func TestCartItemPOSTAtTheSameTimeLosesNothing(t *testing.T) {
 }
 
 func TestCartItemPOSTAllowsUpTo100(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 99}`)
 
 	if rec := addItem(id, `{"product_id": 2, "quantity": 2}`); rec.Code != http.StatusBadRequest {
@@ -184,7 +181,7 @@ func TestCartItemPOSTAllowsUpTo100(t *testing.T) {
 }
 
 func TestCartItemPOSTErrorsLeaveCartUnchanged(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 1}`)
 
 	tests := []struct {
@@ -214,17 +211,6 @@ func TestCartItemPOSTErrorsLeaveCartUnchanged(t *testing.T) {
 	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 1, Subtotal: 8990, SubtotalText: "89,90 TL"}}, 8990)
 }
 
-func TestCartItemPOSTUnknownCart(t *testing.T) {
-	if rec := addItem(999999, `{"product_id": 2, "quantity": 1}`); rec.Code != http.StatusNotFound {
-		t.Errorf("missing cart: status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/carts/abc/items", strings.NewReader(`{"product_id": 2, "quantity": 1}`)))
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("non-numeric cart: status = %d, want %d", rec.Code, http.StatusBadRequest)
-	}
-}
-
 // setPrice changes a product's price directly in the test database, since the API cannot.
 func setPrice(t *testing.T, productID, price int) error {
 	t.Helper()
@@ -239,7 +225,7 @@ func setPrice(t *testing.T, productID, price int) error {
 }
 
 func TestCartShowsNewPriceAfterPriceChange(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 2}`)
 
 	t.Cleanup(func() { setPrice(t, 2, 8990) })
@@ -257,20 +243,17 @@ func TestDatabaseRejectsNegativePrice(t *testing.T) {
 	}
 }
 
-// changeItem sends a PUT or DELETE for one product in a cart and returns the response.
-func changeItem(method, cartID, productID, body string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	path := fmt.Sprintf("/api/carts/%s/items/%s", cartID, productID)
-	newMux().ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
-	return rec
+// changeItem sends a PUT or DELETE for one product in the user's cart and returns the response.
+func changeItem(method string, userID int, productID, body string) *httptest.ResponseRecorder {
+	return sendAsUser(userID, method, "/api/cart/items/"+productID, body)
 }
 
 func TestCartItemPUTSetsQuantity(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 3}`)
 
 	for _, quantity := range []int{1, 100} {
-		rec := changeItem(http.MethodPut, fmt.Sprint(id), "2", fmt.Sprintf(`{"quantity": %d}`, quantity))
+		rec := changeItem(http.MethodPut, id, "2", fmt.Sprintf(`{"quantity": %d}`, quantity))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("quantity %d: status = %d, want %d, body %q", quantity, rec.Code, http.StatusOK, rec.Body)
 		}
@@ -286,16 +269,16 @@ func TestCartItemPUTSetsQuantity(t *testing.T) {
 }
 
 func TestCartItemDELETERemovesOnlyThatProduct(t *testing.T) {
-	id, other := openCart(t), openCart(t)
+	id, other := newUser(t), newUser(t)
 	addItem(id, `{"product_id": 1, "quantity": 1}`)
 	addItem(id, `{"product_id": 2, "quantity": 3}`)
 	addItem(other, `{"product_id": 2, "quantity": 1}`)
 
-	rec := changeItem(http.MethodDelete, fmt.Sprint(id), "2", "")
+	rec := changeItem(http.MethodDelete, id, "2", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	want := fmt.Sprintf(`{"id":%d,"items":[{"product_id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","quantity":1,"subtotal":19999,"subtotal_text":"199,99 TL"}],"total":19999,"total_text":"199,99 TL"}`+"\n", id)
+	want := `{"items":[{"product_id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","quantity":1,"subtotal":19999,"subtotal_text":"199,99 TL"}],"total":19999,"total_text":"199,99 TL"}` + "\n"
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -303,34 +286,29 @@ func TestCartItemDELETERemovesOnlyThatProduct(t *testing.T) {
 }
 
 func TestCartItemChangeErrorsLeaveCartUnchanged(t *testing.T) {
-	id := openCart(t)
+	id := newUser(t)
 	addItem(id, `{"product_id": 2, "quantity": 3}`)
-	cart := fmt.Sprint(id)
 
 	tests := []struct {
-		method, cart, product, body string
-		want                        int
+		method, product, body string
+		want                  int
 	}{
-		{http.MethodPut, "abc", "2", `{"quantity": 1}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "abc", `{"quantity": 1}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `not json`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `{}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `{"quantity": 0}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `{"quantity": -1}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `{"quantity": 101}`, http.StatusBadRequest},
-		{http.MethodPut, cart, "2", `{"quantity": 1, "note": "` + strings.Repeat("a", 1<<20) + `"}`, http.StatusBadRequest}, // over 1 MB
-		{http.MethodPut, "999999", "2", `{"quantity": 1}`, http.StatusNotFound},
-		{http.MethodPut, cart, "1", `{"quantity": 1}`, http.StatusNotFound},
-		{http.MethodPut, cart, "999", `{"quantity": 1}`, http.StatusNotFound},
-		{http.MethodDelete, "abc", "2", "", http.StatusBadRequest},
-		{http.MethodDelete, cart, "abc", "", http.StatusBadRequest},
-		{http.MethodDelete, "999999", "2", "", http.StatusNotFound},
-		{http.MethodDelete, cart, "1", "", http.StatusNotFound},
-		{http.MethodPatch, cart, "2", `{"quantity": 1}`, http.StatusMethodNotAllowed},
+		{http.MethodPut, "abc", `{"quantity": 1}`, http.StatusBadRequest},
+		{http.MethodPut, "2", `not json`, http.StatusBadRequest},
+		{http.MethodPut, "2", `{}`, http.StatusBadRequest},
+		{http.MethodPut, "2", `{"quantity": 0}`, http.StatusBadRequest},
+		{http.MethodPut, "2", `{"quantity": -1}`, http.StatusBadRequest},
+		{http.MethodPut, "2", `{"quantity": 101}`, http.StatusBadRequest},
+		{http.MethodPut, "2", `{"quantity": 1, "note": "` + strings.Repeat("a", 1<<20) + `"}`, http.StatusBadRequest}, // over 1 MB
+		{http.MethodPut, "1", `{"quantity": 1}`, http.StatusNotFound},
+		{http.MethodPut, "999", `{"quantity": 1}`, http.StatusNotFound},
+		{http.MethodDelete, "abc", "", http.StatusBadRequest},
+		{http.MethodDelete, "1", "", http.StatusNotFound},
+		{http.MethodPatch, "2", `{"quantity": 1}`, http.StatusMethodNotAllowed},
 	}
 	for _, tt := range tests {
-		if rec := changeItem(tt.method, tt.cart, tt.product, tt.body); rec.Code != tt.want {
-			t.Errorf("%s cart %s product %s %.40q: status = %d, want %d", tt.method, tt.cart, tt.product, tt.body, rec.Code, tt.want)
+		if rec := changeItem(tt.method, id, tt.product, tt.body); rec.Code != tt.want {
+			t.Errorf("%s product %s %.40q: status = %d, want %d", tt.method, tt.product, tt.body, rec.Code, tt.want)
 		}
 	}
 	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 3, Subtotal: 26970, SubtotalText: "269,70 TL"}}, 26970)

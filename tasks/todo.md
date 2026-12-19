@@ -16,7 +16,7 @@ Kurallar `SPEC.md`'nin "V7" bölümünde, teknik kararlar `plan.md`'de. Her gör
 
 **Ara kontrol:** kullanıcı giriş ve ürün yönetimini dener.
 
-- [ ] **Görev 18: kişisel sepet ve sipariş verme** (17'den sonra)
+- [x] **Görev 18: kişisel sepet ve sipariş verme** (17'den sonra)
   - `/api/cart` adresleri ve gövdesiz `POST /api/orders` giriş ister, yalnızca giriş yapanın sepetinde çalışır; `/api/carts` adresleri `404` döner.
   - V4-V6'nın sepet ve sipariş kuralları (toplama, 100 sınırı, aynı anda istekler, tek sipariş) yeni adreslerde de test edilir.
   - Eski veritabanında sunucu açılmaz ve ne yapılacağını yazar.

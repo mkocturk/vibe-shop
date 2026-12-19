@@ -169,10 +169,11 @@ func TestRegisterPOSTTakenUsername(t *testing.T) {
 }
 
 func TestRegisterPOSTAtTheSameTimeAddsOneUser(t *testing.T) {
+	name := fmt.Sprintf("same-%d", time.Now().UnixNano()) // new each time, so the test can be repeated with -count
 	codes := make([]int, 5)
 	var wg sync.WaitGroup
 	for i := range codes {
-		wg.Go(func() { codes[i] = postUser("/api/register", "same-time", "gizli-parola").Code })
+		wg.Go(func() { codes[i] = postUser("/api/register", name, "gizli-parola").Code })
 	}
 	wg.Wait()
 	count := map[int]int{}

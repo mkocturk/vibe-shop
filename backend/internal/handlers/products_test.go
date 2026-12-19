@@ -205,9 +205,9 @@ func TestProductPOSTAddsProduct(t *testing.T) {
 	if got.Body.String() != want {
 		t.Errorf("GET body = %q, want %q", got.Body, want)
 	}
-	cartID := openCart(t)
-	addItem(cartID, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID))
-	checkCart(t, cartID, []store.CartItem{{ProductID: product.ID, Name: "Kalem", Price: 1500, PriceText: "15,00 TL", Quantity: 2, Subtotal: 3000, SubtotalText: "30,00 TL"}}, 3000)
+	userID := newUser(t)
+	addItem(userID, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID))
+	checkCart(t, userID, []store.CartItem{{ProductID: product.ID, Name: "Kalem", Price: 1500, PriceText: "15,00 TL", Quantity: 2, Subtotal: 3000, SubtotalText: "30,00 TL"}}, 3000)
 }
 
 func TestProductPOSTAcceptsLimitsAndRepeatedNames(t *testing.T) {
@@ -284,26 +284,15 @@ func reopen(t *testing.T, dsn string) {
 	}
 }
 
-func TestOpenNumbersProductsInDatabaseFromV5(t *testing.T) {
-	dsn := useNewDatabase(t, "from_v5")
-	// The products table as V5 created it: numbers are not given by the database.
-	execSQLIn(t, dsn, `CREATE TABLE products (id bigint PRIMARY KEY, name text NOT NULL, price bigint NOT NULL,
-		CONSTRAINT chk_products_price CHECK (price >= 0))`)
-	execSQLIn(t, dsn, "INSERT INTO products VALUES (1, 'Tişört', 19999), (2, 'Kupa', 8990), (3, 'Defter', 4500)")
+func TestOpenRefusesDatabaseFromBeforeV7(t *testing.T) {
+	dsn := useNewDatabase(t, "from_v6")
+	execSQLIn(t, dsn, "CREATE TABLE cart_items (cart_id bigint, product_id bigint, quantity bigint NOT NULL, PRIMARY KEY (cart_id, product_id))")
 
-	reopen(t, dsn)
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
-		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	if err := store.Open(dsn); err == nil || !strings.Contains(err.Error(), "docker compose down -v") {
+		t.Errorf("error = %v, want one that says how to reset", err)
 	}
-	if got := createProduct(t, `{"name": "Kalem", "price": 1500}`); got.ID != 4 {
-		t.Errorf("first new id = %d, want 4", got.ID)
-	}
-
-	execSQLIn(t, dsn, "DELETE FROM products WHERE id = 4")
-	reopen(t, dsn)
-	if got := createProduct(t, `{"name": "Kalem", "price": 1500}`); got.ID != 5 {
-		t.Errorf("id after deleting 4 = %d, want 5", got.ID)
-	}
+	// Nothing was added: creating the table would fail if it were already there.
+	execSQLIn(t, dsn, "CREATE TABLE users (id bigint)")
 }
 
 func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
@@ -357,7 +346,7 @@ func TestProductPUTChangesCartsButNotOrders(t *testing.T) {
 	removeAddedProducts(t)
 	product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
 	item := fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID)
-	ordered, open := openCart(t), openCart(t)
+	ordered, open := newUser(t), newUser(t)
 	addItem(ordered, item)
 	addItem(open, item)
 	order := orderCart(t, ordered)
@@ -420,9 +409,9 @@ func TestProductDELETEEmptiesCartsButKeepsOrders(t *testing.T) {
 	removeAddedProducts(t)
 	product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
 	item := fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID)
-	ordered, only, mixed := openCart(t), openCart(t), openCart(t)
-	for _, cartID := range []int{ordered, only, mixed} {
-		addItem(cartID, item)
+	ordered, only, mixed := newUser(t), newUser(t), newUser(t)
+	for _, userID := range []int{ordered, only, mixed} {
+		addItem(userID, item)
 	}
 	addItem(mixed, `{"product_id": 2, "quantity": 1}`)
 	order := orderCart(t, ordered)
@@ -458,21 +447,21 @@ func TestProductDELETEErrors(t *testing.T) {
 // A product is deleted while other requests add it to carts and order those carts.
 func TestProductDELETEAtTheSameTimeAsCartsAndOrders(t *testing.T) {
 	removeAddedProducts(t)
-	carts := make([]int, 8)
-	for i := range carts {
-		carts[i] = openCart(t)
+	users := make([]int, 8)
+	for i := range users {
+		users[i] = newUser(t)
 	}
 	for range 30 {
 		product := createProduct(t, `{"name": "Kalem", "price": 1500}`)
 		item := fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, product.ID)
 
 		var wg sync.WaitGroup
-		for _, cartID := range carts {
+		for _, userID := range users {
 			wg.Go(func() {
-				if rec := addItem(cartID, item); rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
+				if rec := addItem(userID, item); rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
 					t.Errorf("add: %d %q, want 200 or 404", rec.Code, rec.Body)
 				}
-				rec := placeOrder(fmt.Sprintf(`{"cart_id": %d}`, cartID))
+				rec := placeOrder(userID)
 				if rec.Code != http.StatusCreated && rec.Code != http.StatusBadRequest {
 					t.Errorf("order: %d %q, want 201 or 400", rec.Code, rec.Body)
 				}
@@ -484,8 +473,8 @@ func TestProductDELETEAtTheSameTimeAsCartsAndOrders(t *testing.T) {
 			}
 		})
 		wg.Wait()
-		for _, cartID := range carts {
-			checkCart(t, cartID, nil, 0)
+		for _, userID := range users {
+			checkCart(t, userID, nil, 0)
 		}
 	}
 }

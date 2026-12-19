@@ -17,12 +17,11 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/products", WithAdmin(CreateProduct))
 	mux.HandleFunc("PUT /api/products/{id}", WithAdmin(UpdateProduct))
 	mux.HandleFunc("DELETE /api/products/{id}", WithAdmin(DeleteProduct))
-	mux.HandleFunc("POST /api/carts", CreateCart)
-	mux.HandleFunc("GET /api/carts/{id}", GetCart)
-	mux.HandleFunc("POST /api/carts/{id}/items", AddCartItem)
-	mux.HandleFunc("PUT /api/carts/{id}/items/{product_id}", SetCartItemQuantity)
-	mux.HandleFunc("DELETE /api/carts/{id}/items/{product_id}", RemoveCartItem)
-	mux.HandleFunc("POST /api/orders", CreateOrder)
+	mux.HandleFunc("GET /api/cart", WithUser(GetCart))
+	mux.HandleFunc("POST /api/cart/items", WithUser(AddCartItem))
+	mux.HandleFunc("PUT /api/cart/items/{product_id}", WithUser(SetCartItemQuantity))
+	mux.HandleFunc("DELETE /api/cart/items/{product_id}", WithUser(RemoveCartItem))
+	mux.HandleFunc("POST /api/orders", WithUser(CreateOrder))
 	mux.HandleFunc("GET /api/orders/{id}", GetOrder)
 	return mux
 }

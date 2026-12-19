@@ -80,19 +80,27 @@ func readLogin(w http.ResponseWriter, r *http.Request) (username, password strin
 	return body.Username, body.Password, ok
 }
 
-// WithAdmin lets only an admin through to next, which gets the user: 401 without a valid token, 403 for a customer.
-func WithAdmin(next func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
+// userHandler is a handler that gets the user who sent the request.
+type userHandler func(w http.ResponseWriter, r *http.Request, user store.User)
+
+// WithUser lets only requests with a valid token through to next. Others get 401.
+func WithUser(next userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user, ok := readUser(w, r)
-		if !ok {
-			return
+		if user, ok := readUser(w, r); ok {
+			next(w, r, user)
 		}
+	}
+}
+
+// WithAdmin lets only an admin through to next. Customers get 403, and requests without a valid token 401.
+func WithAdmin(next userHandler) http.HandlerFunc {
+	return WithUser(func(w http.ResponseWriter, r *http.Request, user store.User) {
 		if !user.IsAdmin {
 			http.Error(w, "only an admin can do this", http.StatusForbidden)
 			return
 		}
 		next(w, r, user)
-	}
+	})
 }
 
 // readUser returns the user the token belongs to. It writes the error response and returns false when there is none.

@@ -1,11 +1,11 @@
 # vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
-# "Sepet aç" ve "Sipariş ver" yanıtlarındaki id'leri aşağıdaki cart ve order'a,
-# "Yönetici girişi" yanıtındaki token'ı admin'e yaz.
+# "Giriş yap" yanıtındaki token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
+# "Sipariş ver" yanıtındaki id'yi order'a yaz.
 
 @host = http://localhost:8080
-@cart = 1
 @order = 1
+@user = musteri-token
 @admin = yonetici-token
 
 ### Sunucu ayakta mı → 200
@@ -55,47 +55,45 @@ Content-Type: application/json
 
 {"name": "Kupa", "price": 9990}
 
-### Sepet aç → 201
-POST {{host}}/api/carts
-
 ### Sepete 2 Kupa ekle → 200
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 2, "quantity": 2}
 
 ### Sepete 1 Defter ekle → 200
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 3, "quantity": 1}
 
 ### Kupa adedini 3 yap → 200
-PUT {{host}}/api/carts/{{cart}}/items/2
+PUT {{host}}/api/cart/items/2
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"quantity": 3}
 
 ### Defteri sepetten çıkar → 200
-DELETE {{host}}/api/carts/{{cart}}/items/3
+DELETE {{host}}/api/cart/items/3
+Authorization: Bearer {{user}}
 
 ### Sepeti gör → 200
-GET {{host}}/api/carts/{{cart}}
+GET {{host}}/api/cart
+Authorization: Bearer {{user}}
 
 ### Sipariş ver → 201, sepet boşalır
 POST {{host}}/api/orders
-Content-Type: application/json
-
-{"cart_id": {{cart}}}
+Authorization: Bearer {{user}}
 
 ### Siparişi gör → 200
 GET {{host}}/api/orders/{{order}}
 
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
-Content-Type: application/json
-
-{"cart_id": {{cart}}}
+Authorization: Bearer {{user}}
 
 ### Hata: girişsiz ürün ekleme → 401
 POST {{host}}/api/products
@@ -111,7 +109,8 @@ Content-Type: application/json
 {"name": "Kalem"}
 
 ### Hata: adet 100'den büyük → 400
-POST {{host}}/api/carts/{{cart}}/items
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"product_id": 2, "quantity": 101}
@@ -122,8 +121,8 @@ GET {{host}}/api/products/abc
 ### Hata: olmayan ürün → 404
 GET {{host}}/api/products/999999
 
-### Hata: olmayan sepet → 404
-GET {{host}}/api/carts/999999
+### Hata: girişsiz sepet → 401
+GET {{host}}/api/cart
 
 ### Hata: olmayan sipariş → 404
 GET {{host}}/api/orders/999999

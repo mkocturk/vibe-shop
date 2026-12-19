@@ -527,3 +527,24 @@ Kullanıcı "V6 onaylıyorum" dedi. V6 tamam, `vibe-shop-db` bundan sonra durdur
 | Boş veritabanında `ADMIN_USERNAME=patron` | Yönetici `patron`; `admin` / `admin1234` `401` |
 | Boş veritabanında kısa `ADMIN_PASSWORD` | Sunucu açılmadı, nedeni log'da |
 | Veritabanı kapalı | `500`; log'da parola, özet ve token yok |
+
+## 2026-12-19 · Görev 18 · Kişisel sepet ve sipariş verme
+
+**`go test`, kod değişmeden önce:** yeni adreslere çevrilen sepet, sipariş ve ürün testlerinden 28'i beklendiği gibi başarısız.
+
+**`go test -race ./...`, sonra:** 62 testin 62'si geçti. Eski sepet numarasını deneyen testler ve V5 veritabanını yükseltme testi artık gerekmediği için çıktı. `gofmt`, `go vet`, build temiz. Aynı anda gelen istekleri deneyen testler 10 kez tekrarlandı, hepsi geçti; kayıt testi tekrarlanabilsin diye her seferinde yeni ad kullanır.
+
+**curl** (20:38, geçici bir Compose projesi):
+
+| Deneme | Sonuç |
+|---|---|
+| V6 sunucusunun oluşturduğu veritabanıyla açma | Sunucu açılmadı, `docker compose down -v` gerektiğini yazdı; tablolar değişmedi |
+| Sıfırlanınca tablolar | `cart_items`, `order_items`, `orders`, `products`, `users` |
+| `GET /api/cart`, `POST /api/orders`, tokensız | `401` |
+| `GET /api/carts/1` | `404` |
+| `ayse` 2 Kupa, `veli` 1 Defter ekledi | Herkes yalnızca kendininkini görüyor |
+| `veli`, `ayse`'nin sepetindeki Kupa'nın adedini değiştirmeye çalıştı | `404`, `ayse`'nin sepeti aynı |
+| `ayse` adedi 3 yaptı, sonra 98 daha ekledi | `200`, `400` |
+| `ayse` sipariş verdi, yeniden denedi | `201` (`269,70 TL`), `400`; `veli`'nin sepeti aynı |
+| `orders` tablosu | Sipariş 1'in sahibi `ayse` |
+| Veritabanı kapalı, sonra açık | `500`, sonra `200` |
