@@ -689,3 +689,99 @@ GitHub'dan temiz kopya, `.env` yok, boş veritabanı, gerçek Keycloak 26.8.1; A
 | Belgeler | Görev 24'teki deneme; o günden beri kod değişmedi |
 | Veritabanı kapalı, sonra açık | `500`, `/health` `200`; açılınca düzeldi |
 | Log | Parola ve token yok, data race yok |
+
+## 2026-12-22 · Görev 25: ürünün stoku
+
+**Önce başarısız test:** yeni testler derlenmedi (`Stock` alanı yoktu). Kod yazılınca bir test daha yakaladı: stoku 0 olan ürün 100 diye kaydediliyordu, çünkü GORM sıfır değeri `INSERT`'e koymuyor. Ekleme düz SQL'e çevrildi.
+
+**`go test -race ./...`:** 65 testin 65'i geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, V8 sunucusunun oluşturduğu veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| V8 veritabanıyla V9 sunucusu açılır | Açıldı; eski üç ürün 100 stokla, listede `"in_stock": true`, adet yok |
+| Yönetici stok 40 ve 0 ile ürün ekler | `201`, yanıtta `"stock": 40` / `"in_stock": false, "stock": 0` |
+| Stoksuz ve 1.000.001 stokla | İkisi de `400`, `stock must be between 0 and 1000000` |
+| Müşteri ürün ekler | `403` |
+| Yönetici stoku 7 yapar | `200`, `"stock": 7`; veritabanında 7 |
+| Token'sız liste | Hiçbir üründe adet yok, Silgi `"in_stock": false` |
+| Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 26: yönetici adedi okurken görür
+
+**Önce başarısız test:** iki yeni test ve `TestWithoutKeycloakKeys`'e eklenen iki satır kodsuz başarısız oldu: yönetici adedi görmedi, bozuk token `200` aldı, anahtar yokken `200` döndü. Testin kendisinde de bir hata vardı (yardımcı, karşılaştırılan listeyi yerinde değiştiriyordu), düzeltildi.
+
+**`go test -race ./...`:** 67 testin 67'i geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, Görev 25'in veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| Keycloak kapalı, API anahtarları hiç indirmemiş | Yönetici token'ıyla liste `503`, token'sız `200` |
+| Keycloak açılınca, aynı sunucu | Yönetici listesi `200`, adetler 100, 7, 100, 40, 0 |
+| Yönetici, stoku 0 olan ürünün detayı | `"in_stock": false, "stock": 0` |
+| Müşteri, liste ve detay | Hiçbir üründe adet yok |
+| Bozuk token'la liste; bozuk token ve bozuk numarayla detay | İkisi de `401` |
+| Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 27: sepete stoktan fazlası eklenmez
+
+**Önce başarısız test:** üç yeni testten ikisi kodsuz başarısız oldu: stoku 2 olan üründen 3 eklenebildi, stoku 0 olana ekleme geçti, aynı anda 20 eklemenin 20'si de `200` aldı. Sıralama testi kodsuz da geçiyordu, kod sonrasında da geçti.
+
+**`go test -race ./...`:** 70 testin 70'i geçti; stok ve eşzamanlılık testleri art arda 5 kez geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| Stoku 2 olan Kalem'den 2 ekle, sonra 1 daha; adeti 3 yap | `200`, sonra `409` ve `409`, `not enough stock: Kalem`, mesajda adet yok |
+| Başka müşteri aynı üründen 2 ekler | `200`, sepet stok ayırmıyor |
+| Yönetici stoku 0 yapar | Sepet 2 adetle duruyor; adeti 1 yapmak `409`, ürünü çıkarmak `200` |
+| Stoku 0 olan üründen 101 adet | `400`, adet kuralı stoktan önce |
+| `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü (yeni: stoku biten Defter `409`) |
+| Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 28: sipariş stoku düşer
+
+**Önce başarısız test:** dört yeni testin dördü de kodsuz başarısız oldu: stok düşmedi, stok yetmezken sipariş verildi, son adede aynı anda 20 siparişin 20'si geçti.
+
+**`go test -race ./...`:** 74 testin 74'i geçti. Stok ve eşzamanlılık testleri, ürün silmeyle aynı anda sipariş testi dahil, art arda 10 kez geçti; deadlock yok. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| İki müşteri son Kalem'i sepete koyar, ikisi de sipariş verir | Ayşe `201`, Veli `409` `not enough stock: Kalem`; Veli'nin sepeti duruyor; stok 0 |
+| Sepette 2 Kupa ve 3 Defter, yönetici Defter'i 2'ye indirir | Sipariş `409`; Kupa 100, Defter 2, hiçbir şey değişmedi |
+| Defter adedi 2 yapılınca | `201`, 269,80 TL; Kupa 98, Defter 0 |
+| 10 müşteri aynı iki ürünü, yarısı ters sırayla sepete koyup aynı anda sipariş verir | 10'u da `201`, iki ürünün stoku 0 |
+| Log | Token, parola, data race, veritabanı hatası yok |
+
+Deneme betiği bir kez çöktü: 2 harfli deneme kullanıcı adı Keycloak'ın kuralına takıldı. API'yle ilgisi yok, adlar düzeltilip o bölüm yeniden çalıştırıldı.
+
+## 2026-12-22 · Görev 29: belgeler
+
+Kod değişmedi. GitHub'dan alınmış temiz kopya (`6b5ce3b`) ve yeni README, Docker'daki API, `.env` yok, gerçek Keycloak:
+
+| Deneme | Sonuç |
+|---|---|
+| `docker compose up --build`, token'sız liste | 25 saniyede hazır; üç ürün `"in_stock": true`, adet yok |
+| README'deki terminal komutları, stoklu ürün | `201`, yanıtta `"stock": 40` |
+| Stoksuz ürün | `400`, README'nin sorun tablosundaki mesaj |
+| `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü |
+| API log'u | Token ve parola yok |
+
+## 2026-12-22 · V9 son kontrol
+
+**`go test -race ./...`:** 74 testin 74'ü geçti, atlanan yok. `gofmt`, `go vet`, build temiz. Listedeki her madde için yazılan 15 test tek tek geçti. Stok ve eşzamanlılık testleri Görev 28'de art arda 10 kez geçmişti.
+
+Temiz kopya, Docker'daki API, gerçek Keycloak:
+
+| Madde | Sonuç |
+|---|---|
+| Yönetici 1 stokla ürün ekler, iki müşteri sepete koyar | İkisi de `200`, sepet stok ayırmıyor |
+| Biri sipariş verir, sonra diğeri | `201`, sonra `409` `not enough stock: Cetvel` |
+| Yönetici ve müşteri ürüne bakar | Yönetici `"stock": 0`, müşteri yalnızca `"in_stock": false` |
+| Belgeler | Görev 29'daki deneme: README komutları ve `api.http`'deki 31 istek |
+| Log | Token, parola, data race yok |

@@ -41,10 +41,10 @@ Terminalden (Linux ve macOS) yönetici olarak ürün eklemek:
 ```
 curl localhost:8081/realms/vibe-shop/protocol/openid-connect/token -d grant_type=password -d client_id=vibe-shop-cli -d username=admin -d password=admin1234
 TOKEN='yanıttaki access_token'
-curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": "Kalem", "price": 1500}'
+curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": "Kalem", "price": 1500, "stock": 40}'
 ```
 
-Fiyat kuruştur: `1500`, 15,00 TL demektir. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
+Fiyat kuruştur: `1500`, 15,00 TL demektir. Stok zorunludur, 0-1.000.000. Stok adedini yalnızca yönetici görür, ürün listesini kendi token'ıyla isteyince; diğerleri yalnızca `in_stock` (var mı) görür. Sipariş verilince stok düşer. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
 
 **Başka birini yönetici yapmak:** <http://localhost:8081/admin> adresine `admin` / `admin1234` ile gir. "Manage realms"ten `vibe-shop`'u, "Users"tan kişiyi aç. "Role mapping" → "Assign role" → "Realm roles" ile `admin`'i işaretle, "Assign"a bas. Kişi yeni bir token alınca yönetici olur. Panelin üstündeki sarı "temporary admin" uyarısı yerel geliştirmede sorun değildir.
 
@@ -108,6 +108,8 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `log in first` (`401`) | Token yok, yanlış ya da süresi dolmuş. Yeniden giriş yap, yeni `access_token`'ı yapıştır. `go run .` kullanıyor ve `KEYCLOAK_PORT`'u değiştirdiysen "Ayarlar" bölümüne bak. |
 | `logins cannot be checked right now` (`503`) | Keycloak henüz açılmadı ya da kapalı. Yarım dakika bekleyip yeniden dene. Sürüyorsa `docker compose logs keycloak` çıktısına bak. |
 | `localhost:8081` açılmıyor, Keycloak kapanıyor | `.env`'deki `ADMIN_PASSWORD`'de `"`, `\` ya da `$` varsa çıkar, `docker compose up --build` çalıştır. |
+| `not enough stock` (`409`) | Sepetteki adet stoku geçiyor. Adeti azalt ya da yönetici stoku artırsın. |
+| `stock must be between 0 and 1000000` (`400`) | Ürün eklerken ya da değiştirirken `"stock"` göndermedin. |
 | `only an admin can do this` (`403`) | Müşteri token'ı kullanıyorsun. Yönetici olarak giriş yap. Yöneticilik yeni verildiyse yeni token al. |
 | Başka bir şey | `docker compose logs` çıktısını ekiple paylaş. |
 

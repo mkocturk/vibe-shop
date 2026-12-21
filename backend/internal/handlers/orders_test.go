@@ -269,3 +269,107 @@ func TestOrderGETErrors(t *testing.T) {
 		}
 	}
 }
+
+// stockOf reads a product's stock directly from the test database.
+func stockOf(t *testing.T, productID int) string {
+	t.Helper()
+	return queryText(t, "SELECT stock FROM products WHERE id = ?", productID)
+}
+
+func TestOrderPOSTLowersTheStock(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 5}`)
+	id := newUser(t)
+	addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 3}`, kalem.ID))
+
+	orderCart(t, id)
+	if got := stockOf(t, kalem.ID); got != "2" {
+		t.Errorf("stock = %s, want 2", got)
+	}
+}
+
+func TestOrderPOSTWithoutEnoughStockChangesNothing(t *testing.T) {
+	removeAddedProducts(t)
+	silgi := createProduct(t, `{"name": "Silgi", "price": 500, "stock": 5}`)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 3}`)
+	id := newUser(t)
+	addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, silgi.ID))
+	addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 3}`, kalem.ID))
+	cart := sendAsUser(id, http.MethodGet, "/api/cart", "").Body.String()
+	// The admin lowers the stock after the pens went into the cart.
+	if rec := putProduct(fmt.Sprint(kalem.ID), `{"name": "Kalem", "price": 1500, "stock": 2}`); rec.Code != http.StatusOK {
+		t.Fatalf("stock 2: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	checkOutOfStock(t, "order", placeOrder(id))
+	if got := sendAsUser(id, http.MethodGet, "/api/cart", "").Body.String(); got != cart {
+		t.Errorf("cart = %q, want %q", got, cart)
+	}
+	if got := stockOf(t, silgi.ID) + " " + stockOf(t, kalem.ID); got != "5 2" {
+		t.Errorf("stocks = %s, want 5 2", got)
+	}
+	if got := queryText(t, "SELECT count(*) FROM orders WHERE user_id = ?", id); got != "0" {
+		t.Errorf("orders = %s, want 0", got)
+	}
+}
+
+func TestOrderPOSTForTheLastOneAtTheSameTime(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 1}`)
+	users := make([]int, 20)
+	for i := range users {
+		users[i] = newUser(t)
+		addItem(users[i], fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, kalem.ID))
+	}
+	codes := make([]int, len(users))
+	var wg sync.WaitGroup
+	for i, id := range users {
+		wg.Go(func() { codes[i] = placeOrder(id).Code })
+	}
+	wg.Wait()
+
+	won := 0
+	for i, code := range codes {
+		switch code {
+		case http.StatusCreated:
+			won++
+			checkCart(t, users[i], []store.CartItem{}, 0)
+		case http.StatusConflict:
+			checkCart(t, users[i], kalemItem(kalem.ID, 1), 1500)
+		default:
+			t.Errorf("user %d: status = %d, want %d or %d", i, code, http.StatusCreated, http.StatusConflict)
+		}
+	}
+	if won != 1 || stockOf(t, kalem.ID) != "0" {
+		t.Errorf("%d orders went through and the stock is %s, want 1 and 0", won, stockOf(t, kalem.ID))
+	}
+}
+
+func TestOrderPOSTOfTheSameProductsAtTheSameTime(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 10}`)
+	silgi := createProduct(t, `{"name": "Silgi", "price": 500, "stock": 10}`)
+	users := make([]int, 10)
+	for i := range users {
+		users[i] = newUser(t)
+		// Half the carts got the products in the other order; the order is locked by product number either way.
+		first, second := kalem.ID, silgi.ID
+		if i%2 == 1 {
+			first, second = second, first
+		}
+		addItem(users[i], fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, first))
+		addItem(users[i], fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, second))
+	}
+	var wg sync.WaitGroup
+	for _, id := range users {
+		wg.Go(func() {
+			if code := placeOrder(id).Code; code != http.StatusCreated {
+				t.Errorf("status = %d, want %d", code, http.StatusCreated)
+			}
+		})
+	}
+	wg.Wait()
+	if got := stockOf(t, kalem.ID) + " " + stockOf(t, silgi.ID); got != "0 0" {
+		t.Errorf("stocks = %s, want 0 0", got)
+	}
+}

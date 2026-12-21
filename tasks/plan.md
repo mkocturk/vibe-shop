@@ -5,17 +5,24 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 ## Ürün
 - Silme önce ürün satırını kilitler, sonra ürünü sepetlerden çıkarır. `ON DELETE CASCADE` kullanılmadı, çünkü GORM var olan foreign key'i değiştirmez.
 - Ürün silinirken sepete eklenirse veritabanı foreign key hatası verir; `AddItem` bunu `404`'e çevirir.
+- `stock` sütununun `default:100`'ü yalnızca V9'dan önceki satırlar içindir: GORM sütunu eklerken eski satırlara bunu yazar. Ürün ekleme düz SQL'dir, çünkü GORM sıfır stoku `INSERT`'e koymaz, `Select` ile bile, ve veritabanı 100 yazar.
+- Stok, JSON'a hiç yazılmayan `Stock` alanındadır. Adet yalnızca yöneticiye, ayrı `StockForAdmin` alanıyla (`*int`, `omitempty`) gider; böylece yanlışlıkla müşteriye adet giden bir yol yoktur, yöneticiye `0` da görünür.
+- Gövdedeki stok `*int` ile okunur: eksik alan `0` sayılsaydı `400` yerine tükenmiş ürün eklenirdi.
+- Ürün okurken `Authorization` başlığı yoksa istek token'sızdır; varsa, boş bile olsa, doğrulanır.
 
 ## Sepet
-- Ürün ekleme tek SQL komutudur: aynı anda gelen iki ekleme birbirini ezmez, adet 100'ü geçecekse hiçbir şey yazılmaz.
+- Ürün ekleme tek SQL komutudur ve koşulunda hem 100 sınırı hem stok vardır: aynı anda gelen iki ekleme birbirini ezmez, birlikte stoku geçemez. Hiçbir şey yazılmazsa nedeni sonradan okunur (ürün yok, 100 sınırı, stok), API'nin hata sırasıyla.
 - Ad, fiyat ve toplam saklanmaz, okurken hesaplanır.
 
 ## Sipariş
 - Kullanıcı satırı kilitlenir, sipariş `DELETE ... RETURNING` ile sepetten çıkan satırlardan kurulur. Böylece aynı sepetten iki sipariş çıkmaz, o sırada değişen adet kaybolmaz.
 - `order_items`, `products`'a foreign key ile bağlı değildir; yoksa sipariş verilmiş ürün silinemezdi.
+- Sepetteki ürünler, sepet satırlarından önce ve numara sırasıyla kilitlenir. Ürün silme de önce ürünü sonra sepet satırlarını kilitler; sıra aynı olmazsa ikisi birbirini bekleyip kalırdı (deadlock). `FOR NO KEY UPDATE`, ürünü sepete eklemeyi bekletmez. Kilitten sonra sepete eklenen ürün sepetten çıkınca kilitlenir.
+- Stok yetmezse hata işlemin içinden döner, geri alma sepeti de geri koyar.
 
 ## Testler
-- Bütün testler aynı veritabanını paylaşır: her test kendi kullanıcısını ekler, eklediği ürünü siler, değiştirdiğini geri koyar.
+- Bütün testler aynı veritabanını paylaşır: her test kendi kullanıcısını ekler, eklediği ürünü siler, değiştirdiğini geri koyar. `newUser`, testin sonunda örnek ürünlerin stokunu 100'e geri çeker.
+- Stok testleri kendi ürününü ekler; son adet için aynı anda 20 sipariş, aynı ürünler için ters sırayla 10 sipariş gönderilir.
 
 ## Kullanıcılar
 - `carts` tablosu yoktur, `cart_items` doğrudan `user_id`'ye bağlıdır. Böylece kişi başına ikinci bir sepet oluşamaz.
@@ -35,14 +42,3 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Yalnızca imza için olan RSA anahtarları alınır; Keycloak aynı listede şifreleme anahtarı da yayınlar.
 - Elimizde anahtar varken tanınmayan anahtarla imzalı token `401` alır, o sırada Keycloak'a ulaşılamasa bile.
 
-## V9 planı: stok
-Kurallar `SPEC.md`'nin "V9: Stok" bölümünde. Yeni route, tablo ve dış kütüphane yok. Belgeler görevinde bu bölüm yukarıdaki bölümlere işlenir.
-
-- **Sütun:** `products.stock`, `not null`, `default:100`, `check: stock BETWEEN 0 AND 1000000`. GORM var olan tabloya sütunu varsayılanla ekler, eski satırlar 100 alır; V8 veritabanı açılır. Yeni ürünlerin stoku her zaman açıkça yazılır, varsayılan yalnızca eski satırlar içindir.
-- **Gövdede eksik stok:** `Stock *int` ile okunur. `int` olsaydı eksik alan `0` olur, `400` yerine tükenmiş ürün eklenirdi. `1.5` ya da `"5"` zaten JSON okunurken `400` alır.
-- **JSON:** `store.Product`'ta `Stock` JSON'a yazılmaz, `InStock` her zaman yazılır. Adet, yalnızca yönetici yanıtında doldurulan ayrı bir alanla (`*int`, `omitempty`) yazılır. Böylece müşteriye adet giden bir yol kalmaz ve yöneticiye `0` adet de görünür.
-- **Ürün okurken token:** `Authorization` başlığı yoksa istek token'sızdır. Başlık varsa, ne yazarsa yazsın, `readUser`'dan geçer: bozuksa `401`, anahtar yoksa `503`. Ürün okuma `WithUser` ile kaydedilmez, handler'ın içinde çağrılır.
-- **Sepet:** Ekleme yine tek SQL komutudur; koşula ürünün stoku da girer (`<= stock` ve `<= 100`). Hiçbir satır yazılmazsa nedeni ürün yeniden okunarak bulunur: ürün yok `404`, 100 sınırı `400`, stok `409`. Adeti değiştirme de stoku aynı komutta kontrol eder.
-- **Sipariş:** Kullanıcı kilidinden sonra, sepetteki ürünlerin satırları numara sırasıyla `FOR UPDATE` kilitlenir. Sıra sabit olduğu için aynı ürünleri alan iki müşteri birbirini kilitlemez (deadlock). Sonra stok kontrol edilir; yetmeyen varsa ilk yetmeyenin adıyla `409`, işlem geri alınır. Yetiyorsa stok düşülür, sipariş eskisi gibi kaydedilir. Hepsi tek işlemdir.
-- **Hata tipi:** `store.OutOfStockError{Name}`; handler `errors.As` ile `409`'a çevirir. Mesajda yalnızca ad vardır.
-- **Testler:** Stoğu değiştiren test, ürünü kendisi ekler ve siler; paylaşılan örnek ürünlerin stoku değişmez. Son adet için aynı anda 20 sipariş gönderilir: tam biri `201`, stok `0`.

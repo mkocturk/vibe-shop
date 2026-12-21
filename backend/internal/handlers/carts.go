@@ -99,7 +99,10 @@ func respondUpdatedCart(w http.ResponseWriter, userID int, err error) {
 
 // respond writes body as JSON, or the error response that matches err.
 func respond(w http.ResponseWriter, status int, body any, err error) {
+	var outOfStock store.OutOfStockError
 	switch {
+	case errors.As(err, &outOfStock):
+		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
