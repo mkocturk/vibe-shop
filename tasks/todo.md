@@ -9,7 +9,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Ürün listesi ve detayı herkese `in_stock` döner, adet dönmez. Ekleme ve değiştirme yanıtı (yalnız yönetici) adedi de döner.
   - Dosyalar: `store/products.go`, `handlers/products.go`, testleri, `api.http`
   - Dene: V8 veritabanıyla aç, eski ürünler 100; stoklu ürün ekle, `stock` olmadan `400`.
-- [ ] **Görev 26: yönetici adedi okurken görür** (25'ten sonra)
+- [x] **Görev 26: yönetici adedi okurken görür** (25'ten sonra)
   - Ürün listesi ve detayı yönetici token'ıyla `stock` da döner; müşteri ve token'sız yalnızca `in_stock`.
   - Token gönderildiyse doğru olmalı: bozuk `401`, anahtar yokken `503`.
   - Dosyalar: `handlers/products.go`, `handlers/auth.go`, testleri, `api.http`

@@ -33,6 +33,15 @@ func WithAdmin(next userHandler) http.HandlerFunc {
 	})
 }
 
+// readOptionalUser is readUser for requests that anyone may send. Without an Authorization header,
+// it returns ok and no user. With one, whatever it holds, the token must be valid.
+func readOptionalUser(w http.ResponseWriter, r *http.Request) (user store.User, ok bool) {
+	if _, sent := r.Header["Authorization"]; !sent {
+		return store.User{}, true
+	}
+	return readUser(w, r)
+}
+
 // readUser returns the user the token belongs to. It writes the error response and returns false when there is none.
 func readUser(w http.ResponseWriter, r *http.Request) (store.User, bool) {
 	scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")

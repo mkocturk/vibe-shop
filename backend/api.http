@@ -37,6 +37,10 @@ GET {{host}}/api/products
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
+### Bütün ürünler, yönetici stok adedini de görür → 200
+GET {{host}}/api/products
+Authorization: Bearer {{admin}}
+
 ### Ürün ekle, yalnızca yönetici; yanıtta stok adedi de var → 201
 POST {{host}}/api/products
 Authorization: Bearer {{admin}}
@@ -91,6 +95,10 @@ Authorization: Bearer {{user}}
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}
+
+### Hata: ürün listesine bozuk token → 401
+GET {{host}}/api/products
+Authorization: Bearer bozuk-token
 
 ### Hata: girişsiz ürün ekleme → 401
 POST {{host}}/api/products

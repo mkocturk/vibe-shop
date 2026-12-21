@@ -707,3 +707,20 @@ Gerçek Keycloak ile, V8 sunucusunun oluşturduğu veritabanında, API `-race` i
 | Yönetici stoku 7 yapar | `200`, `"stock": 7`; veritabanında 7 |
 | Token'sız liste | Hiçbir üründe adet yok, Silgi `"in_stock": false` |
 | Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 26: yönetici adedi okurken görür
+
+**Önce başarısız test:** iki yeni test ve `TestWithoutKeycloakKeys`'e eklenen iki satır kodsuz başarısız oldu: yönetici adedi görmedi, bozuk token `200` aldı, anahtar yokken `200` döndü. Testin kendisinde de bir hata vardı (yardımcı, karşılaştırılan listeyi yerinde değiştiriyordu), düzeltildi.
+
+**`go test -race ./...`:** 67 testin 67'i geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, Görev 25'in veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| Keycloak kapalı, API anahtarları hiç indirmemiş | Yönetici token'ıyla liste `503`, token'sız `200` |
+| Keycloak açılınca, aynı sunucu | Yönetici listesi `200`, adetler 100, 7, 100, 40, 0 |
+| Yönetici, stoku 0 olan ürünün detayı | `"in_stock": false, "stock": 0` |
+| Müşteri, liste ve detay | Hiçbir üründe adet yok |
+| Bozuk token'la liste; bozuk token ve bozuk numarayla detay | İkisi de `401` |
+| Log | Token, parola, data race yok |

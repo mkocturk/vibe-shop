@@ -121,6 +121,8 @@ func TestWithoutKeycloakKeys(t *testing.T) {
 		{customer, http.MethodPost, "/api/products", http.StatusServiceUnavailable},
 		{"", http.MethodGet, "/api/cart", http.StatusUnauthorized},
 		{"", http.MethodGet, "/api/products", http.StatusOK},
+		{customer, http.MethodGet, "/api/products", http.StatusServiceUnavailable},
+		{customer, http.MethodGet, "/api/products/1", http.StatusServiceUnavailable},
 		{"", http.MethodGet, "/health", http.StatusOK},
 	} {
 		if rec := sendAs(tt.token, tt.method, tt.path, ""); rec.Code != tt.want {
@@ -197,5 +199,55 @@ func TestDatabaseErrorIsLoggedWithoutTheToken(t *testing.T) {
 	}
 	if strings.Contains(string(logged), token) || strings.Contains(string(logged), "log-user") {
 		t.Errorf("the log holds the token or the user: %s", logged)
+	}
+}
+
+// adminJSON is what an admin gets for these products: the stock count too.
+func adminJSON(t *testing.T, products ...store.Product) string {
+	t.Helper()
+	products = slices.Clone(products) // the caller's slice may be wantProducts
+	for i := range products {
+		products[i] = products[i].WithStock()
+	}
+	if len(products) == 1 {
+		return publicJSON(t, products[0])
+	}
+	return publicJSON(t, products)
+}
+
+func TestProductReadsShowStockOnlyToAdmin(t *testing.T) {
+	for _, tt := range []struct{ name, token, list, one string }{
+		{"admin", adminToken(), adminJSON(t, wantProducts...), adminJSON(t, wantProducts[1])},
+		{"customer", tokenFor("a-customer"), publicJSON(t, wantProducts), publicJSON(t, wantProducts[1])},
+		{"no token", "", publicJSON(t, wantProducts), publicJSON(t, wantProducts[1])},
+	} {
+		if rec := sendAs(tt.token, http.MethodGet, "/api/products", ""); rec.Code != http.StatusOK || rec.Body.String() != tt.list {
+			t.Errorf("list as %s: %d %q, want %d %q", tt.name, rec.Code, rec.Body, http.StatusOK, tt.list)
+		}
+		if rec := sendAs(tt.token, http.MethodGet, "/api/products/2", ""); rec.Code != http.StatusOK || rec.Body.String() != tt.one {
+			t.Errorf("product as %s: %d %q, want %d %q", tt.name, rec.Code, rec.Body, http.StatusOK, tt.one)
+		}
+	}
+	if !strings.Contains(adminJSON(t, wantProducts[1]), `"stock":100`) {
+		t.Errorf("admin JSON %q has no stock count", adminJSON(t, wantProducts[1]))
+	}
+}
+
+func TestProductReadsWithBadTokenGetUnauthorized(t *testing.T) {
+	headers := map[string]string{"empty": "", "other scheme": "Basic " + adminToken()}
+	for name, token := range badTokens() {
+		headers[name] = "Bearer " + token
+	}
+	// The token is checked before the id, like every other error.
+	for _, path := range []string{"/api/products", "/api/products/2", "/api/products/abc", "/api/products/999999"} {
+		for name, header := range headers {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", header)
+			rec := httptest.NewRecorder()
+			newMux().ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("%s with %s: status = %d, want %d", path, name, rec.Code, http.StatusUnauthorized)
+			}
+		}
 	}
 }

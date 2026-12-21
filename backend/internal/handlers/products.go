@@ -11,20 +11,33 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// ListProducts returns every product as a JSON array.
+// ListProducts returns every product as a JSON array. An admin also gets the stock counts.
 func ListProducts(w http.ResponseWriter, r *http.Request) {
+	user, ok := readOptionalUser(w, r)
+	if !ok {
+		return
+	}
 	products, err := store.Products()
 	if err != nil {
 		log.Printf("list products: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
+	if user.IsAdmin {
+		for i := range products {
+			products[i] = products[i].WithStock()
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(products)
 }
 
-// GetProduct returns the product whose id is in the URL.
+// GetProduct returns the product whose id is in the URL. An admin also gets the stock count.
 func GetProduct(w http.ResponseWriter, r *http.Request) {
+	user, ok := readOptionalUser(w, r)
+	if !ok {
+		return
+	}
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		http.Error(w, "invalid product id", http.StatusBadRequest)
@@ -39,6 +52,9 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 	if !found {
 		http.Error(w, "product not found", http.StatusNotFound)
 		return
+	}
+	if user.IsAdmin {
+		product = product.WithStock()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(product)
