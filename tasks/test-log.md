@@ -771,3 +771,17 @@ Kod değişmedi. GitHub'dan alınmış temiz kopya (`6b5ce3b`) ve yeni README, D
 | Stoksuz ürün | `400`, README'nin sorun tablosundaki mesaj |
 | `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü |
 | API log'u | Token ve parola yok |
+
+## 2026-12-22 · V9 son kontrol
+
+**`go test -race ./...`:** 74 testin 74'ü geçti, atlanan yok. `gofmt`, `go vet`, build temiz. Listedeki her madde için yazılan 15 test tek tek geçti. Stok ve eşzamanlılık testleri Görev 28'de art arda 10 kez geçmişti.
+
+Temiz kopya, Docker'daki API, gerçek Keycloak:
+
+| Madde | Sonuç |
+|---|---|
+| Yönetici 1 stokla ürün ekler, iki müşteri sepete koyar | İkisi de `200`, sepet stok ayırmıyor |
+| Biri sipariş verir, sonra diğeri | `201`, sonra `409` `not enough stock: Cetvel` |
+| Yönetici ve müşteri ürüne bakar | Yönetici `"stock": 0`, müşteri yalnızca `"in_stock": false` |
+| Belgeler | Görev 29'daki deneme: README komutları ve `api.http`'deki 31 istek |
+| Log | Token, parola, data race yok |
