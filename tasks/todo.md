@@ -30,13 +30,20 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** kullanıcı iki hesapla son ürünü almayı dener.
 
-- [ ] **Görev 29: belgeler** (28'den sonra)
+- [x] **Görev 29: belgeler** (28'den sonra)
   - `SPEC.md`: V9 bölümü yukarıdaki bölümlere işlenir ve kalkar; "Şimdilik yok"tan stok çıkar. "Bitti sayılması için" listesi önce aşağıdaki son kontrole taşınır.
   - `README.md`: ürün ekleme örneğinde `stock`, sorun tablosunda `409`. `plan.md`: V9 kararları kalıcı bölümlere taşınır.
   - Dosyalar: `SPEC.md`, `README.md`, `tasks/plan.md`
   - Dene: `api.http`'deki her istek başlığındaki kodu döner; README adımları temiz kopyada.
 
-**Son kontrol:** `SPEC.md`'nin V9 "Bitti sayılması için" listesi tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:** aşağıdaki maddeler tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+- [ ] Testler: `stock` olmadan, tam sayı olmadan, -1 ve 1.000.001 ile ürün ekleme ve değiştirme `400`; 0 ve 1.000.000 kabul.
+- [ ] Testler: ürün listesi ve detayı token'sız ve müşteriyle yalnızca `in_stock`, yöneticiyle `stock` da; bozuk token `401`, anahtar yokken `503`.
+- [ ] Testler: stoktan fazlasını sepete ekleme ya da adeti stokun üstüne çıkarma `409`; stoku 0 olan ürün eklenemez; mesajda adet yok.
+- [ ] Testler: stok yetmezken sipariş `409` ve hiçbir şey değişmez; yetince stok düşer; son adede aynı anda gelen siparişlerden yalnızca biri geçer.
+- [ ] Testler: V8 veritabanı açılınca eski ürünlerin stoku 100; boş veritabanında örnekler 100.
+- [ ] Gerçek API ile curl: yönetici stok girer, müşteri son adedi alır, sonraki müşteri `409` alır.
+- [ ] `README.md`, `api.http` ve `SPEC.md` stoka göre güncellenir.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

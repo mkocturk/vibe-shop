@@ -759,3 +759,15 @@ Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
 | Log | Token, parola, data race, veritabanı hatası yok |
 
 Deneme betiği bir kez çöktü: 2 harfli deneme kullanıcı adı Keycloak'ın kuralına takıldı. API'yle ilgisi yok, adlar düzeltilip o bölüm yeniden çalıştırıldı.
+
+## 2026-12-22 · Görev 29: belgeler
+
+Kod değişmedi. GitHub'dan alınmış temiz kopya (`6b5ce3b`) ve yeni README, Docker'daki API, `.env` yok, gerçek Keycloak:
+
+| Deneme | Sonuç |
+|---|---|
+| `docker compose up --build`, token'sız liste | 25 saniyede hazır; üç ürün `"in_stock": true`, adet yok |
+| README'deki terminal komutları, stoklu ürün | `201`, yanıtta `"stock": 40` |
+| Stoksuz ürün | `400`, README'nin sorun tablosundaki mesaj |
+| `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü |
+| API log'u | Token ve parola yok |
