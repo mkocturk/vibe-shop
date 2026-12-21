@@ -100,3 +100,41 @@ Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "20
 - Canlıya alma, zaman aşımı ayarları, CI.
 
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
+
+## V9: Stok
+
+**Amaç:** Her ürünün stoku olsun. Stokta olmayan ürün satılmasın, aynı anda gelen siparişler bile stoktan fazlasını satamasın.
+
+### API'de değişenler
+| İstek | Değişiklik |
+|---|---|
+| `GET /api/products`, `GET /api/products/{id}` | Her üründe `"in_stock": true` ya da `false`. Yönetici token'ıyla adet de gelir: `"stock": 12` |
+| `POST /api/products`, `PUT /api/products/{id}` | Gövdede `"stock"` zorunlu: `{"name": "Kalem", "price": 1500, "stock": 40}` |
+| `POST /api/cart/items`, `PUT /api/cart/items/{product_id}` | Sepetteki adet stoku geçecekse `409` |
+| `POST /api/orders` | Sepetteki bir ürünün stoku yetmezse `409`, sipariş verilmez. Verilirse stok düşer |
+
+Yeni route, tablo ya da dış kütüphane yok; `products` tablosuna `stock` sütunu eklenir.
+
+### Kurallar
+- Stok 0-1.000.000 arası tam sayıdır. Yoksa, tam sayı değilse ya da aralık dışındaysa `400`. `0`, tükendi demektir.
+- `in_stock`, stok 0'dan büyükse `true`'dur. Adeti yalnızca yönetici görür; müşteriye ve token'sız isteğe hiçbir yerde adet söylenmez, hata mesajında da.
+- Ürün okumak token'sız da serbesttir. Ama token gönderildiyse doğru olmalıdır: bozuk ya da süresi dolmuşsa `401`, API Keycloak'ın anahtarlarını hiç indirememişse `503`.
+- Stok, sepete eklerken tutulmaz, yalnızca sipariş verilince düşer. Sepete ekleme ve sepetteki adeti değiştirme yalnızca o anki stoka bakar: sepetteki adet stoku geçecekse `409`, `not enough stock: Kupa`. Stoku 0 olan ürün sepete eklenemez.
+- Sipariş verilirken her ürünün stoku yeniden kontrol edilir. Biri bile yetmezse `409`, `not enough stock: Kupa`; sipariş, sepet ve stok değişmez. Yetiyorsa siparişi kaydetmek, sepeti boşaltmak ve stoku düşmek tek işlemdir.
+- Aynı ürünün son adedine aynı anda iki sipariş gelirse biri `201`, diğeri `409` alır. Stok hiçbir zaman 0'ın altına inmez.
+- Yönetici stoku sepetlerdeki adetten aza indirebilir. Sepet değişmez; o sepetle sipariş `409` alır, müşteri adeti azaltır.
+- Sepetten ürün çıkarmak stoka bakmaz. Sepet ve siparişin gövdesi değişmez.
+- Hata sırası aynı kalır: giriş ve yetki, sonra `400`, sonra `404`, en son `409`.
+- Var olan ürünler 100 stokla başlar; veritabanı sıfırlanmaz. Boş veritabanına eklenen üç örnek de 100 stokla gelir.
+
+### Bitti sayılması için
+- [ ] Testler: `stock` olmadan, tam sayı olmadan, -1 ve 1.000.001 ile ürün ekleme ve değiştirme `400`; 0 ve 1.000.000 kabul.
+- [ ] Testler: ürün listesi ve detayı token'sız ve müşteriyle yalnızca `in_stock`, yöneticiyle `stock` da; bozuk token `401`, anahtar yokken `503`.
+- [ ] Testler: stoktan fazlasını sepete ekleme ya da adeti stokun üstüne çıkarma `409`; stoku 0 olan ürün eklenemez; mesajda adet yok.
+- [ ] Testler: stok yetmezken sipariş `409` ve hiçbir şey değişmez; yetince stok düşer; son adede aynı anda gelen siparişlerden yalnızca biri geçer.
+- [ ] Testler: V8 veritabanı açılınca eski ürünlerin stoku 100; boş veritabanında örnekler 100.
+- [ ] Gerçek API ile curl: yönetici stok girer, müşteri son adedi alır, sonraki müşteri `409` alır.
+- [ ] `README.md`, `api.http` ve bu dosya stoka göre güncellenir.
+
+### V9'da yok
+Sepette stok ayırma, sipariş iptal edilince stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme ya da filtreleme.
