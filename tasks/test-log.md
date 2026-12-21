@@ -689,3 +689,21 @@ GitHub'dan temiz kopya, `.env` yok, boş veritabanı, gerçek Keycloak 26.8.1; A
 | Belgeler | Görev 24'teki deneme; o günden beri kod değişmedi |
 | Veritabanı kapalı, sonra açık | `500`, `/health` `200`; açılınca düzeldi |
 | Log | Parola ve token yok, data race yok |
+
+## 2026-12-22 · Görev 25: ürünün stoku
+
+**Önce başarısız test:** yeni testler derlenmedi (`Stock` alanı yoktu). Kod yazılınca bir test daha yakaladı: stoku 0 olan ürün 100 diye kaydediliyordu, çünkü GORM sıfır değeri `INSERT`'e koymuyor. Ekleme düz SQL'e çevrildi.
+
+**`go test -race ./...`:** 65 testin 65'i geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, V8 sunucusunun oluşturduğu veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| V8 veritabanıyla V9 sunucusu açılır | Açıldı; eski üç ürün 100 stokla, listede `"in_stock": true`, adet yok |
+| Yönetici stok 40 ve 0 ile ürün ekler | `201`, yanıtta `"stock": 40` / `"in_stock": false, "stock": 0` |
+| Stoksuz ve 1.000.001 stokla | İkisi de `400`, `stock must be between 0 and 1000000` |
+| Müşteri ürün ekler | `403` |
+| Yönetici stoku 7 yapar | `200`, `"stock": 7`; veritabanında 7 |
+| Token'sız liste | Hiçbir üründe adet yok, Silgi `"in_stock": false` |
+| Log | Token, parola, data race yok |

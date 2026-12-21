@@ -58,8 +58,8 @@ func queryText(t *testing.T, sql string, args ...any) string {
 
 // Every request that changes products, once valid and once with other mistakes in it: permission is checked first.
 var productChanges = []struct{ method, path, body string }{
-	{http.MethodPost, "/api/products", `{"name": "Kalem", "price": 1500}`},
-	{http.MethodPut, "/api/products/2", `{"name": "Kalem", "price": 1500}`},
+	{http.MethodPost, "/api/products", `{"name": "Kalem", "price": 1500, "stock": 40}`},
+	{http.MethodPut, "/api/products/2", `{"name": "Kalem", "price": 1500, "stock": 40}`},
 	{http.MethodDelete, "/api/products/2", ""},
 	{http.MethodPost, "/api/products", "not json"},
 	{http.MethodPut, "/api/products/abc", "not json"},

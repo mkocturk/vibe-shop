@@ -16,14 +16,36 @@ const MaxPrice = 100_000_000
 // MaxNameLength is the most characters a product name can have.
 const MaxNameLength = 100
 
+// MaxStock is the most a product can have in stock.
+const MaxStock = 1_000_000
+
 // Product is one row of the products table. Price is in kuruş: 19999 means 199.99 TL.
-// PriceText is not stored; it is filled in when the product is read.
+// PriceText and InStock are not stored; they are filled in when the product is read.
+//
+// Stock is never written to JSON: only an admin may see it, through StockForAdmin.
+// The default of 100 is for the products that were there before V9; new ones always get their stock written.
 type Product struct {
 	ID    int    `json:"id" gorm:"primaryKey"`
 	Name  string `json:"name" gorm:"not null"`
 	Price int    `json:"price" gorm:"not null;check:price >= 0"`
+	Stock int    `json:"-" gorm:"not null;default:100;check:stock BETWEEN 0 AND 1000000"`
 
-	PriceText string `json:"price_text" gorm:"-"`
+	PriceText     string `json:"price_text" gorm:"-"`
+	InStock       bool   `json:"in_stock" gorm:"-"`
+	StockForAdmin *int   `json:"stock,omitempty" gorm:"-"`
+}
+
+// fill fills in the fields that are not stored.
+func (p *Product) fill() {
+	p.PriceText = formatTL(p.Price)
+	p.InStock = p.Stock > 0
+}
+
+// WithStock returns the product as an admin sees it, with the stock count.
+func (p Product) WithStock() Product {
+	stock := p.Stock
+	p.StockForAdmin = &stock
+	return p
 }
 
 // formatTL writes a kuruş amount the Turkish way: 199990 becomes "1.999,90 TL". The amount must not be negative.
@@ -57,7 +79,7 @@ func Open(dsn string) error {
 		return err
 	}
 	if count == 0 {
-		samples := []Product{{Name: "Tişört", Price: 19999}, {Name: "Kupa", Price: 8990}, {Name: "Defter", Price: 4500}}
+		samples := []Product{{Name: "Tişört", Price: 19999, Stock: 100}, {Name: "Kupa", Price: 8990, Stock: 100}, {Name: "Defter", Price: 4500, Stock: 100}}
 		if err := conn.Create(&samples).Error; err != nil {
 			return err
 		}
@@ -71,7 +93,7 @@ func Products() ([]Product, error) {
 	var products []Product
 	err := db.Order("id").Find(&products).Error
 	for i := range products {
-		products[i].PriceText = formatTL(products[i].Price)
+		products[i].fill()
 	}
 	return products, err
 }
@@ -80,27 +102,31 @@ func Products() ([]Product, error) {
 func ProductByID(id int) (Product, bool, error) {
 	var product Product
 	result := db.Where("id = ?", id).Limit(1).Find(&product)
-	product.PriceText = formatTL(product.Price)
+	product.fill()
 	return product, result.RowsAffected == 1, result.Error
 }
 
 // CreateProduct adds a product and returns it with its new id.
-func CreateProduct(name string, price int) (Product, error) {
-	product := Product{Name: name, Price: price, PriceText: formatTL(price)}
-	err := db.Create(&product).Error
+func CreateProduct(name string, price, stock int) (Product, error) {
+	product := Product{Name: name, Price: price, Stock: stock}
+	// Plain SQL: GORM leaves a zero stock out of the INSERT, even with Select, and the default of 100 would be stored.
+	err := db.Raw("INSERT INTO products (name, price, stock) VALUES (?, ?, ?) RETURNING id", name, price, stock).Scan(&product.ID).Error
+	product.fill()
 	return product, err
 }
 
-// UpdateProduct replaces the name and price of a product and returns it, or ErrProductNotFound.
-func UpdateProduct(id int, name string, price int) (Product, error) {
-	result := db.Exec("UPDATE products SET name = ?, price = ? WHERE id = ?", name, price, id)
+// UpdateProduct replaces the name, price and stock of a product and returns it, or ErrProductNotFound.
+func UpdateProduct(id int, name string, price, stock int) (Product, error) {
+	result := db.Exec("UPDATE products SET name = ?, price = ?, stock = ? WHERE id = ?", name, price, stock, id)
 	if result.Error != nil {
 		return Product{}, result.Error
 	}
 	if result.RowsAffected == 0 {
 		return Product{}, ErrProductNotFound
 	}
-	return Product{ID: id, Name: name, Price: price, PriceText: formatTL(price)}, nil
+	product := Product{ID: id, Name: name, Price: price, Stock: stock}
+	product.fill()
+	return product, nil
 }
 
 // DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.

@@ -37,19 +37,19 @@ GET {{host}}/api/products
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
-### Ürün ekle, yalnızca yönetici → 201
+### Ürün ekle, yalnızca yönetici; yanıtta stok adedi de var → 201
 POST {{host}}/api/products
 Authorization: Bearer {{admin}}
 Content-Type: application/json
 
-{"name": "Kalem", "price": 1500}
+{"name": "Kalem", "price": 1500, "stock": 40}
 
-### Ürünü güncelle, ad ve fiyat birlikte → 200
+### Ürünü güncelle, ad, fiyat ve stok birlikte → 200
 PUT {{host}}/api/products/2
 Authorization: Bearer {{admin}}
 Content-Type: application/json
 
-{"name": "Kupa", "price": 9990}
+{"name": "Kupa", "price": 9990, "stock": 100}
 
 ### Sepete 2 Kupa ekle → 200
 POST {{host}}/api/cart/items
@@ -96,14 +96,21 @@ Authorization: Bearer {{user}}
 POST {{host}}/api/products
 Content-Type: application/json
 
-{"name": "Kalem", "price": 1500}
+{"name": "Kalem", "price": 1500, "stock": 40}
 
 ### Hata: fiyatı olmayan ürün → 400
 POST {{host}}/api/products
 Authorization: Bearer {{admin}}
 Content-Type: application/json
 
-{"name": "Kalem"}
+{"name": "Kalem", "stock": 40}
+
+### Hata: stoku olmayan ürün → 400
+POST {{host}}/api/products
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kalem", "price": 1500}
 
 ### Hata: adet 100'den büyük → 400
 POST {{host}}/api/cart/items

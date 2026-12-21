@@ -3,7 +3,7 @@
 ## V9 · Stok
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. Her görev `api.http`'ye kendi isteklerini ekler.
 
-- [ ] **Görev 25: ürünün stoku**
+- [x] **Görev 25: ürünün stoku**
   - `products.stock` eklenir; var olan ürünler 100 alır, boş veritabanındaki örnekler 100 ile gelir.
   - `POST` ve `PUT /api/products` gövdesinde `stock` zorunlu, 0-1.000.000; eksik, tam sayı değil ya da aralık dışı `400`.
   - Ürün listesi ve detayı herkese `in_stock` döner, adet dönmez. Ekleme ve değiştirme yanıtı (yalnız yönetici) adedi de döner.
