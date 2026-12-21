@@ -671,3 +671,21 @@ GitHub'dan alınmış temiz kopya ve yeni README, ayrı Compose proje adıyla, g
 | `.env`'de `API_PORT=8090`, `KEYCLOAK_PORT=8091` | Giriş ve ürün ekleme çalıştı |
 | `go run .` yerine derlenmiş API, Keycloak 8081'de; sonra 8091'de `KEYCLOAK_ISSUER` ile | İkisinde de `201` |
 | Belgelerde `JWT_SECRET`, `/api/login`, 24 saat, parola özeti araması | Kalmadı |
+
+## 2026-12-20 · V8 son kontrol
+
+**`go test -race ./...`:** 64 testin 64'ü geçti, atlanan yok. `gofmt`, `go vet`, build temiz.
+
+GitHub'dan temiz kopya, `.env` yok, boş veritabanı, gerçek Keycloak 26.8.1; API `-race` ile derlenmiş:
+
+| Madde | Sonuç |
+|---|---|
+| Ürün ekleme, değiştirme, silme | Token'sız üçü `401`, müşteri üçü `403`, yönetici `201`, `200`, `204`; okuma token'sız `200` |
+| Kötü token'lar | 17 örnek testte `401`. Gerçek token'a elle `admin` rolü eklemek ve yenileme token'ını kullanmak da `401` |
+| Anahtar yokken | `503`; Keycloak gelince aynı sunucu düzeldi. Anahtar değişimi testte ve Görev 22'de gerçek Keycloak ile |
+| Bir kişinin aynı anda 20 ilk isteği | 20'si `200`, tek kullanıcı satırı, adet 20 |
+| Kayıt sayfası, token, sipariş | İki müşteri açıldı; sipariş `201`, ikincisi `400`; siparişi sahibi ve yönetici gördü, diğer müşteri `404` |
+| Keycloak ve API yeniden başladı | Hesaplar, eski token, eski sipariş duruyor |
+| Belgeler | Görev 24'teki deneme; o günden beri kod değişmedi |
+| Veritabanı kapalı, sonra açık | `500`, `/health` `200`; açılınca düzeldi |
+| Log | Parola ve token yok, data race yok |
