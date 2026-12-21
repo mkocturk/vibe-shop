@@ -22,7 +22,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Hata sırası: `400` ve `404` önce, `409` en son. Aynı anda gelen iki ekleme birlikte stoku geçemez.
   - Dosyalar: `store/carts.go`, `handlers/carts.go`, testleri, `api.http`
   - Dene: stoku 2 olan ürünü 3 adet ekle.
-- [ ] **Görev 28: sipariş stoku düşer** (27'den sonra)
+- [x] **Görev 28: sipariş stoku düşer** (27'den sonra)
   - Sipariş verilirken stok yeniden kontrol edilir; yetmezse `409` ve sipariş, sepet, stok değişmez. Yetiyorsa stok düşer, hepsi tek işlem.
   - Son adede aynı anda gelen siparişlerden yalnızca biri geçer; stok 0'ın altına inmez. Yönetici stoku sepetteki adetten aza indirebilir, o sepetle sipariş `409`.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, testleri, `api.http`

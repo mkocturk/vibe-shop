@@ -47,6 +47,16 @@ func CreateOrder(userID int) (Order, error) {
 		if err := tx.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Error; err != nil {
 			return err
 		}
+		// The products are locked before the cart rows, in the same order DeleteProduct locks them,
+		// and by number, so two orders of the same products never wait for each other.
+		var productIDs []int
+		if err := tx.Raw("SELECT product_id FROM cart_items WHERE user_id = ?", userID).Scan(&productIDs).Error; err != nil {
+			return err
+		}
+		stock := map[int]int{}
+		if err := lockStock(tx, productIDs, stock); err != nil {
+			return err
+		}
 		// The order is made of exactly the rows this removes, so a quantity changed meanwhile is not lost.
 		err := tx.Raw(`
 			DELETE FROM cart_items USING products
@@ -58,6 +68,9 @@ func CreateOrder(userID int) (Order, error) {
 		}
 		if len(order.Items) == 0 {
 			return ErrCartEmpty
+		}
+		if err := takeFromStock(tx, order.Items, stock); err != nil {
+			return err // the rollback puts the cart back
 		}
 		if err := tx.Create(&order).Error; err != nil {
 			return err
@@ -75,6 +88,49 @@ func CreateOrder(userID int) (Order, error) {
 	order.Total = fillAmounts(order.Items)
 	order.TotalText = formatTL(order.Total)
 	return order, nil
+}
+
+// lockStock locks the products with these ids, by number, and reads their stock into stock.
+// FOR NO KEY UPDATE, like the UPDATE that follows: it does not hold back adding the product to a cart.
+func lockStock(tx *gorm.DB, ids []int, stock map[int]int) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	var rows []struct{ ID, Stock int }
+	if err := tx.Raw("SELECT id, stock FROM products WHERE id IN ? ORDER BY id FOR NO KEY UPDATE", ids).Scan(&rows).Error; err != nil {
+		return err
+	}
+	for _, row := range rows {
+		stock[row.ID] = row.Stock
+	}
+	return nil
+}
+
+// takeFromStock lowers the stock by the ordered quantities, or returns an OutOfStockError
+// for the first product, by number, that there is not enough of.
+func takeFromStock(tx *gorm.DB, items []CartItem, stock map[int]int) error {
+	slices.SortFunc(items, func(a, b CartItem) int { return cmp.Compare(a.ProductID, b.ProductID) })
+	// A product added to the cart after the products were locked is locked now.
+	var missing []int
+	for _, item := range items {
+		if _, locked := stock[item.ProductID]; !locked {
+			missing = append(missing, item.ProductID)
+		}
+	}
+	if err := lockStock(tx, missing, stock); err != nil {
+		return err
+	}
+	for _, item := range items {
+		if stock[item.ProductID] < item.Quantity {
+			return OutOfStockError{item.Name}
+		}
+	}
+	for _, item := range items {
+		if err := tx.Exec("UPDATE products SET stock = stock - ? WHERE id = ?", item.Quantity, item.ProductID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OrderByID returns the order with the given id, or ErrOrderNotFound.

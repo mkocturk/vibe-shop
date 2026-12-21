@@ -741,3 +741,21 @@ Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
 | Stoku 0 olan üründen 101 adet | `400`, adet kuralı stoktan önce |
 | `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü (yeni: stoku biten Defter `409`) |
 | Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 28: sipariş stoku düşer
+
+**Önce başarısız test:** dört yeni testin dördü de kodsuz başarısız oldu: stok düşmedi, stok yetmezken sipariş verildi, son adede aynı anda 20 siparişin 20'si geçti.
+
+**`go test -race ./...`:** 74 testin 74'i geçti. Stok ve eşzamanlılık testleri, ürün silmeyle aynı anda sipariş testi dahil, art arda 10 kez geçti; deadlock yok. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| İki müşteri son Kalem'i sepete koyar, ikisi de sipariş verir | Ayşe `201`, Veli `409` `not enough stock: Kalem`; Veli'nin sepeti duruyor; stok 0 |
+| Sepette 2 Kupa ve 3 Defter, yönetici Defter'i 2'ye indirir | Sipariş `409`; Kupa 100, Defter 2, hiçbir şey değişmedi |
+| Defter adedi 2 yapılınca | `201`, 269,80 TL; Kupa 98, Defter 0 |
+| 10 müşteri aynı iki ürünü, yarısı ters sırayla sepete koyup aynı anda sipariş verir | 10'u da `201`, iki ürünün stoku 0 |
+| Log | Token, parola, data race, veritabanı hatası yok |
+
+Deneme betiği bir kez çöktü: 2 harfli deneme kullanıcı adı Keycloak'ın kuralına takıldı. API'yle ilgisi yok, adlar düzeltilip o bölüm yeniden çalıştırıldı.

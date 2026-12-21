@@ -33,6 +33,8 @@ func newUser(t *testing.T) int {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Every test that orders makes its user here; the shared samples get their stock back.
+	t.Cleanup(func() { execSQL(t, "UPDATE products SET stock = 100 WHERE id <= 3") })
 	return id
 }
 
