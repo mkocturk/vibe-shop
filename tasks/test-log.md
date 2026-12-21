@@ -724,3 +724,20 @@ Gerçek Keycloak ile, Görev 25'in veritabanında, API `-race` ile:
 | Müşteri, liste ve detay | Hiçbir üründe adet yok |
 | Bozuk token'la liste; bozuk token ve bozuk numarayla detay | İkisi de `401` |
 | Log | Token, parola, data race yok |
+
+## 2026-12-22 · Görev 27: sepete stoktan fazlası eklenmez
+
+**Önce başarısız test:** üç yeni testten ikisi kodsuz başarısız oldu: stoku 2 olan üründen 3 eklenebildi, stoku 0 olana ekleme geçti, aynı anda 20 eklemenin 20'si de `200` aldı. Sıralama testi kodsuz da geçiyordu, kod sonrasında da geçti.
+
+**`go test -race ./...`:** 70 testin 70'i geçti; stok ve eşzamanlılık testleri art arda 5 kez geçti. `gofmt`, `go vet`, build temiz.
+
+Gerçek Keycloak ile, boş veritabanında, API `-race` ile:
+
+| Deneme | Sonuç |
+|---|---|
+| Stoku 2 olan Kalem'den 2 ekle, sonra 1 daha; adeti 3 yap | `200`, sonra `409` ve `409`, `not enough stock: Kalem`, mesajda adet yok |
+| Başka müşteri aynı üründen 2 ekler | `200`, sepet stok ayırmıyor |
+| Yönetici stoku 0 yapar | Sepet 2 adetle duruyor; adeti 1 yapmak `409`, ürünü çıkarmak `200` |
+| Stoku 0 olan üründen 101 adet | `400`, adet kuralı stoktan önce |
+| `api.http`'deki 31 istek sırayla | 31'i de başlığındaki kodu döndü (yeni: stoku biten Defter `409`) |
+| Log | Token, parola, data race yok |

@@ -17,7 +17,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** kullanıcı stok girer ve listede görür.
 
-- [ ] **Görev 27: sepete stoktan fazlası eklenmez** (25'ten sonra)
+- [x] **Görev 27: sepete stoktan fazlası eklenmez** (25'ten sonra)
   - Ekleme ve adeti değiştirme, sepetteki adet stoku geçecekse `409`, `not enough stock: <ad>`; stoku 0 olan ürün eklenemez. Mesajda adet yok.
   - Hata sırası: `400` ve `404` önce, `409` en son. Aynı anda gelen iki ekleme birlikte stoku geçemez.
   - Dosyalar: `store/carts.go`, `handlers/carts.go`, testleri, `api.http`

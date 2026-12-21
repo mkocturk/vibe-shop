@@ -11,6 +11,12 @@ var (
 	ErrTooMany         = errors.New("a cart can hold at most 100 of one product")
 )
 
+// OutOfStockError means there is not enough of the named product in stock.
+// The message names only the product: customers must not learn the count.
+type OutOfStockError struct{ Name string }
+
+func (e OutOfStockError) Error() string { return "not enough stock: " + e.Name }
+
 // Cart is what a user has in cart_items. Nothing else about a cart is stored, so every user has exactly one.
 type Cart struct {
 	Items []CartItem `json:"items"`
@@ -72,21 +78,17 @@ func fillAmounts(items []CartItem) int {
 }
 
 // AddItem adds quantity of a product to the user's cart, on top of what is already there.
+// The cart may not hold more than 100 of it, or more than is in stock.
 func AddItem(userID, productID, quantity int) error {
-	_, found, err := ProductByID(productID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return ErrProductNotFound
-	}
-	// One statement, so two requests at the same time cannot overwrite each other.
+	// One statement, so two requests at the same time cannot overwrite each other or together pass the stock.
 	result := db.Exec(`
-		INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
+		INSERT INTO cart_items (user_id, product_id, quantity)
+		SELECT ?, id, ? FROM products WHERE id = ? AND stock >= ?
 		ON CONFLICT (user_id, product_id) DO UPDATE
 		SET quantity = cart_items.quantity + excluded.quantity
-		WHERE cart_items.quantity + excluded.quantity <= ?`,
-		userID, productID, quantity, MaxQuantity)
+		WHERE cart_items.quantity + excluded.quantity <= ?
+		AND cart_items.quantity + excluded.quantity <= (SELECT stock FROM products WHERE id = excluded.product_id)`,
+		userID, quantity, productID, quantity, MaxQuantity)
 	// 23503 is a foreign key violation: the product was deleted after the check above. Users are never deleted.
 	var pgErr interface{ SQLState() string }
 	if errors.As(result.Error, &pgErr) && pgErr.SQLState() == "23503" {
@@ -96,18 +98,50 @@ func AddItem(userID, productID, quantity int) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return ErrTooMany
+		return whyNotAdded(userID, productID, quantity)
 	}
 	return nil
 }
 
-// SetQuantity changes the quantity of a product that is already in the user's cart.
+// whyNotAdded finds out why AddItem wrote nothing. The errors come in the order the API checks them.
+func whyNotAdded(userID, productID, quantity int) error {
+	product, found, err := ProductByID(productID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrProductNotFound
+	}
+	var inCart int
+	if err := db.Raw("SELECT COALESCE(SUM(quantity), 0) FROM cart_items WHERE user_id = ? AND product_id = ?", userID, productID).Scan(&inCart).Error; err != nil {
+		return err
+	}
+	if inCart+quantity > MaxQuantity {
+		return ErrTooMany
+	}
+	return OutOfStockError{product.Name}
+}
+
+// SetQuantity changes the quantity of a product that is already in the user's cart. It may not be more than is in stock.
 func SetQuantity(userID, productID, quantity int) error {
-	result := db.Exec("UPDATE cart_items SET quantity = ? WHERE user_id = ? AND product_id = ?", quantity, userID, productID)
-	if result.Error == nil && result.RowsAffected == 0 {
+	result := db.Exec(`
+		UPDATE cart_items SET quantity = ?
+		WHERE user_id = ? AND product_id = ? AND ? <= (SELECT stock FROM products WHERE id = cart_items.product_id)`,
+		quantity, userID, productID, quantity)
+	if result.Error != nil || result.RowsAffected == 1 {
+		return result.Error
+	}
+	var name string
+	err := db.Raw(`
+		SELECT products.name FROM cart_items JOIN products ON products.id = cart_items.product_id
+		WHERE cart_items.user_id = ? AND cart_items.product_id = ?`, userID, productID).Scan(&name).Error
+	if err != nil {
+		return err
+	}
+	if name == "" {
 		return ErrNotInCart
 	}
-	return result.Error
+	return OutOfStockError{name}
 }
 
 // RemoveItem takes a product out of the user's cart.

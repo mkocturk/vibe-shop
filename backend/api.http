@@ -146,6 +146,20 @@ Authorization: Bearer {{user}}
 ### Hata: yanlış metot → 405
 DELETE {{host}}/api/orders/{{order}}
 
+### Defter'in stokunu 0 yap → 200
+PUT {{host}}/api/products/3
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Defter", "price": 4500, "stock": 0}
+
+### Hata: stoku biten Defter'i sepete ekle → 409
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"product_id": 3, "quantity": 1}
+
 ### Dikkat, Defter'i gerçekten siler: ürünü sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3
 Authorization: Bearer {{admin}}

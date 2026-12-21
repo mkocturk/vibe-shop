@@ -311,3 +311,98 @@ func TestCartItemChangeErrorsLeaveCartUnchanged(t *testing.T) {
 	}
 	checkCart(t, id, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 3, Subtotal: 26970, SubtotalText: "269,70 TL"}}, 26970)
 }
+
+// kalemItem is the cart line of quantity Kalem pens at 15,00 TL.
+func kalemItem(productID, quantity int) []store.CartItem {
+	return []store.CartItem{{ProductID: productID, Name: "Kalem", Price: 1500, PriceText: "15,00 TL", Quantity: quantity,
+		Subtotal: 1500 * quantity, SubtotalText: fmt.Sprintf("%d,00 TL", 15*quantity)}}
+}
+
+// checkOutOfStock fails the test unless rec is the 409 that names the product and says nothing of the count.
+func checkOutOfStock(t *testing.T, what string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Code != http.StatusConflict || rec.Body.String() != "not enough stock: Kalem\n" {
+		t.Errorf("%s: %d %q, want %d %q", what, rec.Code, rec.Body, http.StatusConflict, "not enough stock: Kalem\n")
+	}
+}
+
+func TestCartCannotHoldMoreThanTheStock(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 2}`)
+	id := newUser(t)
+
+	if rec := addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, kalem.ID)); rec.Code != http.StatusOK {
+		t.Fatalf("2 of 2: status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	checkOutOfStock(t, "2 + 1 of 2", addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, kalem.ID)))
+	checkOutOfStock(t, "PUT 3 of 2", changeItem(http.MethodPut, id, fmt.Sprint(kalem.ID), `{"quantity": 3}`))
+	checkCart(t, id, kalemItem(kalem.ID, 2), 3000)
+
+	if rec := changeItem(http.MethodPut, id, fmt.Sprint(kalem.ID), `{"quantity": 1}`); rec.Code != http.StatusOK {
+		t.Errorf("PUT 1 of 2: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	// Another customer is not held back by what is in someone else's cart.
+	other := newUser(t)
+	if rec := addItem(other, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, kalem.ID)); rec.Code != http.StatusOK {
+		t.Errorf("another cart, 2 of 2: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	// The admin may lower the stock below what a cart holds; the cart stays, but cannot grow.
+	if rec := putProduct(fmt.Sprint(kalem.ID), `{"name": "Kalem", "price": 1500, "stock": 0}`); rec.Code != http.StatusOK {
+		t.Fatalf("stock 0: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	checkCart(t, id, kalemItem(kalem.ID, 1), 1500)
+	checkOutOfStock(t, "PUT 1 of 0", changeItem(http.MethodPut, id, fmt.Sprint(kalem.ID), `{"quantity": 1}`))
+	checkOutOfStock(t, "a new cart, 1 of 0", addItem(newUser(t), fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, kalem.ID)))
+	if rec := changeItem(http.MethodDelete, id, fmt.Sprint(kalem.ID), ""); rec.Code != http.StatusOK {
+		t.Errorf("DELETE with stock 0: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+func TestCartStockIsCheckedAfterOtherErrors(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 5}`)
+	plenty := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 1000000}`)
+	id := newUser(t)
+	addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 5}`, kalem.ID))
+	addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 99}`, plenty.ID))
+
+	for _, tt := range []struct {
+		what string
+		rec  *httptest.ResponseRecorder
+		want int
+	}{
+		{"101 at once", addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 101}`, kalem.ID)), http.StatusBadRequest},
+		{"5 + 96 is over 100 and over the stock", addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 96}`, kalem.ID)), http.StatusBadRequest},
+		{"99 + 2 with plenty of stock", addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, plenty.ID)), http.StatusBadRequest},
+		{"PUT 101", changeItem(http.MethodPut, id, fmt.Sprint(kalem.ID), `{"quantity": 101}`), http.StatusBadRequest},
+		{"PUT, not in the cart", changeItem(http.MethodPut, id, "1", `{"quantity": 1}`), http.StatusNotFound},
+		{"no such product", addItem(id, `{"product_id": 999999, "quantity": 1}`), http.StatusNotFound},
+	} {
+		if tt.rec.Code != tt.want {
+			t.Errorf("%s: status = %d, want %d", tt.what, tt.rec.Code, tt.want)
+		}
+	}
+}
+
+func TestCartItemPOSTAtTheSameTimeStaysWithinStock(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 5}`)
+	id := newUser(t)
+	codes := make(chan int, 20)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() { codes <- addItem(id, fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, kalem.ID)).Code })
+	}
+	wg.Wait()
+	close(codes)
+
+	count := map[int]int{}
+	for code := range codes {
+		count[code]++
+	}
+	if count[http.StatusOK] != 5 || count[http.StatusConflict] != 15 {
+		t.Errorf("codes = %v, want 5 × 200 and 15 × 409", count)
+	}
+	checkCart(t, id, kalemItem(kalem.ID, 5), 7500)
+}
