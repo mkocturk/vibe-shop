@@ -830,3 +830,24 @@ Ayrı Compose projesi, varsayılan olmayan portlar (`WEB_PORT=53000`, `KEYCLOAK_
 | API kapalı | Önce 60 saniye bekliyordu, bağlanma sınırı 3 saniyeye indirildi; site açık kalır |
 | API yeni bir ağ adresiyle yeniden kurulur | `web` yeniden başlatılmadan düzelir |
 | Dosyalar | Adı içeriğe göre değişenler önbellekte kalır, `index.html` her seferinde sorulur |
+
+## 2026-12-23 · Görev 33: Keycloak ile giriş
+
+**Vitest:** 23 testin 23'ü geçti; yeni 15 test kod yazılmadan önce başarısızdı. Lint ve build temiz. Dönüş adresi testine `/.//site` eklenince bir açık çıktı ve kapatıldı.
+
+Gerçek Keycloak, ayrı Compose projesi, varsayılan olmayan portlar. İlk beş satır hem Chromium'da hem Firefox'ta denendi:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz `/siparisler` → `Hesap oluştur` | Kayıttan sonra `/siparisler`'e döner, menüde kullanıcı adı |
+| Sayfayı yenileme, yeni sekme | Giriş korunur, sayfa Keycloak'a gidip gelmez |
+| `localStorage`, `sessionStorage`, sayfanın okuyabildiği çerezler | Boş |
+| `Çıkış yap` | Ana sayfa; sonraki girişte parola yeniden sorulur |
+| Girişsiz `/sepet` → `Giriş yap` | `/sepet`'e döner |
+| Token ile `/api/cart`, `/api/orders` | `200`; `aud` içinde `vibe-shop-api`, süre 1 saat |
+| `vibe-shop-web` ile parolayla token isteme | `unauthorized_client` |
+| Başka siteye ya da başka porta dönüş, PKCE'siz istek | Reddedilir |
+| Keycloak kapalı | Ürünler hemen görünür; `/sepet` yaklaşık 10 saniye sonra `Giriş şu an yapılamıyor` |
+| Tüm container log'ları | Token, giriş kodu ve parola yok |
+
+Tarayıcı konsolunda `keycloak-js`'in gizli çerçevesi için bir uyarı kalır (`allow-scripts and allow-same-origin`); kütüphaneden gelir. Sepet ve sipariş sayfaları şimdilik `Bu sayfa hazırlanıyor.` yazar.

@@ -1,6 +1,8 @@
 import { ShoppingCart } from 'lucide-react'
-import { Link, NavLink } from 'react-router'
-import { buttonVariants } from '@/components/ui/button'
+import { Link, NavLink, useLocation } from 'react-router'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { loginPath } from '@/lib/returnPath'
+import { useAuth } from '@/lib/useAuth'
 import { cn } from '@/lib/utils'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
@@ -9,7 +11,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function Header() {
   return (
     <header className="border-b bg-card">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
         <Link to="/" className="text-lg font-bold tracking-tight">
           vibe-shop
         </Link>
@@ -24,7 +26,35 @@ export function Header() {
         <Link to="/sepet" aria-label="Sepet" className={cn(buttonVariants({ variant: 'outline' }), 'size-10')}>
           <ShoppingCart aria-hidden />
         </Link>
+        <Account />
       </div>
     </header>
+  )
+}
+
+function Account() {
+  const { auth, state } = useAuth()
+  const { pathname, search } = useLocation()
+  if (state.status === 'loading') return null
+  if (state.status !== 'in') {
+    return (
+      <Link to={loginPath(pathname + search)} className={cn(buttonVariants(), 'h-10 px-4')}>
+        Giriş yap
+      </Link>
+    )
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden
+        className="flex size-9 items-center justify-center rounded-full bg-neutral-100 text-sm font-medium uppercase"
+      >
+        {state.username.slice(0, 2)}
+      </span>
+      <span className="max-w-40 truncate text-sm font-medium">{state.username}</span>
+      <Button variant="ghost" className="h-10" onClick={() => auth.logout()}>
+        Çıkış yap
+      </Button>
+    </div>
   )
 }

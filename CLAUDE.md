@@ -39,9 +39,10 @@ Kök klasörde `docker compose up --build` API'yi, veritabanını ve Keycloak'ı
 - İzinli kütüphaneler: React, React Router, Tailwind CSS, shadcn/ui ve onun getirdikleri, `keycloak-js`; testlerde Vitest, Testing Library, Playwright.
 - API'ye yalnızca `src/lib/api.ts` istek atar. API'nin İngilizce hata metni sayfada gösterilmez.
 - Para hesaplanmaz, API'nin `*_text` alanları gösterilir.
+- Keycloak ile yalnızca `src/lib/auth.ts` konuşur. Giriş isteyen sayfa `App.tsx`'te `RequireLogin` içine konur.
 - Token yalnızca bellekte durur; `localStorage`'a, `sessionStorage`'a ya da log'a yazılmaz.
 - `src/components/ui/` shadcn'den gelir: `npx shadcn add <ad>`.
-- Testler sayfayı `src/test/helpers.tsx`'teki `open()` ile açar, API yanıtlarını `fakeApi()` ile verir; başka bir şey taklit edilmez.
+- Testler sayfayı `src/test/helpers.tsx`'teki `open()` ile açar, API yanıtlarını `fakeApi()`, giriş durumunu `fakeAuth()` ile verir. `keycloak-js` yalnızca `auth.test.ts`'te taklit edilir.
 
 ## Çalışma kuralları
 - Sürüm sırası: spec → plan → görevler → son kontrol → kullanıcı onayı. Onay gelmeden sonraki sürüme geçme.

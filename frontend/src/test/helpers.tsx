@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from '@/App'
 import type { Product } from '@/lib/api'
+import type { Auth, AuthState } from '@/lib/auth'
 
 export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true }
 export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false }
@@ -24,10 +25,24 @@ export function fakeApi(answers: Record<string, () => Promise<Response>>) {
   return fetch
 }
 
-export function open(path: string) {
+export const ayse: AuthState = { status: 'in', username: 'ayse' }
+
+/** A login that stays in the given state. Without one, nobody is logged in. */
+export function fakeAuth(state: AuthState = { status: 'out' }) {
+  return {
+    getState: () => state,
+    subscribe: () => () => {},
+    token: vi.fn(async () => (state.status === 'in' ? 'test-token' : undefined)),
+    login: vi.fn(async () => {}),
+    register: vi.fn(async () => {}),
+    logout: vi.fn(async () => {}),
+  } satisfies Auth
+}
+
+export function open(path: string, auth: Auth = fakeAuth()) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <App auth={auth} />
     </MemoryRouter>,
   )
 }

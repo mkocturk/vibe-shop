@@ -18,7 +18,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `docker compose up --build` siteyi `localhost:3000`'de açar; `/api` çalışır, alt adresi yenilemek `404` vermez. `WEB_PORT` ve `KEYCLOAK_PORT` değişince de çalışır.
   - Dosyalar: `frontend/Dockerfile`, `frontend/nginx.conf.template`, `compose.yaml`, `.env.example`, `frontend/public/config.json`
   - Dene: ayrı projeyle, varsayılan olmayan portlarla aç.
-- [ ] **Görev 33: giriş** (32'den sonra)
+- [x] **Görev 33: giriş** (32'den sonra)
   - `vibe-shop-web` istemcisi; `/giris`, `Giriş yap`, `Hesap oluştur`, menüde kullanıcı adı, `Çıkış yap`.
   - Sayfa yenilenince oturum sürer. Token diske ve log'a yazılmaz. Keycloak kapalıyken ürünler görünür.
   - Giriş isteyen sayfa `/giris`'e yollar, girişten sonra geri döner.

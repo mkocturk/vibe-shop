@@ -30,6 +30,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      # Filled into the realm file: logins from the web UI may return only to this port.
+      WEB_PORT: ${WEB_PORT:-3000}
       # Tokens name this address as their issuer, whichever address Keycloak is reached at.
       KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
     ports:
