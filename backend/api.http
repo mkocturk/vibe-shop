@@ -41,6 +41,12 @@ GET {{host}}/api/products?page=2
 ### Bir kategorinin ürünleri → 200
 GET {{host}}/api/products?category_id=1
 
+### Ürün ara, Türkçe harf ve büyük-küçük harf fark etmez → 200
+GET {{host}}/api/products?q=tisort
+
+### Seçili kategoride ara → 200
+GET {{host}}/api/products?q=tisort&category_id=1&page=1
+
 ### Hata: sayfa 1'den küçük → 400
 GET {{host}}/api/products?page=0
 

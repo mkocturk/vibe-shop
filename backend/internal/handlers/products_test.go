@@ -61,7 +61,7 @@ var wantProducts = []store.Product{
 
 // allProducts returns the products of the shop, the oldest first. The tests that use it have at most one page.
 func allProducts() ([]store.Product, error) {
-	list, err := store.Products(nil, 1)
+	list, err := store.Products("", nil, 1)
 	slices.Reverse(list.Items)
 	return list.Items, err
 }

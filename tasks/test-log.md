@@ -1046,3 +1046,20 @@ Ayrı Compose projesi, 28 ürün:
 | `GET /api/categories` | `product_count` doğru, boş olanlar `0` |
 
 `api.http`'deki 49 isteğin 49'u beklenen kodu verdi. Site ilk 12 ürünü gösterir; sayfa düğmeleri Görev 46'da. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 45: arama (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `api.http`'deki 51 isteğin 51'i beklenen kodu verdi.
+
+Ayrı Compose projesi, 10.003 ürün, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 1,9 ms | 12,0 ms |
+| Son sayfa (834) | 2,9 ms | 4,2 ms |
+| `q=sapka` (2.000 sonuç) | 15,1 ms | 16,1 ms |
+| `q=sapka`, son sayfa (167) | 35,0 ms | 36,6 ms |
+| Sonuçsuz arama | 14,1 ms | 15,2 ms |
+| Arama ve kategori | 6,8 ms | 7,9 ms |
+
+Plandaki 200 ms sınırının çok altında, indeks eklenmedi. Log'larda token ve parola yok.

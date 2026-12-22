@@ -152,9 +152,19 @@ type ProductPage struct {
 	PageCount int       `json:"page_count"`
 }
 
-// Products returns the given page, from 1, of the products in a category, the newest first. A page after the last one is empty.
-// Without a category, categoryID is nil. It returns ErrCategoryNotFound if there is no such category.
-func Products(categoryID *int, page int) (ProductPage, error) {
+// MaxSearchLength is the most characters a search can have.
+const MaxSearchLength = 100
+
+// plain makes the names "Tişört" and "TISORT" the same. Turkish letters are replaced before lower(), because what lower() does with
+// them depends on the locale of the database.
+func plain(sql string) string {
+	return "lower(translate(" + sql + ", 'ÇĞIİÖŞÜçğıöşüÂÎÛâîû', 'cgiiosucgiosuaiuaiu'))"
+}
+
+// Products returns the given page, from 1, of the products, the newest first. A page after the last one is empty.
+// Search is a part of the name; an empty one finds every product. Without a category, categoryID is nil.
+// It returns ErrCategoryNotFound if there is no such category.
+func Products(search string, categoryID *int, page int) (ProductPage, error) {
 	list := ProductPage{Items: []Product{}, Page: page}
 	products := db.Model(&Product{})
 	if categoryID != nil {
@@ -166,6 +176,9 @@ func Products(categoryID *int, page int) (ProductPage, error) {
 			return list, ErrCategoryNotFound
 		}
 		products = products.Where("category_id = ?", *categoryID)
+	}
+	if search != "" {
+		products = products.Where("strpos("+plain("name")+", "+plain("?")+") > 0", search) // not LIKE, where % and _ are special
 	}
 	products = products.Session(&gorm.Session{}) // both queries below start from here
 	if err := products.Count(&list.Total).Error; err != nil {

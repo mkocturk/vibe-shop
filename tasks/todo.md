@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'nin V12 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Site bozulmasın diye aynı görevde `items`'ı okur; sayfa düğmeleri Görev 46'da gelir, o zamana kadar yalnızca ilk 12 ürün görünür.
   - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `src/lib/api.ts`, `src/pages/Products.tsx`, `src/test/helpers.tsx`, `api.http`
   - Dene: curl ile 25 ürün, üç sayfa; `page=99`, `page=0`, olmayan kategori.
-- [ ] **Görev 45: arama (API)** (44'ten sonra)
+- [x] **Görev 45: arama (API)** (44'ten sonra)
   - `q`: Türkçe harf ve büyük-küçük harf farkı yok sayılır, `%` ve `_` sıradan karakterdir; kategori ve sayfayla birlikte çalışır.
   - Dosyalar: `store/products.go`, `handlers/products.go`, `products_test.go`, `api.http`
   - Dene: `tisort`, `TİŞÖRT`, `şör`, `%`; V11 verisiyle açılan mağazada eski ürünler bulunur; 10.000 ürünle arama ve son sayfa ölçülür.

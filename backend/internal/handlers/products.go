@@ -2,13 +2,16 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"vibe-shop/internal/store"
 )
 
-// ListProducts returns one page of the products, of one category if the URL has a category_id. An admin also gets the stock counts.
+// ListProducts returns one page of the products that match q and category_id, if the URL has them. An admin also gets the stock counts.
 func ListProducts(w http.ResponseWriter, r *http.Request) {
 	user, ok := readOptionalUser(w, r)
 	if !ok {
@@ -25,7 +28,13 @@ func ListProducts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := store.Products(categoryID, *page)
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	// PostgreSQL cannot store a zero byte in text, or text that is not UTF-8.
+	if utf8.RuneCountInString(search) > store.MaxSearchLength || strings.Contains(search, "\x00") || !utf8.ValidString(search) {
+		http.Error(w, fmt.Sprintf("q must be at most %d characters, without \\u0000", store.MaxSearchLength), http.StatusBadRequest)
+		return
+	}
+	list, err := store.Products(search, categoryID, *page)
 	if user.IsAdmin {
 		for i := range list.Items {
 			list.Items[i] = list.Items[i].WithStock()
