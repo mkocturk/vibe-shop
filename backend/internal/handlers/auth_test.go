@@ -118,6 +118,7 @@ func TestWithoutKeycloakKeys(t *testing.T) {
 	}{
 		{customer, http.MethodGet, "/api/cart", http.StatusServiceUnavailable},
 		{customer, http.MethodPost, "/api/orders", http.StatusServiceUnavailable},
+		{customer, http.MethodGet, "/api/orders", http.StatusServiceUnavailable},
 		{customer, http.MethodPost, "/api/products", http.StatusServiceUnavailable},
 		{"", http.MethodGet, "/api/cart", http.StatusUnauthorized},
 		{"", http.MethodGet, "/api/products", http.StatusOK},

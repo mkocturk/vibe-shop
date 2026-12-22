@@ -785,3 +785,18 @@ Temiz kopya, Docker'daki API, gerçek Keycloak:
 | Yönetici ve müşteri ürüne bakar | Yönetici `"stock": 0`, müşteri yalnızca `"in_stock": false` |
 | Belgeler | Görev 29'daki deneme: README komutları ve `api.http`'deki 31 istek |
 | Log | Token, parola, data race yok |
+
+## 2026-12-23 · Görev 30: `GET /api/orders`
+
+**`go test -race ./...`:** 77 testin 77'si geçti, atlanan yok. `gofmt`, `go vet`, build temiz. Üç yeni test kod yazılmadan önce başarısızdı.
+
+Gerçek Keycloak ile, ayrı Compose projesinde, boş veritabanında:
+
+| Deneme | Sonuç |
+|---|---|
+| Ayşe iki, Veli bir sipariş verir | Her biri yalnızca kendininkini görür; Ayşe'nin yeni siparişi üstte |
+| Siparişteki Defter silinir | Eski sipariş aynı ad ve fiyatla listede kalır |
+| Hiç siparişi olmayan müşteri ve yönetici | `200`, `[]` |
+| Token'sız istek | `401` |
+| `DELETE /api/orders` | `405` |
+| Log | Token ve parola yok |

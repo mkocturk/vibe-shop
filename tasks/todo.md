@@ -3,7 +3,7 @@
 ## V10 · Web arayüzü
 Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 30: `GET /api/orders`**
+- [x] **Görev 30: `GET /api/orders`**
   - Giriş yapanın kendi siparişleri, en yenisi üstte, kalemleri ve toplamlarıyla; yoksa `[]`. Yönetici de yalnızca kendininkileri görür.
   - Token yoksa `401`, anahtar yokken `503`.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, testleri, `api.http`
