@@ -5,9 +5,9 @@ import App from '@/App'
 import type { Cart, CartItem, Product } from '@/lib/api'
 import type { Auth, AuthState } from '@/lib/auth'
 
-export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true }
-export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false }
-export const kalem: Product = { id: 12, name: 'Kalem', price: 1500, price_text: '15,00 TL', in_stock: true }
+export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true, category: null }
+export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false, category: null }
+export const kalem: Product = { id: 12, name: 'Kalem', price: 1500, price_text: '15,00 TL', in_stock: true, category: null }
 
 export const item = (product: Product, quantity: number): CartItem => ({
   product_id: product.id,

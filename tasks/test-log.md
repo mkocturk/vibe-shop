@@ -1014,3 +1014,12 @@ Ayrı Compose projesi, curl:
 
 - Boş veritabanı: Giyim, Mutfak ve Kırtasiye, örnek ürünlere bağlı olarak gelir.
 - V10'dan geçirilmiş mağaza yeniden açıldı: kategori listesi `[]`, ürünler kategorisiz, örnek eklenmedi.
+
+## 2026-12-23 · Görev 42: ana sayfada kategori düğmeleri
+
+**Vitest:** 73 test geçti, 6'sı yeni; 5'i kod yazılmadan başarısızdı, altıncısı (kategori yoksa düğme yok) var olan davranışı korur. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenileme, geri tuşu, ürün sayfasından geri dönüş; boş (`?kategori=4`) ve olmayan (`?kategori=abc`) kategori hepsini gösterir. Sayfa yalnızca `/api/products` ister.
+
+- **Bulunan ve düzeltilen:** seçili olmayan düğmelerin çerçevesi görünmüyordu (taban sınıf rengi eziyordu).
+- 19 kategoriyle düğmeler alt satıra geçer, sayfa taşmaz.

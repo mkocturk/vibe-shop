@@ -20,7 +20,7 @@ Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her göre
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek.
 
-- [ ] **Görev 42: ana sayfada kategori düğmeleri** (40'tan sonra)
+- [x] **Görev 42: ana sayfada kategori düğmeleri** (40'tan sonra)
   - `Tümü` ve dolu kategoriler; seçim `/?kategori=1` adresinde; ürün sayısı seçime göre.
   - Dosyalar: `src/pages/Products.tsx`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri
   - Dene: seç, yenile, geri git, olmayan numara yaz; Chromium ve Firefox.
