@@ -908,3 +908,20 @@ Pencere, JavaScript'i 343 KB'tan 394 KB'a çıkardı (gzip ile 111 → 129 KB).
 | Giriş, kayıt ve hata ekranları sitenin üstünde | Inter yazı tipi, aynı kutular, 44 px siyah buton, Türkçe metinler |
 | `Şenol`, `kisa`, farklı tekrar | `Yalnızca a-z, 0-9, - ve _ kullanılabilir`, `Parola en az 8 karakter olmalı`, `Parolalar aynı değil` |
 | Kayıt, yenileme, `Esc`, çıkış, yanlış parola, giriş | Çalışır; log'larda token ve parola yok |
+
+## 2026-12-23 · Görev 34: ürün detayı ve sepete ekleme
+
+**Vitest:** 47 testin 47'si; yenilerin 19'u kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz 2 Tişört ekle, pencerede kayıt ol | Tek istek gider, menüde 2 |
+| Sayfayı yenile | Yine 2, yeni istek yok |
+| Sepette 2 varken 99 ekle | `Bir üründen sepette en fazla 100 adet olabilir` |
+| Stoku 3 olan Kupa'yı listeden 4 kez ekle | İlk 3'ü eklenir, sonra `Stok yetersiz: Kupa` |
+| Stoku 0 olan Defter | `Tükendi`, pasif `Stokta yok`, adet seçici yok |
+| `/urunler/999` | `Ürün bulunamadı` |
+
+Giriş penceresini kapatınca eklemeden vazgeçildiği Vitest'te denenir.

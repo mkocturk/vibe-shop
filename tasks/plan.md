@@ -57,6 +57,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, görevler `todo.md`'de. Sürüm bitince
 - Klasörler: `src/pages/` (sayfalar), `src/components/` (`ui/` shadcn'den gelir), `src/lib/` (`api.ts`, `auth.ts`), `src/assets/` (fotoğraflar), `e2e/`.
 - API'ye yalnızca `api.ts` gider: token'ı ekler, hatayı durum koduyla taşır. Türkçe karşılıklar tek yerdedir. Stok hatasında ürünün adı `not enough stock: ` sonrasından alınır.
 - Sunucudan gelen veri için ayrı bir kütüphane yok; menüdeki adet ve sepet sayfası aynı sepeti bir React context'inden okur. Sepeti değiştiren her istek yeni sepeti döndürdüğü için yeniden okumak gerekmez.
+- Sepet istekleri sırayla gider (`cart.tsx`): yanıtlar karışıp eski sepet yenisinin yerine geçmesin.
 - Ürün fotoğrafları `design/1.jpeg`'den kırpılır.
 - Kontrol komutları: `npm test`, `npm run build` (içinde `tsc`), `npm run e2e`. Sürümler `package-lock.json` ile sabitlenir.
 

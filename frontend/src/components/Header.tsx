@@ -2,6 +2,7 @@ import { ShoppingCart } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useAuth } from '@/lib/useAuth'
+import { useCart } from '@/lib/useCart'
 import { cn } from '@/lib/utils'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
@@ -22,12 +23,29 @@ export function Header() {
             Siparişlerim
           </NavLink>
         </nav>
-        <Link to="/sepet" aria-label="Sepet" className={cn(buttonVariants({ variant: 'outline' }), 'size-10')}>
-          <ShoppingCart aria-hidden />
-        </Link>
+        <CartLink />
         <Account />
       </div>
     </header>
+  )
+}
+
+function CartLink() {
+  const { cart } = useCart()
+  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
+  return (
+    <Link
+      to="/sepet"
+      aria-label={count > 0 ? `Sepet, ${count} ürün` : 'Sepet'}
+      className={cn(buttonVariants({ variant: 'outline' }), 'relative size-10')}
+    >
+      <ShoppingCart aria-hidden />
+      {count > 0 && (
+        <span className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs text-primary-foreground">
+          {count}
+        </span>
+      )}
+    </Link>
   )
 }
 
@@ -36,11 +54,7 @@ function Account() {
   if (state.status === 'loading') return null
   if (state.status !== 'in') {
     return (
-      <Button
-        className="h-10 px-4"
-        disabled={state.status === 'unavailable'}
-        onClick={openLogin}
-      >
+      <Button className="h-10 px-4" disabled={state.status === 'unavailable'} onClick={() => openLogin()}>
         Giriş yap
       </Button>
     )

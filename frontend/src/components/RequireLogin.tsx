@@ -22,11 +22,11 @@ export function RequireLogin() {
 
 function LoginNeeded() {
   const { openLogin } = useAuth()
-  useEffect(openLogin, [openLogin])
+  useEffect(() => openLogin(), [openLogin])
   return (
     <Empty>
       Bu sayfayı görmek için giriş yap
-      <Button size="lg" onClick={openLogin}>
+      <Button size="lg" onClick={() => openLogin()}>
         Giriş yap
       </Button>
     </Empty>

@@ -89,6 +89,15 @@ test('there is no login form while Keycloak is down', async () => {
   await expect(auth.loginUrl()).rejects.toThrow()
 })
 
+test('the login form opens once Keycloak is back', async () => {
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 502 })))
+  const auth = await started()
+  expect(auth.getState()).toEqual({ status: 'unavailable' })
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}')))
+  keycloak.createLoginUrl.mockResolvedValue('http://keycloak.test/form')
+  expect(await auth.loginUrl()).toBe('http://keycloak.test/form')
+})
+
 test('refresh finds a session opened after the page', async () => {
   const auth = await started()
   loggedIn()

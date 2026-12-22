@@ -82,8 +82,9 @@ export function createAuth(): Auth {
       return keycloak.token
     },
     async loginUrl() {
-      await checkKeycloak()
-      if (!keycloak) throw new Error('Keycloak was never reached')
+      if (keycloak) await checkKeycloak()
+      else await refresh() // it was down until now
+      if (!keycloak) throw new Error('Keycloak is down')
       return keycloak.createLoginUrl({ redirectUri: checkPage })
     },
     refresh,

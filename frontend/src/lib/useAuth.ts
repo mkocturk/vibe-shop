@@ -1,8 +1,13 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { Auth } from '@/lib/auth'
 
-/** openLogin shows the login form over the page. */
-export const AuthContext = createContext<{ auth: Auth; openLogin: () => void } | null>(null)
+type Context = {
+  auth: Auth
+  /** Shows the login form over the page. then runs once after the login, or never if the form is closed. */
+  openLogin: (then?: () => void) => void
+}
+
+export const AuthContext = createContext<Context | null>(null)
 
 export function useAuth() {
   const context = useContext(AuthContext)

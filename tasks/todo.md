@@ -43,7 +43,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
 
 **Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
-- [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
+- [x] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
   - Tasarım 2: adet seçici 1-100, `Sepete ekle`; listedeki buton da çalışır, menüdeki adet güncellenir. Stok yetmezse ve 100 sınırı aşılırsa Türkçe mesaj.
   - Girişsiz ekleme giriş penceresini açar, girişten sonra bir kez ekler.
   - Dosyalar: `src/pages/Product.tsx`, `src/lib/cart.tsx`, `src/lib/api.ts`, testleri
