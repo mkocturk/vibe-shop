@@ -137,3 +137,52 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Canlıya alma, CI.
 
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
+
+## V11: Kategoriler (yapılıyor)
+Yönetici ürünleri kategorilere ayırır, müşteri ana sayfada kategori seçip yalnızca o ürünleri görür.
+
+### Kurallar
+- Bir ürünün en çok bir kategorisi olur. Kategori isteğe bağlıdır; kategorisiz ürün yalnızca `Tümü`'nde görünür.
+- Kategoriyi yönetici ekler, adını değiştirir ve siler. İçinde ürün olan kategori silinmez.
+- Ad, baştaki ve sondaki boşluklar silinince 1-50 karakterdir. Aynı ad ikinci kez kullanılamaz; büyük-küçük harf farkı Türkçe kurala göre aynı sayılır (`KIRTASİYE` = `Kırtasiye`).
+- Numaraları sunucu verir, liste numara sırasındadır.
+- Hiç ürün yokken sunucu, örnek ürünlerle birlikte Giyim (Tişört), Mutfak (Kupa) ve Kırtasiye (Defter) kategorilerini de ekler. Var olan mağazada ürünler kategorisiz kalır; veritabanını sıfırlamak gerekmez.
+- Sepet ve sipariş değişmez, içlerinde kategori görünmez.
+
+### API
+Yeni tablo: `categories`. Yeni sütun: `products.category_id`, boş olabilir.
+
+| İstek | Kim | Yanıt |
+|---|---|---|
+| `GET /api/categories` | herkes | `200`, bütün kategoriler, boş olanlar da: `[{"id": 1, "name": "Giyim"}]`; yoksa `[]` |
+| `POST /api/categories`, gövde `{"name": "Giyim"}` | yönetici | `201`, yeni kategori |
+| `PUT /api/categories/{id}`, gövde `{"name": "Giysi"}` | yönetici | `200`, kategorinin son hali |
+| `DELETE /api/categories/{id}` | yönetici | `204`, gövdesiz |
+
+- Ürün yanıtlarına `category` eklenir: `{"id": 1, "name": "Giyim"}`, kategorisizse `null`.
+- Ürün eklerken ve değiştirirken `category_id` gönderilebilir. Eklerken yazılmazsa ürün kategorisiz olur. Değiştirirken yazılmazsa kategori aynı kalır, `null` yazılırsa ürün kategoriden çıkar.
+
+| Durum | Yanıt |
+|---|---|
+| Kategori adı yok, uzunluğu sınırın dışında ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
+| Token yok ya da geçersiz / müşteri kategori değiştirmeye çalışıyor | `401` / `403` |
+| Kategori yok; ürüne yazılan `category_id` yok | `404`, `category not found` |
+| Aynı adda kategori var | `409`, `a category with this name already exists` |
+| Silinecek kategoride ürün var | `409`, `category still has products` |
+
+### Ana sayfa
+- `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur. Hiçbir ürünün kategorisi yoksa düğmeler görünmez.
+- Seçim adrestedir: `/?kategori=1`. Sayfa yenilenince, geri gidince ve bağlantı paylaşılınca korunur. Adresteki kategori yoksa ya da boşsa `Tümü` gösterilir.
+- Ürün sayısı seçilen kategoriye göre yazılır. Tükenen ürünler de listede kalır.
+- Liste zaten bütün ürünleri getirdiği için süzme tarayıcıda yapılır; API'ye süzme parametresi eklenmez.
+
+### Bitti sayılması için
+- [ ] Go testleri: yukarıdaki her satır; aynı adı aynı anda ekleyen iki istekten biri geçer; ürün eklenirken silinen kategori ürünü sahipsiz bırakmaz.
+- [ ] V10 veritabanı veri kaybetmeden açılır, ürünler kategorisizdir.
+- [ ] Vitest: düğmeler, seçim, adresten açılış, olmayan kategori, kategorisiz ürün.
+- [ ] Uçtan uca test bir kategori seçer. Önceki bütün testler ve `api.http` istekleri çalışmaya devam eder.
+
+### V11'de yok
+- Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı.
+- Kategoriler için yönetici ekranı: panel gelene kadar `api.http` kullanılır.
+- Arama ve sayfalama (sonraki sürüm).
