@@ -1085,3 +1085,6 @@ Ayrı Compose projesi, 29 ürün, Chromium ve Firefox:
 ## 2026-12-23 · Görev 48: uçtan uca test ve belgeler
 
 `npm run e2e` art arda 3 kez geçti (38-41 saniye). Alışveriş artık `Giyim`'i seçer, `Tümü`'ne döner ve Tişört'ü `tisort` yazarak bulur. Geride konteyner ya da volume kalmadı.
+
+### V12 son kontrol
+Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 105 Vitest testi, lint, build: hepsi temiz. V11 sürümünde sipariş ve sepet oluşturulup yeni sürüme geçildi: veriler aynı, eski Tişört `TISORT` ile bulundu. `api.http`'deki 51 isteğin 51'i beklenen kodu verdi, README'deki arama komutları çalıştı, log'larda token ve parola yok.
