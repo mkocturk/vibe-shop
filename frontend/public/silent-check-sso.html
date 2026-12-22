@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="UTF-8" />
-<!-- Keycloak answers here, in a hidden frame, when the page asks whether there is an open session. -->
+<!-- Keycloak comes back here in a frame: in a hidden one when the page looks for an open session, and in the visible one after a login. -->
 <script>
   parent.postMessage(location.href, location.origin)
 </script>

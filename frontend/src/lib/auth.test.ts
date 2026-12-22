@@ -4,7 +4,7 @@ import { createAuth } from '@/lib/auth'
 // Stands in for keycloak-js, which needs a real Keycloak to talk to.
 const keycloak = vi.hoisted(() => ({
   init: vi.fn(),
-  login: vi.fn(),
+  createLoginUrl: vi.fn(),
   logout: vi.fn(),
   updateToken: vi.fn(),
   isTokenExpired: vi.fn(),
@@ -20,7 +20,7 @@ beforeEach(() => {
     return keycloak
   })
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}')))
-  for (const f of [keycloak.login, keycloak.logout, keycloak.updateToken]) f.mockResolvedValue(undefined)
+  for (const f of [keycloak.logout, keycloak.updateToken]) f.mockResolvedValue(undefined)
   Object.assign(keycloak, { authenticated: false, token: undefined, tokenParsed: undefined })
   keycloak.init.mockResolvedValue(false)
 })
@@ -74,12 +74,27 @@ test('is unavailable when Keycloak cannot be reached', async () => {
   expect(keycloak.init).not.toHaveBeenCalled()
 })
 
-test('login comes back to the given page, logout to the start', async () => {
+test('the login form ends at our own page, and logout at the start', async () => {
   const auth = await started()
-  await auth.login('/sepet')
-  expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: location.origin + '/sepet' })
+  keycloak.createLoginUrl.mockResolvedValue('http://keycloak.test/form')
+  expect(await auth.loginUrl()).toBe('http://keycloak.test/form')
+  expect(keycloak.createLoginUrl).toHaveBeenCalledWith({ redirectUri: location.origin + '/silent-check-sso.html' })
   await auth.logout()
   expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: location.origin + '/' })
+})
+
+test('there is no login form while Keycloak is down', async () => {
+  const auth = await started()
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 502 })))
+  await expect(auth.loginUrl()).rejects.toThrow()
+})
+
+test('refresh finds a session opened after the page', async () => {
+  const auth = await started()
+  loggedIn()
+  await auth.refresh()
+  expect(auth.getState()).toEqual({ status: 'in', username: 'ayse' })
+  expect(await auth.token()).toBe('token-1')
 })
 
 test('gives a refreshed token', async () => {

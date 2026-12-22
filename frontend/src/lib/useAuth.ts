@@ -1,10 +1,12 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { Auth } from '@/lib/auth'
 
-export const AuthContext = createContext<Auth | null>(null)
+/** openLogin shows the login form over the page. */
+export const AuthContext = createContext<{ auth: Auth; openLogin: () => void } | null>(null)
 
 export function useAuth() {
-  const auth = useContext(AuthContext)
-  if (!auth) throw new Error('useAuth needs an AuthContext')
-  return { auth, state: useSyncExternalStore(auth.subscribe, auth.getState) }
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth needs an AuthContext')
+  const { auth, openLogin } = context
+  return { auth, openLogin, state: useSyncExternalStore(auth.subscribe, auth.getState) }
 }

@@ -1,5 +1,5 @@
 import { ShoppingCart } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useAuth } from '@/lib/useAuth'
 import { cn } from '@/lib/utils'
@@ -32,15 +32,14 @@ export function Header() {
 }
 
 function Account() {
-  const { auth, state } = useAuth()
-  const { pathname, search } = useLocation()
+  const { auth, openLogin, state } = useAuth()
   if (state.status === 'loading') return null
   if (state.status !== 'in') {
     return (
       <Button
         className="h-10 px-4"
         disabled={state.status === 'unavailable'}
-        onClick={() => auth.login(pathname + search)}
+        onClick={openLogin}
       >
         Giriş yap
       </Button>

@@ -882,3 +882,19 @@ Ayrı Compose projesi, Chromium ve Firefox:
 | Log'lar | İlk denemede çıkış adresindeki kimlik token'ı nginx log'una yazılıyordu. Çıkış POST'a çevrildi, `/auth` log dışı bırakıldı; şimdi token, kod, parola yok |
 
 Yarım bırakılan bir girişten `localStorage`'da `keycloak-js`'in tek kullanımlık giriş kaydı kalır (1 saatte geçersiz olur). İçinde token yoktur.
+
+## 2026-12-23 · Görev 33c: giriş penceresi
+
+**Vitest:** 27 testin 27'si, art arda 3 kez. Lint, tür kontrolü ve build temiz. `Esc` desteği kaldırılınca testi başarısız oluyor.
+
+Ayrı Compose projesi, gerçek Keycloak, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Ana sayfada `Giriş yap` | Form pencerede açılır, imleç kullanıcı adında; `Esc` ve `X` kapatır |
+| Girişsiz `Siparişlerim` → Register | Pencerede kayıt, sonra sayfa yerinde açılır |
+| Kısa ad, kısa parola, eşleşmeyen parola, yanlış parola | Hata pencerede yazar, pencere forma göre uzar |
+| Yenileme, çıkış, yeniden giriş | Çalışır |
+| Log'lar ve tarayıcı deposu | Token ve parola yok |
+
+Pencere, JavaScript'i 343 KB'tan 394 KB'a çıkardı (gzip ile 111 → 129 KB).

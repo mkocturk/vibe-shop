@@ -62,11 +62,10 @@ Kurallar `SPEC.md`'nin V10 bölümünde, görevler `todo.md`'de. Sürüm bitince
 
 ### Giriş
 - `keycloak-js`, PKCE `S256`. Açılışta `check-sso`, gizli bir iframe'deki `silent-check-sso.html` ile yapılır: Keycloak oturumu açıksa sayfa yönlenmeden token gelir. Bu yüzden nginx kendi sayfamızı iframe'de açmayı yasaklamaz.
-- Her istekten önce `updateToken` çağrılır; yenileme başarısızsa kişi girişe gider.
+- Her istekten önce `updateToken` çağrılır; yenileme başarısızsa giriş istenir.
 - Keycloak'a ulaşılamasa da ürünler görünür; yalnızca giriş hata verir.
-- Girişten önce sepete eklenecek ürün `sessionStorage`'da durur: yalnızca ürün numarası ve adet, token değil. Dönüşte önce kayıt silinir, sonra istek gönderilir; yenilemek ya da React'in effect'i iki kez çalıştırması ikinci kez eklemez.
-- Dönülecek adres sayfanın kendi yolundan alınır, adres çubuğundaki bir parametreden değil; başka siteye yönlendirilemez.
-- Girişe giderken tarayıcı geçmişinde sayfanın yerine `/` yazılır; yoksa geri tuşu kişiyi yeniden Keycloak'a yollardı.
+- Girişten önce sepete eklenecek ürün bellekte bekler; sayfa değişmediği için `sessionStorage` gerekmez. Eklemeden önce silinir, böylece iki kez eklenmez. Pencere kapatılırsa vazgeçilmiş sayılır.
+- Giriş penceresi, `loginUrl()` adresini açan bir iframe'dir (`LoginDialog.tsx`). Keycloak bitince iframe'i `silent-check-sso.html`'e yollar, o da sayfaya haber verir; sayfa kodu kullanmaz, `refresh()` ile açılmış oturumdan kendi token'ını alır. Yalnızca o iframe'den ve kendi adresimizden gelen haber kabul edilir. Keycloak `X-Frame-Options: SAMEORIGIN` verdiği için bu, yalnızca aynı adresten sunulunca çalışır.
 - `keycloak-js`, kapalı bir Keycloak'ı 10 saniye bekler. Bu yüzden önce `/auth/realms/vibe-shop` istenir.
 - Keycloak sayfalarının görünümü `keycloak/theme/` içinde, hazır `keycloak.v2` temasının üstüne tek bir CSS dosyasıdır. HTML şablonu kopyalanmaz, sürüm yükseltmek kolay kalır.
 

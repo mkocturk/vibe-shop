@@ -35,3 +35,25 @@
   color: #171717;
   text-decoration: underline;
 }
+
+/* In the shop's login dialog, which is narrower than this, and on phones: only the form. */
+@media (max-width: 480px) {
+  .login-pf,
+  .login-pf body {
+    background: #fff;
+  }
+
+  .pf-v5-c-login {
+    min-height: 0;
+  }
+
+  #kc-header {
+    display: none;
+  }
+
+  .pf-v5-c-login__main {
+    border: 0;
+    box-shadow: none;
+    margin: 0;
+  }
+}

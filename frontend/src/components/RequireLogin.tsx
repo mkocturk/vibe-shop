@@ -1,16 +1,17 @@
 import { useEffect } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router'
-import { LoadFailed } from '@/components/Messages'
+import { Outlet } from 'react-router'
+import { Empty, LoadFailed } from '@/components/Messages'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/useAuth'
 
-/** Shows the pages inside it only to someone who is logged in, and sends others to Keycloak first. */
+/** Shows the pages inside it only to someone who is logged in, and asks others to log in first. */
 export function RequireLogin() {
-  const { state } = useAuth()
+  const { auth, state } = useAuth()
   if (state.status === 'in') return <Outlet />
-  if (state.status === 'out') return <GoToLogin />
+  if (state.status === 'out') return <LoginNeeded />
   if (state.status === 'unavailable') {
-    return <LoadFailed message="Giriş şu an yapılamıyor, birazdan tekrar dene" onRetry={() => location.reload()} />
+    return <LoadFailed message="Giriş şu an yapılamıyor, birazdan tekrar dene" onRetry={auth.refresh} />
   }
   return (
     <div role="status" aria-label="Yükleniyor">
@@ -19,14 +20,15 @@ export function RequireLogin() {
   )
 }
 
-function GoToLogin() {
-  const { auth } = useAuth()
-  const { pathname, search } = useLocation()
-  const navigate = useNavigate()
-  useEffect(() => {
-    auth.login(pathname + search)
-    // Leaves the start page in the history, so that the back button does not end up here and at Keycloak again.
-    navigate('/', { replace: true })
-  }, [auth, pathname, search, navigate])
-  return null
+function LoginNeeded() {
+  const { openLogin } = useAuth()
+  useEffect(openLogin, [openLogin])
+  return (
+    <Empty>
+      Bu sayfayı görmek için giriş yap
+      <Button size="lg" onClick={openLogin}>
+        Giriş yap
+      </Button>
+    </Empty>
+  )
 }

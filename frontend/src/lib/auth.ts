@@ -11,14 +11,18 @@ export type Auth = {
   subscribe: (listener: () => void) => () => void
   /** The token to send to the API, or undefined when nobody is logged in. */
   token: () => Promise<string | undefined>
-  /** Leaves for Keycloak's own page and comes back to path. */
-  login: (path: string) => Promise<void>
+  /** The address of Keycloak's login form, for a frame. It ends at silent-check-sso.html. */
+  loginUrl: () => Promise<string>
+  /** Looks for an open session again, for example after the login form. Never fails: see getState. */
+  refresh: () => Promise<void>
   logout: () => Promise<void>
 }
 
 // A token lives an hour, but Keycloak ends a session it has not heard from for half an hour.
 // Refreshing a token older than five minutes keeps the session of someone who is shopping open.
 const MIN_VALIDITY_SECONDS = 55 * 60
+
+const checkPage = location.origin + '/silent-check-sso.html'
 
 /** Starts looking for an open Keycloak session. The tokens stay in memory, inside keycloak-js. */
 export function createAuth(): Auth {
@@ -31,23 +35,31 @@ export function createAuth(): Auth {
     listeners.forEach((listener) => listener())
   }
 
-  async function start() {
-    // keycloak-js waits ten seconds for a Keycloak that is down. This finds out at once.
+  // keycloak-js waits ten seconds for a Keycloak that is down. This finds out at once.
+  async function checkKeycloak() {
     const { ok } = await fetch('/auth/realms/vibe-shop', { signal: AbortSignal.timeout(5_000) })
     if (!ok) throw new Error('Keycloak is down')
-    keycloak = new Keycloak({ url: location.origin + '/auth', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
-    const found = await keycloak.init({
-      onLoad: 'check-sso',
-      pkceMethod: 'S256',
-      logoutMethod: 'POST', // with GET the token would be in the address, and so in logs
-      silentCheckSsoRedirectUri: location.origin + '/silent-check-sso.html',
-      checkLoginIframe: false,
-    })
-    setState(found ? { status: 'in', username: keycloak.tokenParsed?.preferred_username ?? '' } : { status: 'out' })
   }
-  start().catch(() => setState({ status: 'unavailable' }))
 
-  const back = (path: string) => ({ redirectUri: location.origin + path })
+  async function refresh() {
+    try {
+      await checkKeycloak()
+      // An instance can look for a session only once.
+      const next = new Keycloak({ url: location.origin + '/auth', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
+      const found = await next.init({
+        onLoad: 'check-sso',
+        pkceMethod: 'S256',
+        logoutMethod: 'POST', // with GET the token would be in the address, and so in logs
+        silentCheckSsoRedirectUri: checkPage,
+        checkLoginIframe: false,
+      })
+      keycloak = next
+      setState(found ? { status: 'in', username: next.tokenParsed?.preferred_username ?? '' } : { status: 'out' })
+    } catch {
+      setState({ status: 'unavailable' })
+    }
+  }
+  refresh()
 
   return {
     getState: () => state,
@@ -69,7 +81,12 @@ export function createAuth(): Auth {
       }
       return keycloak.token
     },
-    login: async (path) => keycloak?.login(back(path)),
-    logout: async () => keycloak?.logout(back('/')),
+    async loginUrl() {
+      await checkKeycloak()
+      if (!keycloak) throw new Error('Keycloak was never reached')
+      return keycloak.createLoginUrl({ redirectUri: checkPage })
+    },
+    refresh,
+    logout: async () => keycloak?.logout({ redirectUri: location.origin + '/' }),
   }
 }

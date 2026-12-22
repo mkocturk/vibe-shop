@@ -33,11 +33,15 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Keycloak `localhost:3000/auth` altında; `8081` müşteriye görünmez. `/giris` sayfası, `config.json` ve dönüş adresi kontrolü silinir. Giriş sayfası sitenin renklerinde.
   - Dene: Chromium ve Firefox'ta kayıt, yenileme, geri tuşu, çıkış; panel siteden açılmasın; Keycloak kapalıyken mesaj hemen çıksın.
 
+- [x] **Görev 33c: giriş penceresi** (kullanıcı isteği)
+  - Keycloak'ın formu sitenin üstünde bir pencerede açılır, sayfadan ayrılmadan giriş ve kayıt yapılır.
+  - Dene: Chromium ve Firefox'ta kayıt, hatalı parola, `Esc`, giriş, çıkış; Keycloak kapalıyken mesaj.
+
 **Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
 - [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
   - Tasarım 2: adet seçici 1-100, `Sepete ekle`; listedeki buton da çalışır, menüdeki adet güncellenir. Stok yetmezse ve 100 sınırı aşılırsa Türkçe mesaj.
-  - Girişsiz ekleme girişe yollar, dönünce bir kez ekler.
+  - Girişsiz ekleme giriş penceresini açar, girişten sonra bir kez ekler.
   - Dosyalar: `src/pages/Product.tsx`, `src/lib/cart.tsx`, `src/lib/api.ts`, testleri
   - Dene: girişsiz 2 adet ekle, giriş yap, sepette 2 olsun; yenile, yine 2 olsun.
 - [ ] **Görev 35: sepet** (34'ten sonra)

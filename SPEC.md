@@ -128,9 +128,9 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
 
 ### Giriş
-- `Giriş yap` doğrudan Keycloak'ın giriş sayfasını açar (authorization code + PKCE); kayıt da oradaki "Register"dadır. Giriş isteyen sayfa da oraya yollar. Parolayı bizim kod görmez. İş bitince kişi geldiği sayfaya döner.
+- `Giriş yap`, Keycloak'ın giriş formunu sayfanın üstünde bir pencerede açar (authorization code + PKCE); kayıt da oradaki "Register"dadır. Kişi sayfadan ayrılmaz. Giriş isteyen sayfa pencereyi kendiliğinden açar, girişten sonra yerinde görünür. Formu Keycloak sunar, parola bizim API'ye ve koda gelmez.
 - Keycloak sayfaları sitenin adresindedir: `http://localhost:3000/auth`. Görünümleri sade ve sitenin renklerindedir, dilleri İngilizcedir. Yönetici paneli sitede açılmaz, yalnızca `http://localhost:8081/auth/admin` adresindedir.
-- Giriş yapmamış kişi `Sepete ekle`'ye basınca girişe gider. Dönünce seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
+- Giriş yapmamış kişi `Sepete ekle`'ye basınca giriş penceresi açılır. Girişten sonra seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
 - Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
 - Keycloak'a web için ayrı bir açık istemci eklenir: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
 - `vibe-shop-cli` ile parolayla token alma, yerel geliştirme için yönetici paneli gelene kadar açık kalır.
@@ -161,4 +161,4 @@ Yeni tek route, yeni tablo yok:
 - Yönetici paneli, telefon ve tablet görünümü (sonra yapılacak), karanlık tema.
 - Arama kutusu (arama sürümüyle gelecek), ürün başına birden fazla fotoğraf, fotoğraf yükleme.
 - Tasarım 4'teki `Ödendi` ve `Teslim edildi`: API'de ödeme ve sipariş durumu yok.
-- Giriş formunun sitenin kendi sayfasında olması.
+- Giriş formunu kendimiz yazmak. Google ile giriş de yok; eklenirse pencerede açılamaz, yönlendirme ister.

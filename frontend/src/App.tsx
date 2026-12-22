@@ -1,5 +1,7 @@
+import { useCallback, useMemo, useState } from 'react'
 import { Outlet, Route, Routes } from 'react-router'
 import { Header } from '@/components/Header'
+import { LoginDialog } from '@/components/LoginDialog'
 import { RequireLogin } from '@/components/RequireLogin'
 import type { Auth } from '@/lib/auth'
 import { AuthContext } from '@/lib/useAuth'
@@ -19,8 +21,13 @@ function WithMenu() {
 }
 
 export default function App({ auth }: { auth: Auth }) {
+  const [loginOpen, setLoginOpen] = useState(false)
+  const openLogin = useCallback(() => setLoginOpen(true), [])
+  const closeLogin = useCallback(() => setLoginOpen(false), [])
+  const context = useMemo(() => ({ auth, openLogin }), [auth, openLogin])
+
   return (
-    <AuthContext value={auth}>
+    <AuthContext value={context}>
       <Routes>
         <Route element={<WithMenu />}>
           <Route path="/" element={<Products />} />
@@ -31,6 +38,7 @@ export default function App({ auth }: { auth: Auth }) {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      <LoginDialog open={loginOpen} onClose={closeLogin} />
     </AuthContext>
   )
 }

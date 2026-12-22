@@ -27,13 +27,21 @@ export function fakeApi(answers: Record<string, () => Promise<Response>>) {
 
 export const ayse: AuthState = { status: 'in', username: 'ayse' }
 
-/** A login that stays in the given state. Without one, nobody is logged in. */
+/** Starts in the given state; without one, nobody is logged in. refresh() finds that ayse has logged in. */
 export function fakeAuth(state: AuthState = { status: 'out' }) {
+  const listeners = new Set<() => void>()
   return {
     getState: () => state,
-    subscribe: () => () => {},
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     token: vi.fn(async () => (state.status === 'in' ? 'test-token' : undefined)),
-    login: vi.fn(async () => {}),
+    loginUrl: vi.fn(async () => '/auth/login-form'),
+    refresh: vi.fn(async () => {
+      state = ayse
+      listeners.forEach((listener) => listener())
+    }),
     logout: vi.fn(async () => {}),
   } satisfies Auth
 }
