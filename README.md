@@ -59,6 +59,15 @@ TOKEN='yanıttaki access_token'
 curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": "Kalem", "price": 1500, "stock": 40}'
 ```
 
+Kategori eklemek ve ürünü içine koymak (`category_id`, yanıttaki `id`'dir):
+
+```
+curl localhost:8080/api/categories -H "Authorization: Bearer $TOKEN" -d '{"name": "Bahçe"}'
+curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": "Saksı", "price": 5000, "stock": 20, "category_id": 4}'
+```
+
+Kategori, içinde ürün olunca sitede düğme olarak görünür.
+
 Fiyat kuruştur: `1500`, 15,00 TL demektir. Stok zorunludur, 0-1.000.000. Stok adedini yalnızca yönetici görür, ürün listesini kendi token'ıyla isteyince; diğerleri yalnızca `in_stock` (var mı) görür. Sipariş verilince stok düşer. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
 
 **Başka birini yönetici yapmak:** <http://localhost:8081/auth/admin> adresine (site de açık olmalı, parola sayfası oradan gelir) `admin` / `admin1234` ile gir. "Manage realms"ten `vibe-shop`'u, "Users"tan kişiyi aç. "Role mapping" → "Assign role" → "Realm roles" ile `admin`'i işaretle, "Assign"a bas. Kişi yeni bir token alınca yönetici olur. Panelin üstündeki sarı "temporary admin" uyarısı yerel geliştirmede sorun değildir.

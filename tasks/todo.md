@@ -24,12 +24,18 @@ Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `Tümü` ve dolu kategoriler; seçim `/?kategori=1` adresinde; ürün sayısı seçime göre.
   - Dosyalar: `src/pages/Products.tsx`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri
   - Dene: seç, yenile, geri git, olmayan numara yaz; Chromium ve Firefox.
-- [ ] **Görev 43: uçtan uca test ve belgeler** (41 ve 42'den sonra)
+- [x] **Görev 43: uçtan uca test ve belgeler** (41 ve 42'den sonra)
   - `e2e/shop.spec.ts` alışverişe bir kategori seçerek başlar.
   - `SPEC.md`: V11 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`: kategori ekleme örneği. `plan.md`: kararlar kalıcı başlıklara taşınır.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
-**Son kontrol:** `SPEC.md`'deki V11 "bitti sayılması için" listesi tek tek. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:**
+- [ ] Go testleri: yukarıdaki her satır; aynı adı aynı anda ekleyen iki istekten biri geçer; ürün eklenirken silinen kategori ürünü sahipsiz bırakmaz.
+- [ ] V10 veritabanı veri kaybetmeden açılır, ürünler kategorisizdir.
+- [ ] Vitest: düğmeler, seçim, adresten açılış, olmayan kategori, kategorisiz ürün.
+- [ ] Uçtan uca test bir kategori seçer. Önceki bütün testler ve `api.http` istekleri çalışmaya devam eder.
+
+Sonra kullanıcı onayı, ardından `main` için PR.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

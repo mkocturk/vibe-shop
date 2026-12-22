@@ -1023,3 +1023,7 @@ Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenile
 
 - **Bulunan ve düzeltilen:** seçili olmayan düğmelerin çerçevesi görünmüyordu (taban sınıf rengi eziyordu).
 - 19 kategoriyle düğmeler alt satıra geçer, sayfa taşmaz.
+
+## 2026-12-23 · Görev 43: uçtan uca test ve belgeler
+
+`npm run e2e` art arda 3 kez geçti (37-42 saniye). Alışveriş artık `Giyim` düğmesiyle başlar; adres `/?kategori=1` olur ve yalnızca Tişört görünür. Geride konteyner ya da volume kalmadı.
