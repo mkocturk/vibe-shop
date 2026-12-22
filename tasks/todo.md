@@ -48,7 +48,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Girişsiz ekleme giriş penceresini açar, girişten sonra bir kez ekler.
   - Dosyalar: `src/pages/Product.tsx`, `src/lib/cart.tsx`, `src/lib/api.ts`, testleri
   - Dene: girişsiz 2 adet ekle, giriş yap, sepette 2 olsun; yenile, yine 2 olsun.
-- [ ] **Görev 35: sepet** (34'ten sonra)
+- [x] **Görev 35: sepet** (34'ten sonra)
   - Tasarım 3: adet değiştirme, çıkarma, toplam, `Siparişi ver`. Stok yetmezse uyarı ve işaretli satır, sepet değişmez.
   - Çift tıklama ikinci sipariş göndermez.
   - Dosyalar: `src/pages/Cart.tsx`, testleri

@@ -1,6 +1,7 @@
 import { ShoppingCart } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { countOf } from '@/lib/api'
 import { useAuth } from '@/lib/useAuth'
 import { useCart } from '@/lib/useCart'
 import { cn } from '@/lib/utils'
@@ -32,7 +33,7 @@ export function Header() {
 
 function CartLink() {
   const { cart } = useCart()
-  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
+  const count = cart ? countOf(cart.items) : 0
   return (
     <Link
       to="/sepet"

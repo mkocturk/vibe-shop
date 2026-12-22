@@ -6,6 +6,7 @@ import { RequireLogin } from '@/components/RequireLogin'
 import type { Auth } from '@/lib/auth'
 import { CartProvider } from '@/lib/cart'
 import { AuthContext } from '@/lib/useAuth'
+import { CartPage } from '@/pages/CartPage'
 import { ComingSoon } from '@/pages/ComingSoon'
 import { NotFound } from '@/pages/NotFound'
 import { ProductPage } from '@/pages/ProductPage'
@@ -45,7 +46,7 @@ export default function App({ auth }: { auth: Auth }) {
             <Route path="/" element={<Products />} />
             <Route path="/urunler/:id" element={<ProductPage />} />
             <Route element={<RequireLogin />}>
-              <Route path="/sepet" element={<ComingSoon title="Sepetim" />} />
+              <Route path="/sepet" element={<CartPage />} />
               <Route path="/siparisler" element={<ComingSoon title="Siparişlerim" />} />
             </Route>
             <Route path="*" element={<NotFound />} />

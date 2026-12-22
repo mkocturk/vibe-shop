@@ -20,6 +20,11 @@ export type CartItem = {
 
 export type Cart = { items: CartItem[]; total: number; total_text: string }
 
+export type Order = Cart & { id: number; created_at: string }
+
+/** How many products these are together: two shirts and a mug are 3. */
+export const countOf = (items: CartItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
+
 /** An answer from the API that is not a success. The text is English and is not meant for the page. */
 export class ApiError extends Error {
   readonly status: number
@@ -30,13 +35,21 @@ export class ApiError extends Error {
   }
 }
 
+/** The product there is not enough of, if that is why the request was refused. */
+export function outOfStockName(error: unknown) {
+  return error instanceof ApiError ? /^not enough stock: (.*)/.exec(error.message)?.[1] : undefined
+}
+
 /** What to tell the customer when a request fails. The only place that knows the API's English texts. */
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
-    const outOfStock = /^not enough stock: (.*)/.exec(error.message)
-    if (outOfStock) return `Stok yetersiz: ${outOfStock[1]}`
+    const outOfStock = outOfStockName(error)
+    if (outOfStock) return `Stok yetersiz: ${outOfStock}`
     if (error.message.startsWith('a cart can hold at most')) return 'Bir üründen sepette en fazla 100 adet olabilir'
     if (error.message === 'product not found') return 'Bu ürün artık satılmıyor'
+    if (error.message === 'product is not in the cart') return 'Bu ürün artık sepetinde değil'
+    // Also what a second try finds when the answer to the first one was lost.
+    if (error.message === 'cart is empty') return 'Az önce sipariş verdiysen Siparişlerim sayfasındadır'
   }
   return 'Bir şeyler ters gitti, tekrar dene'
 }
@@ -67,3 +80,10 @@ export const getProduct = (id: string) => request<Product>('GET', `/api/products
 export const getCart = (auth: Auth) => request<Cart>('GET', '/api/cart', { auth })
 export const addCartItem = (auth: Auth, productId: number, quantity: number) =>
   request<Cart>('POST', '/api/cart/items', { auth, body: { product_id: productId, quantity } })
+export const setCartItemQuantity = (auth: Auth, productId: number, quantity: number) =>
+  request<Cart>('PUT', `/api/cart/items/${productId}`, { auth, body: { quantity } })
+export const removeCartItem = (auth: Auth, productId: number) =>
+  request<Cart>('DELETE', `/api/cart/items/${productId}`, { auth })
+
+/** Turns the cart into an order. The cart is empty afterwards. */
+export const createOrder = (auth: Auth) => request<Order>('POST', '/api/orders', { auth })

@@ -925,3 +925,17 @@ Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
 | `/urunler/999` | `Ürün bulunamadı` |
 
 Giriş penceresini kapatınca eklemeden vazgeçildiği Vitest'te denenir.
+
+## 2026-12-23 · Görev 35: sepet
+
+**Vitest:** 62 testin 62'si; yenilerin 15'i kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Yeni hesapta sepet | `Sepetin boş` |
+| `Artır`'a art arda 4 kez bas | Adet 5, tutar 62,50 TL |
+| Yönetici stoku 3'e indirir, 5 adetle sipariş ver | `Stok yetersiz`, satır işaretli, sepet aynı |
+| Adete 4 yaz, alandan çıkmadan `Siparişi ver`'e bas | Adet reddedilir, sipariş gitmez |
+| Adeti 3 yap, diğer ürünü çıkar, `Siparişi ver`'e çift tıkla | Tek sipariş, stok 0, menüde adet yok |
