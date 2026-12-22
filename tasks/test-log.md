@@ -817,3 +817,16 @@ Gerçek Keycloak ile, ayrı Compose projesinde, boş veritabanında:
 | Tarayıcı konsolu | Hata ve uyarı yok |
 
 `Sepete ekle` bu görevde yalnızca görünür, Görev 34'te çalışır.
+
+## 2026-12-23 · Görev 32: arayüz Docker'da
+
+Ayrı Compose projesi, varsayılan olmayan portlar (`WEB_PORT=53000`, `KEYCLOAK_PORT=58081`):
+
+| Deneme | Sonuç |
+|---|---|
+| `/`, alt adresi doğrudan açma ve yenileme | Site açılır, `404` yok |
+| `/api/products/2`, `/api/products/abc`, token'sız ve bozuk token'la `/api/cart` | API'nin kendi yanıtı: `200`, `400`, `401`, `401` |
+| `/config.json` | Keycloak adresi `KEYCLOAK_PORT`'a göre |
+| API kapalı | Önce 60 saniye bekliyordu, bağlanma sınırı 3 saniyeye indirildi; site açık kalır |
+| API yeni bir ağ adresiyle yeniden kurulur | `web` yeniden başlatılmadan düzelir |
+| Dosyalar | Adı içeriğe göre değişenler önbellekte kalır, `index.html` her seferinde sorulur |

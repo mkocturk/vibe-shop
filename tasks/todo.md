@@ -14,7 +14,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `CLAUDE.md`: `frontend/` izni, komutları ve izinli kütüphaneleri.
   - Dosyalar: `frontend/` iskeleti, `src/pages/Products.tsx`, `src/lib/api.ts`, testleri, `CLAUDE.md`, `.gitignore`
   - Dene: `npm run dev` ile aç, tasarımla yan yana karşılaştır; API'yi kapat, hata mesajı çıksın.
-- [ ] **Görev 32: Docker** (31'den sonra)
+- [x] **Görev 32: Docker** (31'den sonra)
   - `docker compose up --build` siteyi `localhost:3000`'de açar; `/api` çalışır, alt adresi yenilemek `404` vermez. `WEB_PORT` ve `KEYCLOAK_PORT` değişince de çalışır.
   - Dosyalar: `frontend/Dockerfile`, `frontend/nginx.conf.template`, `compose.yaml`, `.env.example`, `frontend/public/config.json`
   - Dene: ayrı projeyle, varsayılan olmayan portlarla aç.
