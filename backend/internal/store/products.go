@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -18,6 +19,9 @@ const MaxNameLength = 100
 
 // MaxStock is the most a product can have in stock.
 const MaxStock = 1_000_000
+
+// maxConnections is the most connections the server opens to the database.
+const maxConnections = 25
 
 // Product is one row of the products table. Price is in kuruş: 19999 means 199.99 TL.
 // PriceText and InStock are not stored; they are filled in when the product is read.
@@ -66,6 +70,15 @@ func Open(dsn string) error {
 	if err != nil {
 		return err
 	}
+	pool, err := conn.DB()
+	if err != nil {
+		return err
+	}
+	// PostgreSQL accepts 100 connections and refuses the rest. With a limit here, requests wait for a free one instead.
+	// Idle ones are kept, because opening a connection costs more than most queries.
+	pool.SetMaxOpenConns(maxConnections)
+	pool.SetMaxIdleConns(maxConnections)
+	pool.SetConnMaxIdleTime(5 * time.Minute)
 	// GORM would add the new columns to the old tables and leave the old ones, and then no user could be added.
 	// cart_id was used until V6, password_hash in V7.
 	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") || conn.Migrator().HasColumn(&User{}, "password_hash") {

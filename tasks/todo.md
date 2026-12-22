@@ -25,6 +25,10 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Dosyalar: `keycloak/vibe-shop-realm.json`, `src/lib/auth.ts`, `src/pages/Login.tsx`, menü, testleri
   - Dene: gerçek Keycloak ile Chromium ve Firefox'ta kayıt, yenileme, çıkış; `vibe-shop-web` ile parolayla token alınamasın.
 
+- [x] **Görev 33a: üç düzeltme** (33'ten sonra)
+  - API veritabanına sınırlı sayıda bağlantı açar, fazla istek bekler. Sunucuda zaman aşımı süreleri. nginx'te gzip.
+  - Dene: 300 eşzamanlı istekte hata olmasın; yarım bırakılan istek kapansın; JavaScript sıkıştırılmış gelsin.
+
 **Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
 - [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
@@ -41,6 +45,13 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Tasarım 4: solda liste, sağda seçilen sipariş. Sipariş verince burası açılır ve yenisi seçilidir. Ödeme ve teslim durumu yok.
   - Dosyalar: `src/pages/Orders.tsx`, testleri
   - Dene: iki sipariş ver, aralarında geç; yeni hesapta boş mesajı çıksın.
+
+- [ ] **Görev 36a: toparlama** (36'dan sonra, 37'den önce; davranış değişmez)
+  - `orders.user_id` ve `cart_items.product_id` için indeks.
+  - Backend'de ortak yardımcılar (`respond`, `readJSON`, `readPathID`) `carts.go`'dan ayrı bir dosyaya taşınır.
+  - Arayüzde tekrar eden parçalar birleştirilir, `ComingSoon.tsx` silinir.
+  - Keycloak kapalıyken giriş isteyen sayfa bunu 10 saniyeden önce söyler.
+  - Dene: bütün testler değiştirilmeden geçsin; indeksler var olan veritabanına da eklensin.
 
 **Ara kontrol:** kullanıcı baştan sona alışveriş yapar, tasarımlarla karşılaştırır.
 

@@ -851,3 +851,17 @@ Gerçek Keycloak, ayrı Compose projesi, varsayılan olmayan portlar. İlk beş 
 | Tüm container log'ları | Token, giriş kodu ve parola yok |
 
 Tarayıcı konsolunda `keycloak-js`'in gizli çerçevesi için bir uyarı kalır (`allow-scripts and allow-same-origin`); kütüphaneden gelir. Sepet ve sipariş sayfaları şimdilik `Bu sayfa hazırlanıyor.` yazar.
+
+## 2026-12-23 · Görev 33a: bağlantı sınırı, zaman aşımı, gzip
+
+**Go:** 78 testin 78'i `-race` ile geçti. Yeni `TestManyRequestsAtTheSameTime` düzeltmeden önce başarısızdı (300 istekten 3'ü). `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, 6 saniyelik yük, `GET /api/products`:
+
+| Deneme | Önce | Sonra |
+|---|---|---|
+| 50 eşzamanlı | 2.016 istek/sn, p99 112 ms | 13.320 istek/sn, p99 11 ms |
+| 300 eşzamanlı | 1.975 istek/sn, 135 tane `500` | 14.055 istek/sn, hata yok |
+| Yük altında veritabanı bağlantısı | Sınırsız, 100'ü aşınca hata | 25 |
+| Yarım bırakılan ya da hiç gönderilmeyen istek | Zaman aşımı yok | 5 saniyede kapanır |
+| JavaScript / CSS | 343 KB / 27 KB | 129 KB / 7 KB |

@@ -2,6 +2,12 @@ server {
     listen 80;
     root /usr/share/nginx/html;
 
+    # HTML is always included. Photos and fonts are compressed already.
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1000;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
     # Docker's own DNS. With the address in a variable, nginx looks it up again when the API gets a new one.
     resolver 127.0.0.11 valid=10s;
     set $api http://api:8080;

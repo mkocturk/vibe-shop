@@ -520,3 +520,28 @@ func TestProductDELETEAtTheSameTimeAsCartsAndOrders(t *testing.T) {
 		}
 	}
 }
+
+// More requests at once than PostgreSQL accepts connections (100): the rest must wait for their turn, not fail.
+func TestManyRequestsAtTheSameTime(t *testing.T) {
+	mux := newMux()
+	start := make(chan struct{})
+	codes := make(chan int, 300)
+	for range cap(codes) {
+		go func() {
+			<-start
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products", nil))
+			codes <- rec.Code
+		}()
+	}
+	close(start)
+	failed := 0
+	for range cap(codes) {
+		if <-codes != http.StatusOK {
+			failed++
+		}
+	}
+	if failed > 0 {
+		t.Errorf("%d of %d requests failed", failed, cap(codes))
+	}
+}

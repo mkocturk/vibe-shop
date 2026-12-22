@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"vibe-shop/internal/handlers"
 	"vibe-shop/internal/store"
@@ -36,5 +37,13 @@ func main() {
 	http.HandleFunc("GET /api/orders", handlers.WithUser(handlers.ListOrders))
 	http.HandleFunc("GET /api/orders/{id}", handlers.WithUser(handlers.GetOrder))
 	log.Println("listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	// Without these, a client that sends or reads too slowly holds its connection for ever.
+	server := &http.Server{
+		Addr:              ":8080",
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	log.Fatal(server.ListenAndServe())
 }
