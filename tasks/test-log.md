@@ -959,3 +959,12 @@ Tarayıcı konsolunda hata, log'larda token ya da parola yok.
 - Go testleri (`-race`) ve 67 arayüz testi, var olanlar değiştirilmeden geçer. İndeks testi koddan önce başarısızdı.
 - Siparişleri olan bir deneme veritabanı yeni sürümle açıldı: `idx_orders_user_id` ve `idx_cart_items_product_id` eklendi, sipariş sayısı aynı kaldı.
 - Alışveriş akışı Chromium'da yeniden denendi.
+
+## 2026-12-23 · Görev 37: uçtan uca test
+
+`npm run e2e` (gerçek API, veritabanı ve Keycloak; Chromium) art arda 3 kez geçti, her biri 37-40 saniye sürdü.
+
+- Akış: girişsiz 2 Tişört ekle, kayıt ol, sepette bir kez görünsün, sipariş ver, yenile, çıkış yap, `/siparisler` yeniden giriş istesin.
+- `localStorage`, `sessionStorage` ve bütün log'larda token yok; log'larda parola yok.
+- Bitince `vibe-shop-e2e` container'ı, volume'u ve image'ı kalmadı. Docker volume listesi öncekiyle aynı, açık olan mağaza çalışmaya devam etti.
+- İlk deneme başarısızdı: test, kayıt formu gelmeden giriş formunu dolduruyordu. Hata testteydi.

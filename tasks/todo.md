@@ -66,7 +66,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
 
 **Ara kontrol:** kullanıcı baştan sona alışveriş yapar, tasarımlarla karşılaştırır.
 
-- [ ] **Görev 37: uçtan uca test** (36'dan sonra)
+- [x] **Görev 37: uçtan uca test** (36'dan sonra)
   - Tek komut (`npm run e2e`) ayrı bir Compose projesi açar, SPEC'teki ana akışı Chromium'da dener, sonra yalnızca kendi açtığını siler.
   - `localStorage` ve `sessionStorage`'da token olmadığını da kontrol eder.
   - Dosyalar: `frontend/e2e/`, `frontend/playwright.config.ts`, `package.json`
