@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, text, tisort } from '@/test/helpers'
+import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, page, text, tisort } from '@/test/helpers'
 
 const CART = 'GET /api/cart'
 const ORDER = 'POST /api/orders'
@@ -53,7 +53,7 @@ test('says that it is loading, and offers to try again after a failure', async (
 })
 
 test('is read again each time the page opens', async () => {
-  const answers = { 'GET /api/products': json([tisort]), [CART]: json(full) }
+  const answers = { 'GET /api/products': json(page(tisort)), [CART]: json(full) }
   fakeApi(answers)
   open('/', fakeAuth(ayse))
   const link = await screen.findByRole('link', { name: 'Sepet, 3 ürün' })

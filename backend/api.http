@@ -32,13 +32,31 @@ Content-Type: application/x-www-form-urlencoded
 
 grant_type=password&client_id=vibe-shop-cli&username=ayse&password=yanlis-parola
 
-### Bütün ürünler → 200
+### Ürünlerin ilk sayfası, en yeni başta → 200
 GET {{host}}/api/products
+
+### İkinci sayfa; bir sayfada 12 ürün vardır → 200
+GET {{host}}/api/products?page=2
+
+### Bir kategorinin ürünleri → 200
+GET {{host}}/api/products?category_id=1
+
+### Ürün ara, Türkçe harf ve büyük-küçük harf fark etmez → 200
+GET {{host}}/api/products?q=tisort
+
+### Seçili kategoride ara → 200
+GET {{host}}/api/products?q=tisort&category_id=1&page=1
+
+### Hata: sayfa 1'den küçük → 400
+GET {{host}}/api/products?page=0
+
+### Hata: olmayan kategorinin ürünleri → 404
+GET {{host}}/api/products?category_id=999999
 
 ### Tek ürün → 200
 GET {{host}}/api/products/2
 
-### Bütün ürünler, yönetici stok adedini de görür → 200
+### Ürünler, yönetici stok adedini de görür → 200
 GET {{host}}/api/products
 Authorization: Bearer {{admin}}
 

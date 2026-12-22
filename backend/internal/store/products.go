@@ -141,14 +141,58 @@ func addSamples(tx *gorm.DB) error {
 	return nil
 }
 
-// Products returns all products ordered by id.
-func Products() ([]Product, error) {
-	var products []Product
-	err := db.Preload("Category").Order("id").Find(&products).Error
-	for i := range products {
-		products[i].fill()
+// PageSize is the number of products on one page.
+const PageSize = 12
+
+// ProductPage is one page of a product list. Total and PageCount are about the whole list.
+type ProductPage struct {
+	Items     []Product `json:"items"`
+	Total     int64     `json:"total"`
+	Page      int       `json:"page"`
+	PageCount int       `json:"page_count"`
+}
+
+// MaxSearchLength is the most characters a search can have.
+const MaxSearchLength = 100
+
+// plain makes the names "Tişört" and "TISORT" the same. Turkish letters are replaced before lower(), because what lower() does with
+// them depends on the locale of the database.
+func plain(sql string) string {
+	return "lower(translate(" + sql + ", 'ÇĞIİÖŞÜçğıöşüÂÎÛâîû', 'cgiiosucgiosuaiuaiu'))"
+}
+
+// Products returns the given page, from 1, of the products, the newest first. A page after the last one is empty.
+// Search is a part of the name; an empty one finds every product. Without a category, categoryID is nil.
+// It returns ErrCategoryNotFound if there is no such category.
+func Products(search string, categoryID *int, page int) (ProductPage, error) {
+	list := ProductPage{Items: []Product{}, Page: page}
+	products := db.Model(&Product{})
+	if categoryID != nil {
+		var found int64
+		if err := db.Model(&Category{}).Where("id = ?", *categoryID).Count(&found).Error; err != nil {
+			return list, err
+		}
+		if found == 0 {
+			return list, ErrCategoryNotFound
+		}
+		products = products.Where("category_id = ?", *categoryID)
 	}
-	return products, err
+	if search != "" {
+		products = products.Where("strpos("+plain("name")+", "+plain("?")+") > 0", search) // not LIKE, where % and _ are special
+	}
+	products = products.Session(&gorm.Session{}) // both queries below start from here
+	if err := products.Count(&list.Total).Error; err != nil {
+		return list, err
+	}
+	list.PageCount = int((list.Total + PageSize - 1) / PageSize)
+	if page > list.PageCount { // also keeps the offset of a huge page number from overflowing
+		return list, nil
+	}
+	err := products.Preload("Category").Order("id DESC").Limit(PageSize).Offset((page - 1) * PageSize).Find(&list.Items).Error
+	for i := range list.Items {
+		list.Items[i].fill()
+	}
+	return list, err
 }
 
 // ProductByID returns the product with the given id, or false if there is none.

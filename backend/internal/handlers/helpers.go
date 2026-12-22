@@ -25,6 +25,20 @@ func readPathID(w http.ResponseWriter, r *http.Request, name string) (int, bool)
 	return id, true
 }
 
+// readQueryNumber reads a number from 1 up from the query of the URL. It returns nil when the parameter is not there.
+func readQueryNumber(w http.ResponseWriter, r *http.Request, name string) (*int, bool) {
+	query := r.URL.Query()
+	if !query.Has(name) {
+		return nil, true
+	}
+	n, err := strconv.Atoi(query.Get(name))
+	if err != nil || n < 1 {
+		http.Error(w, name+" must be a whole number, at least 1", http.StatusBadRequest)
+		return nil, false
+	}
+	return &n, true
+}
+
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20)) // 1 MB
 	if err != nil || json.Unmarshal(body, v) != nil {

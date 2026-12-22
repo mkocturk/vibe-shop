@@ -1,6 +1,7 @@
 import type { Auth } from '@/lib/auth'
 
 export type Category = { id: number; name: string }
+export type CategoryWithCount = Category & { product_count: number }
 
 export type Product = {
   id: number
@@ -10,6 +11,9 @@ export type Product = {
   in_stock: boolean
   category: Category | null
 }
+
+/** One page of a product list. total and page_count are about the whole list. */
+export type ProductPage = { items: Product[]; total: number; page: number; page_count: number }
 
 export type CartItem = {
   product_id: number
@@ -42,6 +46,8 @@ export class ApiError extends Error {
 export function outOfStockName(error: unknown) {
   return error instanceof ApiError ? /^not enough stock: (.*)/.exec(error.message)?.[1] : undefined
 }
+
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
 /** What to tell the customer when a request fails. The only place that knows the API's English texts. */
 export function errorText(error: unknown) {
@@ -76,7 +82,18 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
   return response.json()
 }
 
-export const listProducts = () => request<Product[]>('GET', '/api/products')
+export type ProductQuery = { search: string; category?: number; page: number }
+
+/** One page of the products whose name has search in it, in the given category if there is one. */
+export function listProducts({ search, category, page }: ProductQuery) {
+  const query = new URLSearchParams()
+  if (search) query.set('q', search)
+  if (category !== undefined) query.set('category_id', String(category))
+  if (page > 1) query.set('page', String(page))
+  return request<ProductPage>('GET', query.size > 0 ? `/api/products?${query}` : '/api/products')
+}
+
+export const listCategories = () => request<CategoryWithCount[]>('GET', '/api/categories')
 export const getProduct = (id: string) => request<Product>('GET', `/api/products/${id}`)
 
 // The requests that change the cart answer with the cart as it is after the change.

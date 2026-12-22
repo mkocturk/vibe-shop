@@ -26,10 +26,19 @@ type Category struct {
 // It is made here because lower() in PostgreSQL depends on the locale of the database.
 func nameKey(name string) string { return strings.ToLowerSpecial(unicode.TurkishCase, name) }
 
+// CategoryWithCount is a category in the list of all categories.
+type CategoryWithCount struct {
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	ProductCount int    `json:"product_count"`
+}
+
 // Categories returns all categories ordered by id. Without categories the list is empty, not nil.
-func Categories() ([]Category, error) {
-	categories := []Category{}
-	err := db.Order("id").Find(&categories).Error
+func Categories() ([]CategoryWithCount, error) {
+	categories := []CategoryWithCount{}
+	err := db.Raw(`SELECT c.id, c.name, count(p.id) AS product_count
+		FROM categories c LEFT JOIN products p ON p.category_id = c.id
+		GROUP BY c.id ORDER BY c.id`).Scan(&categories).Error
 	return categories, err
 }
 

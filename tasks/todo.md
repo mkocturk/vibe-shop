@@ -1,39 +1,39 @@
 # Görevler
 
-## V11 · Kategoriler
-Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
+## V12 · Arama ve sayfalama
+Kurallar `SPEC.md`'nin V12 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [x] **Görev 39: kategori listesi ve yönetimi (API)**
-  - `categories` tablosu; `GET`, `POST`, `PUT`, `DELETE /api/categories`. Listeyi herkes, değişikliği yönetici.
-  - Ad kuralları ve Türkçe büyük-küçük harf eşliği; aynı ad `409`, aynı anda gelse bile. Bir kategorinin kendi adının yazımı değiştirilebilir (`giyim` → `Giyim`).
-  - Dosyalar: `store/categories.go`, `handlers/categories.go`, `helpers.go`, `main.go`, `health_test.go`, testleri, `api.http`
-  - Dene: curl ile ekle, `KIRTASİYE` / `Kırtasiye` çakışsın, adını değiştir, sil; müşteri `403` alsın.
-- [x] **Görev 40: ürünün kategorisi (API)** (39'dan sonra)
-  - Ürün yanıtlarında `category`; ekleme ve değiştirmede `category_id` (yok, `null`, numara). Olmayan kategori `404`, dolu kategoriyi silmek `409`.
-  - Aynı anda: silinen kategoriye ürün eklenirse ya ekleme ya silme başarısız olur, sahipsiz ürün kalmaz.
-  - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `api.http`
-  - Dene: curl ile kategori ver, `category_id` yazmadan fiyat değiştir (kategori kalsın), `null` yaz (çıksın).
-- [x] **Görev 41: örnek kategoriler ve eski veri** (40'tan sonra)
-  - Hiç ürün yokken Giyim, Mutfak ve Kırtasiye örneklerle gelir. V10 verisi değişmeden açılır.
-  - Dosyalar: `store/products.go`, `products_test.go`
-  - Dene: V10 sürümünü ayrı bir projede aç, sipariş ver, yeni sürüme geç: ürünler, sepet ve sipariş aynı kalsın.
+- [x] **Görev 44: sayfalı ürün listesi (API)**
+  - `GET /api/products`: `items`, `total`, `page`, `page_count`; `page` ve `category_id`; en yeni başta. `GET /api/categories`'e `product_count`.
+  - Site bozulmasın diye aynı görevde `items`'ı okur; sayfa düğmeleri Görev 46'da gelir, o zamana kadar yalnızca ilk 12 ürün görünür.
+  - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `src/lib/api.ts`, `src/pages/Products.tsx`, `src/test/helpers.tsx`, `api.http`
+  - Dene: curl ile 25 ürün, üç sayfa; `page=99`, `page=0`, olmayan kategori.
+- [x] **Görev 45: arama (API)** (44'ten sonra)
+  - `q`: Türkçe harf ve büyük-küçük harf farkı yok sayılır, `%` ve `_` sıradan karakterdir; kategori ve sayfayla birlikte çalışır.
+  - Dosyalar: `store/products.go`, `handlers/products.go`, `products_test.go`, `api.http`
+  - Dene: `tisort`, `TİŞÖRT`, `şör`, `%`; V11 verisiyle açılan mağazada eski ürünler bulunur; 10.000 ürünle arama ve son sayfa ölçülür.
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek.
 
-- [x] **Görev 42: ana sayfada kategori düğmeleri** (40'tan sonra)
-  - `Tümü` ve dolu kategoriler; seçim `/?kategori=1` adresinde; ürün sayısı seçime göre.
-  - Dosyalar: `src/pages/Products.tsx`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri
-  - Dene: seç, yenile, geri git, olmayan numara yaz; Chromium ve Firefox.
-- [x] **Görev 43: uçtan uca test ve belgeler** (41 ve 42'den sonra)
-  - `e2e/shop.spec.ts` alışverişe bir kategori seçerek başlar.
-  - `SPEC.md`: V11 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`: kategori ekleme örneği. `plan.md`: kararlar kalıcı başlıklara taşınır.
+- [x] **Görev 46: sayfa düğmeleri ve sunucudan süzme (site)** (44'ten sonra)
+  - Kategori düğmeleri `GET /api/categories`'ten; `kategori` ve `sayfa` adresten okunup API'ye gider. Yeni sonuç gelene kadar eski liste soluk kalır.
+  - Dosyalar: `src/pages/Products.tsx`, `src/components/Pagination.tsx`, `src/lib/useLoad.ts`, `src/lib/api.ts`, testleri
+  - Dene: 25 ürünle gez, yenile, geri git; `sayfa=99`, `sayfa=abc`; kategoriler hata verirken ürünler görünsün; Chromium ve Firefox.
+- [x] **Görev 47: arama kutusu (site)** (45 ve 46'dan sonra)
+  - 300 ms beklemeyle arama, `ara` adreste; geç gelen yanıt yok sayılır; sonuç yoksa mesaj ve `Aramayı temizle`.
+  - Dosyalar: `src/pages/Products.tsx`, `src/components/SearchBox.tsx`, testleri
+  - Dene: hızlı yaz (tek istek), kategori değiştir, geri git, kutu odağını kaybetmesin; Chromium ve Firefox.
+- [x] **Görev 48: uçtan uca test ve belgeler** (47'den sonra)
+  - `e2e/shop.spec.ts` ürünü arayarak bulur.
+  - `SPEC.md`: V12 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`, `plan.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:**
-- [x] Go testleri: yukarıdaki her satır; aynı adı aynı anda ekleyen iki istekten biri geçer; ürün eklenirken silinen kategori ürünü sahipsiz bırakmaz.
-- [x] V10 veritabanı veri kaybetmeden açılır, ürünler kategorisizdir.
-- [x] Vitest: düğmeler, seçim, adresten açılış, olmayan kategori, kategorisiz ürün.
-- [x] Uçtan uca test bir kategori seçer. Önceki bütün testler ve `api.http` istekleri çalışmaya devam eder.
+- [x] Go testleri: yukarıdaki her satır; 12, 13 ve 25 ürünle sayfalar; sayfalarda ürün tekrarlanmaz ya da kaybolmaz; arama, kategori ve sayfa birlikte; yönetici stoku görür, müşteri görmez.
+- [x] V11 veritabanı veri kaybetmeden açılır, eski ürünler de aranır.
+- [x] Vitest: arama, bekleme süresi, geç gelen yanıt, sayfa düğmeleri, adresten açılış, geçersiz sayfa, sonuçsuz arama.
+- [x] Uçtan uca test bir ürünü arayarak bulur. Önceki testler yeni yanıt biçimiyle, `api.http` istekleri çalışmaya devam eder.
+- [x] 10.000 ürünle arama ve son sayfa ölçülür, süreleri `test-log.md`'ye yazılır.
 
 Sonra kullanıcı onayı, ardından `main` için PR.
 
@@ -47,3 +47,4 @@ Sonra kullanıcı onayı, ardından `main` için PR.
 - [x] Görev 21-24: Keycloak ile giriş (V8)
 - [x] Görev 25-29: stok (V9)
 - [x] Görev 30-38: web arayüzü (V10)
+- [x] Görev 39-43: kategoriler (V11)

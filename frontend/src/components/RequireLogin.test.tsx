@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ayse, fakeApi, fakeAuth, json, open, tisort } from '@/test/helpers'
+import { ayse, fakeApi, fakeAuth, json, open, page, tisort } from '@/test/helpers'
 
-const products = { 'GET /api/products': json([tisort]) }
+const products = { 'GET /api/products': json(page(tisort)) }
 const loginFrame = () => screen.findByTitle<HTMLIFrameElement>('Giriş formu')
 
 /** What silent-check-sso.html does when Keycloak comes back to it. */

@@ -1030,3 +1030,61 @@ Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenile
 
 ### V11 son kontrol
 Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 73 Vitest testi, lint, build: hepsi temiz. `api.http`'deki 45 isteğin 45'i beklenen kodu verdi, README'deki kategori komutları çalıştı, log'larda token ve parola yok. V10 verisiyle açılış Görev 40 ve 41'de denendi.
+
+## 2026-12-23 · Görev 44: sayfalı ürün listesi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni testin 3'ü kod yazılmadan başarısızdı, dördüncüsü (stok adedini yalnızca yönetici görür) var olan kuralı korur. `gofmt`, `go vet`, build temiz. 0, 1, 12, 13, 24 ve 25 ürünle sayfalar sayılır. **Vitest:** 73 test, lint ve build temiz.
+
+Ayrı Compose projesi, 28 ürün:
+
+| İstek | Sonuç |
+|---|---|
+| `page` yok / `2` / `3` | 12, 12 ve 4 ürün; en yeni başta, tekrar yok; `total` 28, `page_count` 3 |
+| `page=99` | `200`, `items` `[]`, `total` 28 |
+| `page=0` | `400` |
+| `category_id=1` / `999` | 1 ürün / `404` |
+| `GET /api/categories` | `product_count` doğru, boş olanlar `0` |
+
+`api.http`'deki 49 isteğin 49'u beklenen kodu verdi. Site ilk 12 ürünü gösterir; sayfa düğmeleri Görev 46'da. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 45: arama (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `api.http`'deki 51 isteğin 51'i beklenen kodu verdi.
+
+Ayrı Compose projesi, 10.003 ürün, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 1,9 ms | 12,0 ms |
+| Son sayfa (834) | 2,9 ms | 4,2 ms |
+| `q=sapka` (2.000 sonuç) | 15,1 ms | 16,1 ms |
+| `q=sapka`, son sayfa (167) | 35,0 ms | 36,6 ms |
+| Sonuçsuz arama | 14,1 ms | 15,2 ms |
+| Arama ve kategori | 6,8 ms | 7,9 ms |
+
+Plandaki 200 ms sınırının çok altında, indeks eklenmedi. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 46: sayfa düğmeleri ve sunucudan süzme (site)
+
+**Vitest:** 96 test geçti. Kategori ve sayfa testleri kod yazılmadan önce çalıştırıldı, 19'u başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, 29 ürün, Chromium ve Firefox: `Sonraki` ve numarayla gezme, yenileme, geri ve ileri, kategoriyle birlikte sayfa, ürün sayfasından geri dönüş. Sayfa değişince listenin başına çıkılır. `sayfa=99` son sayfayı (adres `sayfa=3` olur), `sayfa=abc` ilkini, boş ve olmayan kategori hepsini gösterir. `GET /api/categories` `500` verirken ürünler ve sayfalar çalışır, yalnızca kategori düğmeleri çıkmaz.
+
+## 2026-12-23 · Görev 47: arama kutusu (site)
+
+**Vitest:** 105 test geçti, 9'u yeni ve kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, 29 ürün, Chromium ve Firefox:
+
+- `TİŞÖRT` hızlı yazıldı: tek istek, Tişört bulundu, odak kutuda kaldı.
+- Sayfa, kategori, yenileme ve geri tuşu aramayı korudu; kutu adresle birlikte değişti.
+- `Kırtasiye` içinde `silgi`: `"silgi" için ürün bulunamadı`; `Tümü`'ne basınca 5 ürün.
+- 900 ms geciktirilen eski yanıt (`ka`), yeni sonucun (`kalem 1`) yerine geçmedi.
+- `%<b>"&#yok` olduğu gibi arandı ve gösterildi. Konsolda hata yok.
+
+## 2026-12-23 · Görev 48: uçtan uca test ve belgeler
+
+`npm run e2e` art arda 3 kez geçti (38-41 saniye). Alışveriş artık `Giyim`'i seçer, `Tümü`'ne döner ve Tişört'ü `tisort` yazarak bulur. Geride konteyner ya da volume kalmadı.
+
+### V12 son kontrol
+Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 105 Vitest testi, lint, build: hepsi temiz. V11 sürümünde sipariş ve sepet oluşturulup yeni sürüme geçildi: veriler aynı, eski Tişört `TISORT` ile bulundu. `api.http`'deki 51 isteğin 51'i beklenen kodu verdi, README'deki arama komutları çalıştı, log'larda token ve parola yok.
