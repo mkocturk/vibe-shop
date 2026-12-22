@@ -76,7 +76,14 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `SPEC.md`: V10 bölümü üstteki bölümlere işlenir; bitti listesi önce aşağıya taşınır. `plan.md`: kararlar kalıcı başlıklara taşınır.
   - Dene: README adımları temiz kopyada; `api.http`'deki her istek.
 
-**Son kontrol:** `SPEC.md`'deki V10 "bitti sayılması için" listesi tek tek, Go testleri `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:** aşağıdaki liste tek tek, Go testleri `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+
+- [ ] `GET /api/orders` için Go testleri: sıralama, boş liste, başkasının siparişi görünmez, `401`, `503`.
+- [ ] Vitest: her sayfanın dolu, boş, yükleniyor ve hata durumu; `409` mesajı; tükenen üründe pasif buton.
+- [ ] Playwright, gerçek API ve Keycloak ile: kayıt ol, girişsizken ürün ekle, dönünce sepette bir kez görünsün, sipariş ver, siparişlerde görünsün, sayfayı yenile, oturum sürsün, çıkış yap.
+- [ ] Token `localStorage`'a, `sessionStorage`'a ve log'a yazılmaz.
+- [ ] Temiz bir kopyada README'deki adımlarla `http://localhost:3000` açılır.
+- [ ] Önceki Go testleri ve `api.http` istekleri çalışmaya devam eder.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

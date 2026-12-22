@@ -1,8 +1,8 @@
-# Spec: vibe-shop Backend
+# Spec: vibe-shop
 
-Go ile yazılmış, curl ile kullanılan bir e-ticaret JSON API'si.
+Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü.
 
 ## API
 | İstek | Kim | Yanıt |
@@ -18,6 +18,7 @@ Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipa
 | `PUT /api/cart/items/{product_id}`, gövde `{"quantity": 3}` | giriş yapan | `200`, sepetin son hali; adet verilen sayı olur |
 | `DELETE /api/cart/items/{product_id}` | giriş yapan | `200`, sepetin son hali |
 | `POST /api/orders`, gövdesiz | giriş yapan | `201`, kendi sepetinden yeni sipariş; sepet boşalır, stok düşer |
+| `GET /api/orders` | giriş yapan | `200`, yalnızca kendi siparişleri, en yenisi üstte; yoksa `[]`. Yönetici de yalnızca kendininkileri görür |
 | `GET /api/orders/{id}` | sahibi ya da yönetici | `200`, sipariş |
 
 Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış metot dışında, giriş ve yetki diğer hatalardan önce kontrol edilir; sonra `400`, `404`, en son `409`:
@@ -42,12 +43,12 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 
 ## Kurallar
 - Para TL'dir, KDV dahildir. Her tutar iki alanla döner: hesap için kuruş (`price`), göstermek için metin (`price_text`, `1.999,90 TL`). Veritabanında yalnızca kuruş saklanır.
-- Numaraları sunucu verir, silinen ürünün numarası yeniden kullanılmaz. Listeler ürün numarasına göre sıralıdır.
+- Numaraları sunucu verir, silinen ürünün numarası yeniden kullanılmaz. Ürünler ve kalemler ürün numarasına göre sıralıdır.
 
 ### Giriş ve yetki
 - Kayıt, giriş ve parolalar Keycloak'tadır (`vibe-shop` alanı). API yalnızca Keycloak'ın verdiği token'ı doğrular; parola görmez, saklamaz.
-- Kayıt, Keycloak'ın sayfasından yalnızca kullanıcı adı ve parolayla yapılır; kayıt olan müşteridir. Ad 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir, büyük harf küçüğe çevrilir. Parola 8-72 karakterdir.
-- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir, web arayüzü gelince kapatılır.
+- Kayıt, Keycloak'ın formundan yalnızca kullanıcı adı ve parolayla yapılır; kayıt olan müşteridir. Ad 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir, büyük harf küçüğe çevrilir. Parola 8-72 karakterdir.
+- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir, yönetici paneli gelene kadar açık kalır.
 - Token ancak hepsi doğruysa geçerlidir: imza (`RS256`, Keycloak'ın açık anahtarıyla), bitiş zamanı, veren (bizim `vibe-shop` alanımız) ve hedef (bu API).
 - Yönetici, token'ında `admin` rolü olandır. Rolü alınan ya da hesabı kapatılan kişi, token'ının süresi dolana kadar (en çok 1 saat) eski yetkisiyle devam eder.
 - İlk yönetici, Keycloak ilk açılırken `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur, ayar yoksa `admin` / `admin1234`. Keycloak paneline de bununla girilir. Sonradan ayarı değiştirmek hesabı değiştirmez. Parolada `"`, `\` ve `$` kullanılmaz, Keycloak bunlarla açılmayabilir. Yeni yönetici panelden, `admin` rolü verilerek eklenir.
@@ -93,27 +94,9 @@ Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "20
 - Sipariş verilirken her ürünün stoku yeniden kontrol edilir. Biri bile yetmezse sipariş verilmez; sepet ve stok değişmez. Son adede aynı anda iki sipariş gelirse biri geçer. Stok hiçbir zaman 0'ın altına inmez.
 - Boşalan sepet yeniden kullanılabilir. Verilen sipariş değiştirilemez.
 
-## Teknoloji
-- Go 1.27 (`net/http`), GORM, PostgreSQL 17, giriş için Keycloak 26.8.1, token doğrulamak için `golang-jwt`. Tabloları sunucu açılırken oluşturur. V8'den önceki veritabanıyla açılmaz, sıfırlamak gerekir.
-- Keycloak'ın ayarları `keycloak/vibe-shop-realm.json`'dadır, yalnızca ilk açılışta yüklenir. Verisi kendi Docker volume'undadır; `docker compose down -v` mağaza verisiyle birlikte onu da siler.
-- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: varsayılan veritabanı ve yönetici parolaları herkese açıktır, API HTTP kullanır, Docker portlarına yalnızca bu bilgisayardan erişilir.
-- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:3000/auth/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port, veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
-- Testler geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak elle denenir. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
+## Web arayüzü
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 numaralı tasarımlara uyar; 5 (ara giriş sayfası) kullanılmaz, 6 (yönetici paneli) henüz yapılmadı.
 
-## Şimdilik yok
-- Web arayüzü, ödeme, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
-- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
-- Ürün arama, kategori, sayfalama.
-- Tarayıcıdan giriş akışı, e-posta, parola sıfırlama, Google ile giriş, token iptali, art arda yanlış giriş denemesini sınırlama.
-- Siparişleri listeleme, iptal, sipariş durumu, müşteri bilgisi.
-- Canlıya alma, zaman aşımı ayarları, CI.
-
-**Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
-
-## V10: Web arayüzü (yapılıyor)
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür. Bunların hepsini curl olmadan, tarayıcıdan yapar. Görünüm `frontend/design/` içindeki 1-4 numaralı tasarımlara uyar; 5 numara (ara giriş sayfası) kullanılmaz, 6 numara (yönetici paneli) bu sürümde yok.
-
-### Sayfalar
 | Adres | Kim | İçerik |
 |---|---|---|
 | `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
@@ -126,39 +109,31 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
 - Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
 - Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
+- Sepette adet, ürün sayfasındaki seçiciyle değişir. Basıldığı sırada sepet değişirse `Siparişi ver` sipariş göndermez; müşteri önce yeni toplamı ya da hatayı görür.
 
-### Giriş
+### Girişin görünümü
 - `Giriş yap`, Keycloak'ın giriş formunu sayfanın üstünde bir pencerede açar (authorization code + PKCE); kayıt da oradaki `Hesap oluştur`dadır. Kişi sayfadan ayrılmaz. Giriş isteyen sayfa pencereyi kendiliğinden açar, girişten sonra yerinde görünür. Formu Keycloak sunar, parola bizim API'ye ve koda gelmez.
 - Keycloak sayfaları sitenin adresindedir: `http://localhost:3000/auth`. Yazı tipi, renkler, kutular ve Türkçe metinler siteyle aynıdır. Yönetici paneli sitede açılmaz, yalnızca `http://localhost:8081/auth/admin` adresindedir.
 - Giriş yapmamış kişi `Sepete ekle`'ye basınca giriş penceresi açılır. Girişten sonra seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
 - Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
-- Keycloak'a web için ayrı bir açık istemci eklenir: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
-- `vibe-shop-cli` ile parolayla token alma, yerel geliştirme için yönetici paneli gelene kadar açık kalır.
-- Keycloak ayar dosyası yalnızca ilk açılışta okunur. Eski Keycloak verisi olan, istemciyi panelden ekler ya da veriyi sıfırlar; ikisi de README'de anlatılır.
+- Web için ayrı bir açık istemci vardır: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
 
-### API
-Yeni tek route, yeni tablo yok:
+## Teknoloji
+- Go 1.27 (`net/http`), GORM, PostgreSQL 17, giriş için Keycloak 26.8.1, token doğrulamak için `golang-jwt`. Tabloları sunucu açılırken oluşturur. V8'den önceki veritabanıyla açılmaz, sıfırlamak gerekir.
+- Keycloak'ın ayarları `keycloak/vibe-shop-realm.json`'dadır, yalnızca ilk açılışta yüklenir. Eski Keycloak verisine web istemcisini eklemek README'dedir. Verisi kendi Docker volume'undadır; `docker compose down -v` mağaza verisiyle birlikte onu da siler.
+- `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Docker'da nginx dosyaları sunar, `/api` isteklerini API'ye, `/auth` isteklerini Keycloak'a iletir; geliştirirken aynı işi Vite yapar. CORS yoktur.
+- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: varsayılan veritabanı ve yönetici parolaları herkese açıktır, API HTTP kullanır, Docker portlarına yalnızca bu bilgisayardan erişilir.
+- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:3000/auth/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port (site için `WEB_PORT`), veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
+- API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
+- Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
-| İstek | Kim | Yanıt |
-|---|---|---|
-| `GET /api/orders` | giriş yapan | `200`, yalnızca kendi siparişleri, en yenisi üstte, `GET /api/orders/{id}` ile aynı alanlarla; sipariş yoksa `[]`. Yönetici de yalnızca kendininkileri görür |
+## Şimdilik yok
+- Yönetici paneli, telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
+- Ödeme, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
+- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
+- Ürün arama, kategori, sayfalama.
+- E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
+- Sipariş iptali, sipariş durumu (`Ödendi`, `Teslim edildi`), müşteri bilgisi.
+- Canlıya alma, CI.
 
-### Teknoloji ve klasörler
-- `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Testler için Vitest, Testing Library ve Playwright.
-- Tasarım görselleri `frontend/design/` içindedir.
-- `docker compose up --build` arayüzü de açar: `http://localhost:3000` (`WEB_PORT` ile değişir). nginx dosyaları sunar, `/api` isteklerini API'ye, `/auth` isteklerini Keycloak'a iletir. Geliştirirken aynı işi Vite yapar. CORS eklenmez.
-- `CLAUDE.md`'deki "`backend/` dışına kod koyma" kuralı `frontend/`'i kapsayacak şekilde değişir.
-
-### Testler ve bitti sayılması için
-- [ ] `GET /api/orders` için Go testleri: sıralama, boş liste, başkasının siparişi görünmez, `401`, `503`.
-- [ ] Vitest: her sayfanın dolu, boş, yükleniyor ve hata durumu; `409` mesajı; tükenen üründe pasif buton.
-- [ ] Playwright, gerçek API ve Keycloak ile: kayıt ol, girişsizken ürün ekle, dönünce sepette bir kez görünsün, sipariş ver, siparişlerde görünsün, sayfayı yenile, oturum sürsün, çıkış yap.
-- [ ] Token `localStorage`'a, `sessionStorage`'a ve log'a yazılmaz.
-- [ ] Temiz bir kopyada README'deki adımlarla `http://localhost:3000` açılır.
-- [ ] Önceki Go testleri ve `api.http` istekleri çalışmaya devam eder.
-
-### V10'da yok
-- Yönetici paneli, telefon ve tablet görünümü (sonra yapılacak), karanlık tema.
-- Arama kutusu (arama sürümüyle gelecek), ürün başına birden fazla fotoğraf, fotoğraf yükleme.
-- Tasarım 4'teki `Ödendi` ve `Teslim edildi`: API'de ödeme ve sipariş durumu yok.
-- Giriş formunu kendimiz yazmak. Google ile giriş de yok; eklenirse pencerede açılamaz, yönlendirme ister.
+**Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
