@@ -3,10 +3,13 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"vibe-shop/internal/store"
 )
@@ -31,13 +34,24 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// checkName returns the name without the spaces around it.
+func checkName(w http.ResponseWriter, name string, maxLength int) (string, bool) {
+	name = strings.TrimSpace(name)
+	// PostgreSQL cannot store a zero byte in text.
+	if name == "" || utf8.RuneCountInString(name) > maxLength || strings.Contains(name, "\x00") {
+		http.Error(w, fmt.Sprintf("name must be between 1 and %d characters, without \\u0000", maxLength), http.StatusBadRequest)
+		return "", false
+	}
+	return name, true
+}
+
 // respond writes body as JSON, or the error response that matches err.
 func respond(w http.ResponseWriter, status int, body any, err error) {
 	var outOfStock store.OutOfStockError
 	switch {
-	case errors.As(err, &outOfStock):
+	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists):
 		http.Error(w, err.Error(), http.StatusConflict)
-	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound):
+	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
 		http.Error(w, err.Error(), http.StatusBadRequest)

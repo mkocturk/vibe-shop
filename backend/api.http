@@ -2,11 +2,12 @@
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
 # Müşteri hesabını tarayıcıda aç: http://localhost:3000 → Giriş yap → Hesap oluştur
 # "Giriş yap" yanıtındaki access_token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
-# "Sipariş ver" yanıtındaki id'yi order'a yaz. Token 1 saat geçerlidir.
+# "Sipariş ver" yanıtındaki id'yi order'a, "Kategori ekle" yanıtındakini category'ye yaz. Token 1 saat geçerlidir.
 
 @host = http://localhost:8080
 @login = http://localhost:8081/auth/realms/vibe-shop/protocol/openid-connect/token
 @order = 1
+@category = 1
 @user = musteri-token
 @admin = yonetici-token
 
@@ -54,6 +55,45 @@ Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kupa", "price": 9990, "stock": 100}
+
+### Bütün kategoriler → 200
+GET {{host}}/api/categories
+
+### Kategori ekle, yalnızca yönetici; yanıttaki id'yi category'ye yaz → 201
+POST {{host}}/api/categories
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Bahçe"}
+
+### Kategorinin adını değiştir → 200
+PUT {{host}}/api/categories/{{category}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Ev ve Bahçe"}
+
+### Hata: aynı ad, büyük harfle de → 409
+POST {{host}}/api/categories
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "EV VE BAHÇE"}
+
+### Hata: müşteri kategori ekleyemez → 403
+POST {{host}}/api/categories
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"name": "Oyuncak"}
+
+### Kategoriyi sil → 204
+DELETE {{host}}/api/categories/{{category}}
+Authorization: Bearer {{admin}}
+
+### Hata: olmayan kategori → 404
+DELETE {{host}}/api/categories/999999
+Authorization: Bearer {{admin}}
 
 ### Sepete 2 Kupa ekle → 200
 POST {{host}}/api/cart/items

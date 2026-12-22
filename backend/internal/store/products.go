@@ -63,6 +63,21 @@ func formatTL(kurus int) string {
 
 var db *gorm.DB
 
+// Codes PostgreSQL gives to its errors.
+const (
+	foreignKeyViolation = "23503"
+	uniqueViolation     = "23505"
+)
+
+// sqlState returns the code of a PostgreSQL error, or "" for any other error and for nil.
+func sqlState(err error) string {
+	var pgErr interface{ SQLState() string }
+	if errors.As(err, &pgErr) {
+		return pgErr.SQLState()
+	}
+	return ""
+}
+
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
 	// GORM would log failed and slow statements with their values. Handlers log the errors.
@@ -84,7 +99,7 @@ func Open(dsn string) error {
 	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") || conn.Migrator().HasColumn(&User{}, "password_hash") {
 		return errors.New("this database is from before V8 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
 	}
-	if err := conn.AutoMigrate(&User{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
+	if err := conn.AutoMigrate(&User{}, &Category{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
 	var count int64

@@ -3,8 +3,6 @@ package handlers
 import (
 	"net/http"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"vibe-shop/internal/store"
 )
@@ -92,10 +90,7 @@ func readProduct(w http.ResponseWriter, r *http.Request) (name string, price, st
 	if !readJSON(w, r, &body) {
 		return "", 0, 0, false
 	}
-	name = strings.TrimSpace(body.Name)
-	// PostgreSQL cannot store a zero byte in text.
-	if name == "" || utf8.RuneCountInString(name) > store.MaxNameLength || strings.Contains(name, "\x00") {
-		http.Error(w, "name must be between 1 and 100 characters, without \\u0000", http.StatusBadRequest)
+	if name, ok = checkName(w, body.Name, store.MaxNameLength); !ok {
 		return "", 0, 0, false
 	}
 	if body.Price < 1 || body.Price > store.MaxPrice {

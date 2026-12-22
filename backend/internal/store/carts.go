@@ -89,9 +89,8 @@ func AddItem(userID, productID, quantity int) error {
 		WHERE cart_items.quantity + excluded.quantity <= ?
 		AND cart_items.quantity + excluded.quantity <= (SELECT stock FROM products WHERE id = excluded.product_id)`,
 		userID, quantity, productID, quantity, MaxQuantity)
-	// 23503 is a foreign key violation: the product was deleted after the check above. Users are never deleted.
-	var pgErr interface{ SQLState() string }
-	if errors.As(result.Error, &pgErr) && pgErr.SQLState() == "23503" {
+	// The product was deleted after the check above. Users are never deleted.
+	if sqlState(result.Error) == foreignKeyViolation {
 		return ErrProductNotFound
 	}
 	if result.Error != nil {

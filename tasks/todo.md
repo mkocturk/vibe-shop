@@ -3,7 +3,7 @@
 ## V11 · Kategoriler
 Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 39: kategori listesi ve yönetimi (API)**
+- [x] **Görev 39: kategori listesi ve yönetimi (API)**
   - `categories` tablosu; `GET`, `POST`, `PUT`, `DELETE /api/categories`. Listeyi herkes, değişikliği yönetici.
   - Ad kuralları ve Türkçe büyük-küçük harf eşliği; aynı ad `409`, aynı anda gelse bile. Bir kategorinin kendi adının yazımı değiştirilebilir (`giyim` → `Giyim`).
   - Dosyalar: `store/categories.go`, `handlers/categories.go`, `helpers.go`, `main.go`, `health_test.go`, testleri, `api.http`

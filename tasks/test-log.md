@@ -981,3 +981,21 @@ Tarayıcı konsolunda hata, log'larda token ya da parola yok.
 | Log'lar | Token ve parola yok |
 
 **Eski Keycloak verisi:** web istemcisi olmayan sürüm (`5fa6e95`) ayrı bir projede açıldı, sepete 2 Kupa eklendi, sonra yeni sürüme geçildi. Giriş sayfası önce `400` verdi; README'deki komuttan sonra eski hesapla giriş yapıldı ve sepet yerindeydi.
+
+## 2026-12-23 · Görev 39: kategori API'si
+
+**Go testleri, `-race`:** hepsi geçti. 7 yeni test, yeni route'lar olmadan başarısız. `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, curl:
+
+| İstek | Sonuç |
+|---|---|
+| Boş liste | `200`, `[]` |
+| ` Kırtasiye ` ekle | `201`, `{"id":3,"name":"Kırtasiye"}` |
+| `KIRTASİYE` ekle | `409`, `a category with this name already exists` |
+| Aynı kategorinin adını `KIRTASİYE` yap | `200` |
+| Müşteri ekler / token'sız silme | `403` / `401` |
+| Sil, yeniden sil | `204`, `404` |
+| Veritabanı kapalı | `500`, asıl hata yalnızca log'da |
+
+`api.http`'deki 40 isteğin 40'ı başlığında yazan kodu verdi. Log'larda token ve parola yok.
