@@ -1,6 +1,10 @@
 {
   "realm": "vibe-shop",
   "enabled": true,
+  "loginTheme": "vibe-shop",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["tr"],
+  "defaultLocale": "tr",
   "registrationAllowed": true,
   "loginWithEmailAllowed": false,
   "resetPasswordAllowed": false,
@@ -22,6 +26,36 @@
       "publicClient": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "vibe-shop-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "vibe-shop-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "vibe-shop-web",
+      "name": "The web UI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:${WEB_PORT}/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
       "protocolMappers": [
         {
           "name": "vibe-shop-api audience",
@@ -58,7 +92,7 @@
         "providerId": "declarative-user-profile",
         "config": {
           "kc.user.profile.config": [
-            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 30}, \"pattern\": {\"pattern\": \"^[a-z0-9_-]+$\", \"error-message\": \"Use only a-z, 0-9, - and _\"}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"email\": {}}}]}"
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 30}, \"pattern\": {\"pattern\": \"^[a-z0-9_-]+$\", \"error-message\": \"usernameCharacters\"}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"email\": {}}}]}"
           ]
         }
       }

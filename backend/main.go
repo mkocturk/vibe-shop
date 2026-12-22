@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"vibe-shop/internal/handlers"
 	"vibe-shop/internal/store"
@@ -14,14 +15,18 @@ import (
 // DATABASE_URL replaces it when set, as compose.yaml does.
 const defaultDSN = "postgres://postgres:postgres@127.0.0.1:5432/vibeshop?sslmode=disable"
 
-// defaultIssuer is the Keycloak that compose.yaml starts. KEYCLOAK_ISSUER replaces it when set.
-const defaultIssuer = "http://localhost:8081/realms/vibe-shop"
+// The Keycloak that compose.yaml starts. Tokens name the address of the web UI, but the keys are read from Keycloak
+// itself, so the web UI need not be running. KEYCLOAK_ISSUER and KEYCLOAK_KEYS_URL replace these when set.
+const (
+	defaultIssuer  = "http://localhost:3000/auth/realms/vibe-shop"
+	defaultKeysURL = "http://localhost:8081/auth/realms/vibe-shop/protocol/openid-connect/certs"
+)
 
 func main() {
 	if err := store.Open(cmp.Or(os.Getenv("DATABASE_URL"), defaultDSN)); err != nil {
 		log.Fatalf("open database: %v", err)
 	}
-	handlers.SetKeycloak(cmp.Or(os.Getenv("KEYCLOAK_ISSUER"), defaultIssuer), os.Getenv("KEYCLOAK_KEYS_URL"))
+	handlers.SetKeycloak(cmp.Or(os.Getenv("KEYCLOAK_ISSUER"), defaultIssuer), cmp.Or(os.Getenv("KEYCLOAK_KEYS_URL"), defaultKeysURL))
 	http.HandleFunc("GET /health", handlers.Health)
 	http.HandleFunc("GET /api/products", handlers.ListProducts)
 	http.HandleFunc("GET /api/products/{id}", handlers.GetProduct)
@@ -36,5 +41,13 @@ func main() {
 	http.HandleFunc("GET /api/orders", handlers.WithUser(handlers.ListOrders))
 	http.HandleFunc("GET /api/orders/{id}", handlers.WithUser(handlers.GetOrder))
 	log.Println("listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	// Without these, a client that sends or reads too slowly holds its connection for ever.
+	server := &http.Server{
+		Addr:              ":8080",
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	log.Fatal(server.ListenAndServe())
 }

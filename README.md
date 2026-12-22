@@ -28,7 +28,7 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 
 Ürünleri herkes görür. Sepet ve sipariş için giriş yapmak, ürünleri değiştirmek için yönetici olmak gerekir. Hesapları ve parolaları [Keycloak](https://www.keycloak.org) tutar: ondan bir token alır, isteklere onu eklersin. Token 1 saat geçerlidir.
 
-- **Müşteri hesabı:** <http://localhost:8081/realms/vibe-shop/account> adresini aç, "Register"a bas. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
+- **Müşteri hesabı:** <http://localhost:3000> adresini aç, `Giriş yap`'a, sonra `Hesap oluştur`'a bas. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 - **Yönetici hesabı** hazır gelir: `admin` / `admin1234`.
 
 En kolayı `backend/api.http` dosyasıdır, bütün istekler hazır. VS Code'da **REST Client** eklentisini kur, dosyayı aç ve isteğin üstündeki "Send Request"e bas. GoLand ve IntelliJ IDEA Ultimate'ta eklenti gerekmez.
@@ -39,14 +39,14 @@ En kolayı `backend/api.http` dosyasıdır, bütün istekler hazır. VS Code'da 
 Terminalden (Linux ve macOS) yönetici olarak ürün eklemek:
 
 ```
-curl localhost:8081/realms/vibe-shop/protocol/openid-connect/token -d grant_type=password -d client_id=vibe-shop-cli -d username=admin -d password=admin1234
+curl localhost:8081/auth/realms/vibe-shop/protocol/openid-connect/token -d grant_type=password -d client_id=vibe-shop-cli -d username=admin -d password=admin1234
 TOKEN='yanıttaki access_token'
 curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": "Kalem", "price": 1500, "stock": 40}'
 ```
 
 Fiyat kuruştur: `1500`, 15,00 TL demektir. Stok zorunludur, 0-1.000.000. Stok adedini yalnızca yönetici görür, ürün listesini kendi token'ıyla isteyince; diğerleri yalnızca `in_stock` (var mı) görür. Sipariş verilince stok düşer. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
 
-**Başka birini yönetici yapmak:** <http://localhost:8081/admin> adresine `admin` / `admin1234` ile gir. "Manage realms"ten `vibe-shop`'u, "Users"tan kişiyi aç. "Role mapping" → "Assign role" → "Realm roles" ile `admin`'i işaretle, "Assign"a bas. Kişi yeni bir token alınca yönetici olur. Panelin üstündeki sarı "temporary admin" uyarısı yerel geliştirmede sorun değildir.
+**Başka birini yönetici yapmak:** <http://localhost:8081/auth/admin> adresine (site de açık olmalı, parola sayfası oradan gelir) `admin` / `admin1234` ile gir. "Manage realms"ten `vibe-shop`'u, "Users"tan kişiyi aç. "Role mapping" → "Assign role" → "Realm roles" ile `admin`'i işaretle, "Assign"a bas. Kişi yeni bir token alınca yönetici olur. Panelin üstündeki sarı "temporary admin" uyarısı yerel geliştirmede sorun değildir.
 
 ## Ayarlar
 
@@ -62,10 +62,11 @@ Veritabanı adı, kullanıcı ve parola yalnızca veritabanı ilk kez oluşurken
 DATABASE_URL='postgres://KULLANICI:PAROLA@127.0.0.1:PORT/AD?sslmode=disable' go run .
 ```
 
-`KEYCLOAK_PORT`'u değiştirdiysen aynı şekilde:
+`WEB_PORT` ya da `KEYCLOAK_PORT`'u değiştirdiysen aynı şekilde ikisini de ver:
 
 ```
-KEYCLOAK_ISSUER='http://localhost:PORT/realms/vibe-shop' go run .
+KEYCLOAK_ISSUER='http://localhost:WEB_PORT/auth/realms/vibe-shop' \
+KEYCLOAK_KEYS_URL='http://localhost:KEYCLOAK_PORT/auth/realms/vibe-shop/protocol/openid-connect/certs' go run .
 ```
 
 ## Kod yaz
@@ -105,7 +106,7 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da aynı şekilde `.env`'de `DB_PORT=5433` yap. `go run .` kullanacaksan "Ayarlar" bölümüne bak. |
 | `password authentication failed` ya da `database "..." does not exist` | Veritabanı eski ayarlarla oluşmuş. `.env`'i eski haline getir ya da `docker compose down -v` ile sıfırla (**bütün veriler silinir**). |
 | `this database is from before V8` | Veritabanı eski sürümden kalma. `docker compose down -v` ile sıfırla (**bütün veriler silinir**), sonra `docker compose up --build`. |
-| `log in first` (`401`) | Token yok, yanlış ya da süresi dolmuş. Yeniden giriş yap, yeni `access_token`'ı yapıştır. `go run .` kullanıyor ve `KEYCLOAK_PORT`'u değiştirdiysen "Ayarlar" bölümüne bak. |
+| `log in first` (`401`) | Token yok, yanlış ya da süresi dolmuş. Yeniden giriş yap, yeni `access_token`'ı yapıştır. `go run .` kullanıyor ve `WEB_PORT`'u ya da `KEYCLOAK_PORT`'u değiştirdiysen "Ayarlar" bölümüne bak. |
 | `logins cannot be checked right now` (`503`) | Keycloak henüz açılmadı ya da kapalı. Yarım dakika bekleyip yeniden dene. Sürüyorsa `docker compose logs keycloak` çıktısına bak. |
 | `localhost:8081` açılmıyor, Keycloak kapanıyor | `.env`'deki `ADMIN_PASSWORD`'de `"`, `\` ya da `$` varsa çıkar, `docker compose up --build` çalıştır. |
 | `not enough stock` (`409`) | Sepetteki adet stoku geçiyor. Adeti azalt ya da yönetici stoku artırsın. |

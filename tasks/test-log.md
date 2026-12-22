@@ -800,3 +800,128 @@ Gerçek Keycloak ile, ayrı Compose projesinde, boş veritabanında:
 | Token'sız istek | `401` |
 | `DELETE /api/orders` | `405` |
 | Log | Token ve parola yok |
+
+## 2026-12-23 · Görev 31: arayüz iskeleti ve ürün listesi
+
+**Vitest:** 8 testin 8'i geçti; kod yazılmadan önce başarısızdı. Lint ve `npm run build` temiz.
+
+`npm run dev`, gerçek API ve PostgreSQL ile, Chromium'da:
+
+| Deneme | Sonuç |
+|---|---|
+| Ana sayfa, tasarım 1 ile yan yana | Yerleşim, renkler, rozetler ve butonlar uyuyor; `₺` yerine `TL`, arama kutusu yok |
+| Stoku 0 olan Defter | `Tükendi`, pasif `Stokta yok` |
+| Fotoğrafı olmayan ürün, 80 karakterlik ad, 1.000.000,00 TL | Yer tutucu görünür, kart bozulmaz |
+| API kapalı | `Bir şeyler ters gitti, tekrar dene` |
+| `/yok` | `Sayfa bulunamadı` |
+| Tarayıcı konsolu | Hata ve uyarı yok |
+
+`Sepete ekle` bu görevde yalnızca görünür, Görev 34'te çalışır.
+
+## 2026-12-23 · Görev 32: arayüz Docker'da
+
+Ayrı Compose projesi, varsayılan olmayan portlar (`WEB_PORT=53000`, `KEYCLOAK_PORT=58081`):
+
+| Deneme | Sonuç |
+|---|---|
+| `/`, alt adresi doğrudan açma ve yenileme | Site açılır, `404` yok |
+| `/api/products/2`, `/api/products/abc`, token'sız ve bozuk token'la `/api/cart` | API'nin kendi yanıtı: `200`, `400`, `401`, `401` |
+| `/config.json` | Keycloak adresi `KEYCLOAK_PORT`'a göre |
+| API kapalı | Önce 60 saniye bekliyordu, bağlanma sınırı 3 saniyeye indirildi; site açık kalır |
+| API yeni bir ağ adresiyle yeniden kurulur | `web` yeniden başlatılmadan düzelir |
+| Dosyalar | Adı içeriğe göre değişenler önbellekte kalır, `index.html` her seferinde sorulur |
+
+## 2026-12-23 · Görev 33: Keycloak ile giriş
+
+**Vitest:** 23 testin 23'ü geçti; yeni 15 test kod yazılmadan önce başarısızdı. Lint ve build temiz. Dönüş adresi testine `/.//site` eklenince bir açık çıktı ve kapatıldı.
+
+Gerçek Keycloak, ayrı Compose projesi, varsayılan olmayan portlar. İlk beş satır hem Chromium'da hem Firefox'ta denendi:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz `/siparisler` → `Hesap oluştur` | Kayıttan sonra `/siparisler`'e döner, menüde kullanıcı adı |
+| Sayfayı yenileme, yeni sekme | Giriş korunur, sayfa Keycloak'a gidip gelmez |
+| `localStorage`, `sessionStorage`, sayfanın okuyabildiği çerezler | Boş |
+| `Çıkış yap` | Ana sayfa; sonraki girişte parola yeniden sorulur |
+| Girişsiz `/sepet` → `Giriş yap` | `/sepet`'e döner |
+| Token ile `/api/cart`, `/api/orders` | `200`; `aud` içinde `vibe-shop-api`, süre 1 saat |
+| `vibe-shop-web` ile parolayla token isteme | `unauthorized_client` |
+| Başka siteye ya da başka porta dönüş, PKCE'siz istek | Reddedilir |
+| Keycloak kapalı | Ürünler hemen görünür; `/sepet` yaklaşık 10 saniye sonra `Giriş şu an yapılamıyor` |
+| Tüm container log'ları | Token, giriş kodu ve parola yok |
+
+Tarayıcı konsolunda `keycloak-js`'in gizli çerçevesi için bir uyarı kalır (`allow-scripts and allow-same-origin`); kütüphaneden gelir. Sepet ve sipariş sayfaları şimdilik `Bu sayfa hazırlanıyor.` yazar.
+
+## 2026-12-23 · Görev 33a: bağlantı sınırı, zaman aşımı, gzip
+
+**Go:** 78 testin 78'i `-race` ile geçti. Yeni `TestManyRequestsAtTheSameTime` düzeltmeden önce başarısızdı (300 istekten 3'ü). `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, 6 saniyelik yük, `GET /api/products`:
+
+| Deneme | Önce | Sonra |
+|---|---|---|
+| 50 eşzamanlı | 2.016 istek/sn, p99 112 ms | 13.320 istek/sn, p99 11 ms |
+| 300 eşzamanlı | 1.975 istek/sn, 135 tane `500` | 14.055 istek/sn, hata yok |
+| Yük altında veritabanı bağlantısı | Sınırsız, 100'ü aşınca hata | 25 |
+| Yarım bırakılan ya da hiç gönderilmeyen istek | Zaman aşımı yok | 5 saniyede kapanır |
+| JavaScript / CSS | 343 KB / 27 KB | 129 KB / 7 KB |
+
+## 2026-12-23 · Görev 33b: giriş sitenin adresinde ve sade
+
+**Vitest:** 21 testin 21'i, **Go:** `-race` ile hepsi geçti. Lint, build, `gofmt`, `go vet` temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz `/siparisler` → Register | Doğrudan Keycloak sayfası, kayıttan sonra `/siparisler`; tarayıcı yalnızca sitenin adresine istek atar |
+| Yenileme, geri tuşu, yanlış parola, çıkış ve yeniden giriş | Giriş korunur; geri tuşu ana sayfaya; reddedilir; çalışır |
+| `/auth/admin` siteden | `404`; `8081/auth/admin` açılır |
+| `vibe-shop-cli` token'ı | API kabul eder |
+| Keycloak kapalı, `/sepet` | 3,4 saniyede mesaj (önce 10) |
+| Log'lar | İlk denemede çıkış adresindeki kimlik token'ı nginx log'una yazılıyordu. Çıkış POST'a çevrildi, `/auth` log dışı bırakıldı; şimdi token, kod, parola yok |
+
+Yarım bırakılan bir girişten `localStorage`'da `keycloak-js`'in tek kullanımlık giriş kaydı kalır (1 saatte geçersiz olur). İçinde token yoktur.
+
+## 2026-12-23 · Görev 33c: giriş penceresi
+
+**Vitest:** 27 testin 27'si, art arda 3 kez. Lint, tür kontrolü ve build temiz. `Esc` desteği kaldırılınca testi başarısız oluyor.
+
+Ayrı Compose projesi, gerçek Keycloak, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Ana sayfada `Giriş yap` | Form pencerede açılır, imleç kullanıcı adında; `Esc` ve `X` kapatır |
+| Girişsiz `Siparişlerim` → Register | Pencerede kayıt, sonra sayfa yerinde açılır |
+| Kısa ad, kısa parola, eşleşmeyen parola, yanlış parola | Hata pencerede yazar, pencere forma göre uzar |
+| Yenileme, çıkış, yeniden giriş | Çalışır |
+| Log'lar ve tarayıcı deposu | Token ve parola yok |
+
+Pencere, JavaScript'i 343 KB'tan 394 KB'a çıkardı (gzip ile 111 → 129 KB).
+
+## 2026-12-23 · Görev 33d: giriş penceresi siteyle uyumlu
+
+**Vitest:** 27 testin 27'si. Lint ve build temiz. Ayrı Compose projesi, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Giriş, kayıt ve hata ekranları sitenin üstünde | Inter yazı tipi, aynı kutular, 44 px siyah buton, Türkçe metinler |
+| `Şenol`, `kisa`, farklı tekrar | `Yalnızca a-z, 0-9, - ve _ kullanılabilir`, `Parola en az 8 karakter olmalı`, `Parolalar aynı değil` |
+| Kayıt, yenileme, `Esc`, çıkış, yanlış parola, giriş | Çalışır; log'larda token ve parola yok |
+
+## 2026-12-23 · Görev 34: ürün detayı ve sepete ekleme
+
+**Vitest:** 47 testin 47'si; yenilerin 19'u kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz 2 Tişört ekle, pencerede kayıt ol | Tek istek gider, menüde 2 |
+| Sayfayı yenile | Yine 2, yeni istek yok |
+| Sepette 2 varken 99 ekle | `Bir üründen sepette en fazla 100 adet olabilir` |
+| Stoku 3 olan Kupa'yı listeden 4 kez ekle | İlk 3'ü eklenir, sonra `Stok yetersiz: Kupa` |
+| Stoku 0 olan Defter | `Tükendi`, pasif `Stokta yok`, adet seçici yok |
+| `/urunler/999` | `Ürün bulunamadı` |
+
+Giriş penceresini kapatınca eklemeden vazgeçildiği Vitest'te denenir.

@@ -1,0 +1,6 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<!-- Keycloak comes back here in a frame: in a hidden one when the page looks for an open session, and in the visible one after a login. -->
+<script>
+  parent.postMessage(location.href, location.origin)
+</script>
