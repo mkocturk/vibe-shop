@@ -1,8 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,18 +16,12 @@ func ListProducts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	products, err := store.Products()
-	if err != nil {
-		log.Printf("list products: %v", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
 	if user.IsAdmin {
 		for i := range products {
 			products[i] = products[i].WithStock()
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(products)
+	respond(w, http.StatusOK, products, err)
 }
 
 // GetProduct returns the product whose id is in the URL. An admin also gets the stock count.
@@ -44,20 +36,13 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	product, found, err := store.ProductByID(id)
-	if err != nil {
-		log.Printf("get product %d: %v", id, err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	if !found {
-		http.Error(w, "product not found", http.StatusNotFound)
-		return
+	if err == nil && !found {
+		err = store.ErrProductNotFound
 	}
 	if user.IsAdmin {
 		product = product.WithStock()
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(product)
+	respond(w, http.StatusOK, product, err)
 }
 
 // CreateProduct adds a new product.

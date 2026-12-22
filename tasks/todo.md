@@ -58,7 +58,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Dosyalar: `src/pages/Orders.tsx`, testleri
   - Dene: iki sipariş ver, aralarında geç; yeni hesapta boş mesajı çıksın.
 
-- [ ] **Görev 36a: toparlama** (36'dan sonra, 37'den önce; davranış değişmez)
+- [x] **Görev 36a: toparlama** (36'dan sonra, 37'den önce; davranış değişmez)
   - `orders.user_id` ve `cart_items.product_id` için indeks.
   - Backend'de ortak yardımcılar (`respond`, `readJSON`, `readPathID`) `carts.go`'dan ayrı bir dosyaya taşınır.
   - Arayüzde tekrar eden parçalar birleştirilir, `ComingSoon.tsx` silinir.

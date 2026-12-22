@@ -2,11 +2,10 @@ import { Info } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { AddToCart } from '@/components/AddToCart'
-import { LoadFailed } from '@/components/Messages'
+import { LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { QuantityPicker } from '@/components/QuantityPicker'
 import { StockBadge } from '@/components/StockBadge'
-import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, getProduct, type Product } from '@/lib/api'
 import { useLoad } from '@/lib/useLoad'
 import { NotFound } from '@/pages/NotFound'
@@ -21,12 +20,7 @@ function LoadedProduct({ id }: { id: string }) {
   const product = useLoad(useCallback(() => getProduct(id), [id]))
   if (product.state === 'ready') return <Details product={product.data} />
   if (product.state === 'loading') {
-    return (
-      <div role="status" aria-label="Yükleniyor" className="mt-10 grid gap-10 md:grid-cols-2">
-        <Skeleton className="aspect-[1.34] bg-neutral-200/70" />
-        <Skeleton className="h-72 bg-neutral-200/70" />
-      </div>
-    )
+    return <Loading className="mt-10 grid gap-10 md:grid-cols-2" boxes={['aspect-[1.34]', 'h-72']} />
   }
   // 400 is for a number too big to be a product's.
   if (product.error instanceof ApiError && [400, 404].includes(product.error.status)) {

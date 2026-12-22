@@ -40,7 +40,7 @@ type CartItem struct {
 type cartItemRow struct {
 	UserID    int `gorm:"primaryKey;autoIncrement:false"`
 	User      User
-	ProductID int `gorm:"primaryKey;autoIncrement:false"`
+	ProductID int `gorm:"primaryKey;autoIncrement:false;index"` // the primary key does not help to find the carts with a product
 	Product   Product
 	Quantity  int `gorm:"not null"`
 }

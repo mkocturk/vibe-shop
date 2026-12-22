@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
 import { Outlet } from 'react-router'
-import { Empty, LoadFailed } from '@/components/Messages'
+import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/useAuth'
 
 /** Shows the pages inside it only to someone who is logged in, and asks others to log in first. */
@@ -13,11 +12,7 @@ export function RequireLogin() {
   if (state.status === 'unavailable') {
     return <LoadFailed message="Giriş şu an yapılamıyor, birazdan tekrar dene" onRetry={auth.refresh} />
   }
-  return (
-    <div role="status" aria-label="Yükleniyor">
-      <Skeleton className="h-96 bg-neutral-200/70" />
-    </div>
-  )
+  return <Loading boxes={['h-96']} />
 }
 
 function LoginNeeded() {

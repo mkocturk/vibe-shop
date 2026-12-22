@@ -953,3 +953,9 @@ Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
 | Eski siparişe bas, sayfayı yenile | Kalemleri görünür; yenileyince liste yine iki sipariş |
 
 Tarayıcı konsolunda hata, log'larda token ya da parola yok.
+
+## 2026-12-23 · Görev 36a: toparlama
+
+- Go testleri (`-race`) ve 67 arayüz testi, var olanlar değiştirilmeden geçer. İndeks testi koddan önce başarısızdı.
+- Siparişleri olan bir deneme veritabanı yeni sürümle açıldı: `idx_orders_user_id` ve `idx_cart_items_product_id` eklendi, sipariş sayısı aynı kaldı.
+- Alışveriş akışı Chromium'da yeniden denendi.

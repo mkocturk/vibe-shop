@@ -1,11 +1,10 @@
 import { ArrowLeft, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Empty, LoadFailed } from '@/components/Messages'
+import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { QuantityPicker } from '@/components/QuantityPicker'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { countOf, errorText, outOfStockName, type Cart, type CartItem } from '@/lib/api'
 import { useCart } from '@/lib/useCart'
 
@@ -27,9 +26,7 @@ export function CartPage() {
       ) : cart ? (
         <Contents cart={cart} />
       ) : (
-        <div role="status" aria-label="Yükleniyor">
-          <Skeleton className="h-72 bg-neutral-200/70" />
-        </div>
+        <Loading boxes={['h-72']} />
       )}
     </>
   )

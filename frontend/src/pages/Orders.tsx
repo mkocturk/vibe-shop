@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
-import { Empty, LoadFailed } from '@/components/Messages'
+import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { buttonVariants } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { countOf, listOrders, type Order } from '@/lib/api'
 import { useAuth } from '@/lib/useAuth'
 import { useLoad } from '@/lib/useLoad'
@@ -21,10 +20,7 @@ export function Orders() {
         <p className="mt-2 text-muted-foreground">Verdiğin siparişler, en yenisi üstte</p>
       </section>
       {orders.state === 'loading' && (
-        <div role="status" aria-label="Yükleniyor" className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-          <Skeleton className="h-48 bg-neutral-200/70" />
-          <Skeleton className="h-72 bg-neutral-200/70" />
-        </div>
+        <Loading className="grid gap-6 lg:grid-cols-[22rem_1fr]" boxes={['h-48', 'h-72']} />
       )}
       {orders.state === 'failed' && <LoadFailed onRetry={orders.retry} />}
       {orders.state === 'ready' &&
