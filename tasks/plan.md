@@ -72,3 +72,31 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.
+
+## V11 planı: kategoriler
+Kurallar `SPEC.md`'nin V11 bölümünde, görevler `todo.md`'de. Sürüm bitince kalıcı kararlar yukarıdaki başlıklara taşınır.
+
+**Sıra:** kategori API'si → ürünün kategorisi → örnekler ve eski veri → ana sayfa → uçtan uca test ve belgeler. Yeni kütüphane gerekmez.
+
+### Veritabanı
+- `categories`: `id`, `name`, `name_key`. `name_key`, adın Türkçe kurala göre küçük harflisidir (Go'da `unicode.TurkishCase`) ve benzersizdir. PostgreSQL'in `lower()`'ı kullanılmaz: sonucu sunucunun dil ayarına bağlıdır, `İ` ve `I` için yanlış olabilir. Aynı anda gelen iki eklemeyi bu benzersizlik ayırır (`23505` → `409`).
+- `products.category_id` boş olabilir ve foreign key'dir. Dolu kategoriyi silmeyi ve olmayan kategoriye ürün bağlamayı veritabanı reddeder (`23503`), store bunu `409` ya da `404`'e çevirir. Önceden bakıp sonra yazmak aynı anda gelen isteklerde yanılırdı; ayrıca kilit gerekmez.
+- Sütun, foreign key'e ek olarak indekslidir: kategori silinirken ürünler ona göre aranır.
+- Örnek kategoriler `ON CONFLICT DO NOTHING` ile eklenir ve adlarıyla okunur. Bütün ürünleri silinmiş ama kategorileri duran bir mağaza yeniden açılınca örnekler geri gelir; düz ekleme aynı ad yüzünden sunucuyu açılamaz hale getirirdi.
+
+### API
+- Gövdedeki `category_id` `json.RawMessage` ile okunur: alanın hiç yazılmaması ile `null` yazılması ancak böyle ayrılır.
+- `category` her zaman yazılır, kategorisizde `null` olur (`omitempty` yok). Ürün listesi kategorileri tek ek sorguyla okur, ürün başına sorgu atılmaz.
+- Ürün yanıtına alan eklendiği için var olan testlerin beklediği ürünler de değişir. Başka bir beklenti değişmez.
+
+### Arayüz
+- Düğmeler, yüklenen ürünlerin `category` alanından çıkarılır; `GET /api/categories` istenmez. Böylece boş kategori kendiliğinden görünmez ve ikinci bir istek hata veremez. Sıra kategori numarasıdır.
+- Düğmeler aslında bağlantıdır (`aria-current`): geri tuşu, yeni sekmede açma ve paylaşma ek kod istemez.
+- Kategori düğmelerinin tasarım görseli yoktur; sitenin var olan buton görünümü kullanılır.
+
+### Riskler
+| Risk | Önlem |
+|---|---|
+| GORM, var olan `products` tablosuna foreign key'i eklemez | Görev 40'ta V10 şemasıyla açılan veritabanı testi foreign key'i de dener; eklenmezse açılışta düz SQL ile eklenir |
+| Kategori silme, sipariş ya da ürün silme ile birbirini bekler | Kategori işlemleri tek SQL komutudur, birden fazla satırı elle kilitlemez; aynı anda testleri `-race` ile |
+| Ürün değiştirme ile kategori silme aynı anda gelir | Foreign key ikisinden birini reddeder, testi var |
