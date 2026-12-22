@@ -865,3 +865,20 @@ Ayrı Compose projesi, 6 saniyelik yük, `GET /api/products`:
 | Yük altında veritabanı bağlantısı | Sınırsız, 100'ü aşınca hata | 25 |
 | Yarım bırakılan ya da hiç gönderilmeyen istek | Zaman aşımı yok | 5 saniyede kapanır |
 | JavaScript / CSS | 343 KB / 27 KB | 129 KB / 7 KB |
+
+## 2026-12-23 · Görev 33b: giriş sitenin adresinde ve sade
+
+**Vitest:** 21 testin 21'i, **Go:** `-race` ile hepsi geçti. Lint, build, `gofmt`, `go vet` temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Girişsiz `/siparisler` → Register | Doğrudan Keycloak sayfası, kayıttan sonra `/siparisler`; tarayıcı yalnızca sitenin adresine istek atar |
+| Yenileme, geri tuşu, yanlış parola, çıkış ve yeniden giriş | Giriş korunur; geri tuşu ana sayfaya; reddedilir; çalışır |
+| `/auth/admin` siteden | `404`; `8081/auth/admin` açılır |
+| `vibe-shop-cli` token'ı | API kabul eder |
+| Keycloak kapalı, `/sepet` | 3,4 saniyede mesaj (önce 10) |
+| Log'lar | İlk denemede çıkış adresindeki kimlik token'ı nginx log'una yazılıyordu. Çıkış POST'a çevrildi, `/auth` log dışı bırakıldı; şimdi token, kod, parola yok |
+
+Yarım bırakılan bir girişten `localStorage`'da `keycloak-js`'in tek kullanımlık giriş kaydı kalır (1 saatte geçersiz olur). İçinde token yoktur.

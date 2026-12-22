@@ -6,6 +6,5 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.30-alpine
-# nginx fills the ${...} values in when the container starts.
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html

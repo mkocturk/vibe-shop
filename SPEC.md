@@ -45,7 +45,7 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 - Numaraları sunucu verir, silinen ürünün numarası yeniden kullanılmaz. Listeler ürün numarasına göre sıralıdır.
 
 ### Giriş ve yetki
-- Kayıt, giriş ve parolalar Keycloak'tadır (`http://localhost:8081`, `vibe-shop` alanı). API yalnızca Keycloak'ın verdiği token'ı doğrular; parola görmez, saklamaz.
+- Kayıt, giriş ve parolalar Keycloak'tadır (`vibe-shop` alanı). API yalnızca Keycloak'ın verdiği token'ı doğrular; parola görmez, saklamaz.
 - Kayıt, Keycloak'ın sayfasından yalnızca kullanıcı adı ve parolayla yapılır; kayıt olan müşteridir. Ad 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir, büyük harf küçüğe çevrilir. Parola 8-72 karakterdir.
 - Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir, web arayüzü gelince kapatılır.
 - Token ancak hepsi doğruysa geçerlidir: imza (`RS256`, Keycloak'ın açık anahtarıyla), bitiş zamanı, veren (bizim `vibe-shop` alanımız) ve hedef (bu API).
@@ -97,7 +97,7 @@ Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "20
 - Go 1.27 (`net/http`), GORM, PostgreSQL 17, giriş için Keycloak 26.8.1, token doğrulamak için `golang-jwt`. Tabloları sunucu açılırken oluşturur. V8'den önceki veritabanıyla açılmaz, sıfırlamak gerekir.
 - Keycloak'ın ayarları `keycloak/vibe-shop-realm.json`'dadır, yalnızca ilk açılışta yüklenir. Verisi kendi Docker volume'undadır; `docker compose down -v` mağaza verisiyle birlikte onu da siler.
 - Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: varsayılan veritabanı ve yönetici parolaları herkese açıktır, API HTTP kullanır, Docker portlarına yalnızca bu bilgisayardan erişilir.
-- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:8081/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port, veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
+- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:3000/auth/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port, veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
 - Testler geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak elle denenir. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 
 ## Şimdilik yok
@@ -111,14 +111,13 @@ Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "20
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
 
 ## V10: Web arayüzü (yapılıyor)
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür. Bunların hepsini curl olmadan, tarayıcıdan yapar. Görünüm `frontend/design/` içindeki 1-5 numaralı tasarımlara uyar; 6 numara (yönetici paneli) bu sürümde yok.
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür. Bunların hepsini curl olmadan, tarayıcıdan yapar. Görünüm `frontend/design/` içindeki 1-4 numaralı tasarımlara uyar; 5 numara (ara giriş sayfası) kullanılmaz, 6 numara (yönetici paneli) bu sürümde yok.
 
 ### Sayfalar
 | Adres | Kim | İçerik |
 |---|---|---|
 | `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
 | `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
-| `/giris` | herkes | `Giriş yap`, `Hesap oluştur`, `Giriş yapmadan ürünlere göz at` |
 | `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, `Siparişi ver` |
 | `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin kalemleri ve toplamı. Sipariş verince burası açılır, yeni sipariş seçilidir |
 
@@ -129,7 +128,8 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
 
 ### Giriş
-- `Giriş yap` ve `Hesap oluştur`, Keycloak'ın kendi sayfasını açar (authorization code + PKCE). Parola siteye gelmez. İş bitince kişi geldiği sayfaya döner.
+- `Giriş yap` doğrudan Keycloak'ın giriş sayfasını açar (authorization code + PKCE); kayıt da oradaki "Register"dadır. Giriş isteyen sayfa da oraya yollar. Parolayı bizim kod görmez. İş bitince kişi geldiği sayfaya döner.
+- Keycloak sayfaları sitenin adresindedir: `http://localhost:3000/auth`. Görünümleri sade ve sitenin renklerindedir, dilleri İngilizcedir. Yönetici paneli sitede açılmaz, yalnızca `http://localhost:8081/auth/admin` adresindedir.
 - Giriş yapmamış kişi `Sepete ekle`'ye basınca girişe gider. Dönünce seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
 - Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
 - Keycloak'a web için ayrı bir açık istemci eklenir: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
@@ -146,7 +146,7 @@ Yeni tek route, yeni tablo yok:
 ### Teknoloji ve klasörler
 - `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Testler için Vitest, Testing Library ve Playwright.
 - Tasarım görselleri `frontend/design/` içindedir.
-- `docker compose up --build` arayüzü de açar: `http://localhost:3000` (`WEB_PORT` ile değişir). nginx dosyaları sunar, `/api` isteklerini API'ye iletir. Geliştirirken aynı işi Vite yapar. CORS eklenmez.
+- `docker compose up --build` arayüzü de açar: `http://localhost:3000` (`WEB_PORT` ile değişir). nginx dosyaları sunar, `/api` isteklerini API'ye, `/auth` isteklerini Keycloak'a iletir. Geliştirirken aynı işi Vite yapar. CORS eklenmez.
 - `CLAUDE.md`'deki "`backend/` dışına kod koyma" kuralı `frontend/`'i kapsayacak şekilde değişir.
 
 ### Testler ve bitti sayılması için
@@ -161,4 +161,4 @@ Yeni tek route, yeni tablo yok:
 - Yönetici paneli, telefon ve tablet görünümü (sonra yapılacak), karanlık tema.
 - Arama kutusu (arama sürümüyle gelecek), ürün başına birden fazla fotoğraf, fotoğraf yükleme.
 - Tasarım 4'teki `Ödendi` ve `Teslim edildi`: API'de ödeme ve sipariş durumu yok.
-- Keycloak giriş sayfasının görünümünü değiştirme.
+- Giriş formunun sitenin kendi sayfasında olması.

@@ -32,13 +32,17 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
       # Filled into the realm file: logins from the web UI may return only to this port.
       WEB_PORT: ${WEB_PORT:-3000}
-      # Tokens name this address as their issuer, whichever address Keycloak is reached at.
-      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      # People reach Keycloak through the web UI, under /auth. Tokens name this address as their issuer.
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: http://localhost:${WEB_PORT:-3000}/auth
+      # The admin panel is not on the site, only here.
+      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_PORT:-8081}/auth
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/vibe-shop-realm.json:/opt/keycloak/data/import/vibe-shop-realm.json:ro
+      - ./keycloak/theme:/opt/keycloak/themes/vibe-shop:ro
 
   api:
     build: backend
@@ -49,8 +53,8 @@ services:
       PGUSER: ${DB_USER:-postgres}
       PGPASSWORD: ${DB_PASSWORD:-postgres}
       # Tokens name the address people use. The API itself reaches Keycloak inside the Docker network.
-      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/vibe-shop
-      KEYCLOAK_KEYS_URL: http://keycloak:8080/realms/vibe-shop/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER: http://localhost:${WEB_PORT:-3000}/auth/realms/vibe-shop
+      KEYCLOAK_KEYS_URL: http://keycloak:8080/auth/realms/vibe-shop/protocol/openid-connect/certs
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:
@@ -59,9 +63,6 @@ services:
 
   web:
     build: frontend
-    environment:
-      # The address the browser uses, not the one inside the Docker network.
-      KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8081}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:80"
     depends_on:

@@ -13,7 +13,6 @@ export type Auth = {
   token: () => Promise<string | undefined>
   /** Leaves for Keycloak's own page and comes back to path. */
   login: (path: string) => Promise<void>
-  register: (path: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -33,12 +32,14 @@ export function createAuth(): Auth {
   }
 
   async function start() {
-    const response = await fetch('/config.json')
-    const { keycloakUrl } = await response.json()
-    keycloak = new Keycloak({ url: keycloakUrl, realm: 'vibe-shop', clientId: 'vibe-shop-web' })
+    // keycloak-js waits ten seconds for a Keycloak that is down. This finds out at once.
+    const { ok } = await fetch('/auth/realms/vibe-shop', { signal: AbortSignal.timeout(5_000) })
+    if (!ok) throw new Error('Keycloak is down')
+    keycloak = new Keycloak({ url: location.origin + '/auth', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
     const found = await keycloak.init({
       onLoad: 'check-sso',
       pkceMethod: 'S256',
+      logoutMethod: 'POST', // with GET the token would be in the address, and so in logs
       silentCheckSsoRedirectUri: location.origin + '/silent-check-sso.html',
       checkLoginIframe: false,
     })
@@ -69,7 +70,6 @@ export function createAuth(): Auth {
       return keycloak.token
     },
     login: async (path) => keycloak?.login(back(path)),
-    register: async (path) => keycloak?.register(back(path)),
     logout: async () => keycloak?.logout(back('/')),
   }
 }

@@ -11,11 +11,17 @@ export function Empty({ children }: { children: ReactNode }) {
   )
 }
 
-export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+export function LoadFailed({
+  message = 'Bir şeyler ters gitti, tekrar dene',
+  onRetry,
+}: {
+  message?: string
+  onRetry: () => void
+}) {
   return (
     <div role="alert" className="flex flex-col items-center gap-4 rounded-lg border bg-card px-6 py-16 text-center">
       <CircleAlert aria-hidden className="size-6 text-destructive" />
-      <p>Bir şeyler ters gitti, tekrar dene</p>
+      <p>{message}</p>
       <Button variant="outline" size="lg" onClick={onRetry}>
         Tekrar dene
       </Button>

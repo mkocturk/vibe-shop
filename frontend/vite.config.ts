@@ -13,7 +13,10 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 3000,
     strictPort: true,
-    proxy: { '/api': process.env.API_URL ?? 'http://127.0.0.1:8080' },
+    proxy: {
+      '/api': process.env.API_URL ?? 'http://127.0.0.1:8080',
+      '/auth': process.env.KEYCLOAK_URL ?? 'http://127.0.0.1:8081',
+    },
   },
   test: {
     environment: 'jsdom',

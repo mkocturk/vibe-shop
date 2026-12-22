@@ -4,7 +4,6 @@ import { RequireLogin } from '@/components/RequireLogin'
 import type { Auth } from '@/lib/auth'
 import { AuthContext } from '@/lib/useAuth'
 import { ComingSoon } from '@/pages/ComingSoon'
-import { Login } from '@/pages/Login'
 import { NotFound } from '@/pages/NotFound'
 import { Products } from '@/pages/Products'
 
@@ -23,7 +22,6 @@ export default function App({ auth }: { auth: Auth }) {
   return (
     <AuthContext value={auth}>
       <Routes>
-        <Route path="/giris" element={<Login />} />
         <Route element={<WithMenu />}>
           <Route path="/" element={<Products />} />
           <Route element={<RequireLogin />}>

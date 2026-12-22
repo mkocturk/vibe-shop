@@ -1,0 +1,37 @@
+/* Makes Keycloak's own login and registration pages look like the shop: plain, light, no picture. */
+.login-pf,
+.login-pf body {
+  background: #fafafa;
+}
+
+#kc-header,
+#kc-header-wrapper {
+  color: #171717 !important; /* Keycloak's own rule has it too */
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.pf-v5-c-login__main {
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  background-color: #171717;
+  border-radius: 6px;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  background-color: #404040;
+}
+
+.login-pf a {
+  color: #171717;
+  text-decoration: underline;
+}

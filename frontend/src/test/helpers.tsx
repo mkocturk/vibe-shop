@@ -34,7 +34,6 @@ export function fakeAuth(state: AuthState = { status: 'out' }) {
     subscribe: () => () => {},
     token: vi.fn(async () => (state.status === 'in' ? 'test-token' : undefined)),
     login: vi.fn(async () => {}),
-    register: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
   } satisfies Auth
 }

@@ -65,11 +65,14 @@ Kurallar `SPEC.md`'nin V10 bölümünde, görevler `todo.md`'de. Sürüm bitince
 - Her istekten önce `updateToken` çağrılır; yenileme başarısızsa kişi girişe gider.
 - Keycloak'a ulaşılamasa da ürünler görünür; yalnızca giriş hata verir.
 - Girişten önce sepete eklenecek ürün `sessionStorage`'da durur: yalnızca ürün numarası ve adet, token değil. Dönüşte önce kayıt silinir, sonra istek gönderilir; yenilemek ya da React'in effect'i iki kez çalıştırması ikinci kez eklemez.
-- Dönülecek adres yalnızca site içi bir yol olabilir.
+- Dönülecek adres sayfanın kendi yolundan alınır, adres çubuğundaki bir parametreden değil; başka siteye yönlendirilemez.
+- Girişe giderken tarayıcı geçmişinde sayfanın yerine `/` yazılır; yoksa geri tuşu kişiyi yeniden Keycloak'a yollardı.
+- `keycloak-js`, kapalı bir Keycloak'ı 10 saniye bekler. Bu yüzden önce `/auth/realms/vibe-shop` istenir.
+- Keycloak sayfalarının görünümü `keycloak/theme/` içinde, hazır `keycloak.v2` temasının üstüne tek bir CSS dosyasıdır. HTML şablonu kopyalanmaz, sürüm yükseltmek kolay kalır.
 
 ### Docker ve ayarlar
 - `web` servisi iki aşamalıdır: Node ile derleme, nginx ile sunma. Bilinmeyen adresler `index.html`'e düşer, `/api` `api:8080`'e gider.
-- Keycloak adresi derlemeye gömülmez, `/config.json`'dan okunur: Docker'da nginx bunu `KEYCLOAK_PORT`'a göre üretir, geliştirirken `public/config.json` kullanılır.
+- Keycloak sitenin adresinden, `/auth` altından sunulur (`KC_HTTP_RELATIVE_PATH`, `KC_HOSTNAME`). Böylece adres ayarı gerekmez, sessiz yenileme de üçüncü taraf çerez kısıtlarına takılmaz. Token'daki veren adresi `localhost:3000/auth/...` olur; API anahtarları doğrudan Keycloak'tan okur. nginx yalnızca `/auth/realms` ve `/auth/resources`'ı iletir, panel dışarıda kalır (`KC_HOSTNAME_ADMIN`).
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.

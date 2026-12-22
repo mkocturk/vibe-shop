@@ -1,7 +1,6 @@
 import { ShoppingCart } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { loginPath } from '@/lib/returnPath'
 import { useAuth } from '@/lib/useAuth'
 import { cn } from '@/lib/utils'
 
@@ -38,9 +37,13 @@ function Account() {
   if (state.status === 'loading') return null
   if (state.status !== 'in') {
     return (
-      <Link to={loginPath(pathname + search)} className={cn(buttonVariants(), 'h-10 px-4')}>
+      <Button
+        className="h-10 px-4"
+        disabled={state.status === 'unavailable'}
+        onClick={() => auth.login(pathname + search)}
+      >
         Giriş yap
-      </Link>
+      </Button>
     )
   }
   return (

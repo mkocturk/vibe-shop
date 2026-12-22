@@ -29,6 +29,10 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - API veritabanına sınırlı sayıda bağlantı açar, fazla istek bekler. Sunucuda zaman aşımı süreleri. nginx'te gzip.
   - Dene: 300 eşzamanlı istekte hata olmasın; yarım bırakılan istek kapansın; JavaScript sıkıştırılmış gelsin.
 
+- [x] **Görev 33b: girişi sadeleştirme** (kullanıcı isteği)
+  - Keycloak `localhost:3000/auth` altında; `8081` müşteriye görünmez. `/giris` sayfası, `config.json` ve dönüş adresi kontrolü silinir. Giriş sayfası sitenin renklerinde.
+  - Dene: Chromium ve Firefox'ta kayıt, yenileme, geri tuşu, çıkış; panel siteden açılmasın; Keycloak kapalıyken mesaj hemen çıksın.
+
 **Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
 - [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
@@ -50,7 +54,6 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `orders.user_id` ve `cart_items.product_id` için indeks.
   - Backend'de ortak yardımcılar (`respond`, `readJSON`, `readPathID`) `carts.go`'dan ayrı bir dosyaya taşınır.
   - Arayüzde tekrar eden parçalar birleştirilir, `ComingSoon.tsx` silinir.
-  - Keycloak kapalıyken giriş isteyen sayfa bunu 10 saniyeden önce söyler.
   - Dene: bütün testler değiştirilmeden geçsin; indeksler var olan veritabanına da eklensin.
 
 **Ara kontrol:** kullanıcı baştan sona alışveriş yapar, tasarımlarla karşılaştırır.

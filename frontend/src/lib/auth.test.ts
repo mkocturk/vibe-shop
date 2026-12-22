@@ -5,7 +5,6 @@ import { createAuth } from '@/lib/auth'
 const keycloak = vi.hoisted(() => ({
   init: vi.fn(),
   login: vi.fn(),
-  register: vi.fn(),
   logout: vi.fn(),
   updateToken: vi.fn(),
   isTokenExpired: vi.fn(),
@@ -20,8 +19,8 @@ beforeEach(() => {
   Keycloak.mockImplementation(function () {
     return keycloak
   })
-  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ keycloakUrl: 'http://keycloak.test' })))
-  for (const f of [keycloak.login, keycloak.register, keycloak.logout, keycloak.updateToken]) f.mockResolvedValue(undefined)
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}')))
+  for (const f of [keycloak.login, keycloak.logout, keycloak.updateToken]) f.mockResolvedValue(undefined)
   Object.assign(keycloak, { authenticated: false, token: undefined, tokenParsed: undefined })
   keycloak.init.mockResolvedValue(false)
 })
@@ -47,11 +46,12 @@ test('finds an open Keycloak session without leaving the page', async () => {
   auth.subscribe(changed)
   await vi.waitFor(() => expect(auth.getState()).toEqual({ status: 'in', username: 'ayse' }))
   expect(changed).toHaveBeenCalled()
-  expect(Keycloak).toHaveBeenCalledWith({ url: 'http://keycloak.test', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
+  expect(Keycloak).toHaveBeenCalledWith({ url: location.origin + '/auth', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
   expect(keycloak.init).toHaveBeenCalledWith(
     expect.objectContaining({
       onLoad: 'check-sso',
       pkceMethod: 'S256',
+      logoutMethod: 'POST', // with GET the token would be in the address, and so in logs
       silentCheckSsoRedirectUri: location.origin + '/silent-check-sso.html',
     }),
   )
@@ -63,20 +63,21 @@ test('is out without a session, and has no token', async () => {
   expect(await auth.token()).toBeUndefined()
 })
 
-test('is unavailable when Keycloak or the settings cannot be reached', async () => {
+test('is unavailable when Keycloak cannot be reached', async () => {
   keycloak.init.mockRejectedValue(new Error('timeout'))
   expect((await started()).getState()).toEqual({ status: 'unavailable' })
 
-  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+  // nginx answers for a Keycloak that is down. Asking keycloak-js then would take ten seconds.
+  keycloak.init.mockReset()
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 502 })))
   expect((await started()).getState()).toEqual({ status: 'unavailable' })
+  expect(keycloak.init).not.toHaveBeenCalled()
 })
 
-test('login and register come back to the given page, logout to the start', async () => {
+test('login comes back to the given page, logout to the start', async () => {
   const auth = await started()
   await auth.login('/sepet')
   expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: location.origin + '/sepet' })
-  await auth.register('/urunler/2')
-  expect(keycloak.register).toHaveBeenCalledWith({ redirectUri: location.origin + '/urunler/2' })
   await auth.logout()
   expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: location.origin + '/' })
 })

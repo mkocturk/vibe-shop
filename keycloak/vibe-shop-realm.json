@@ -1,6 +1,7 @@
 {
   "realm": "vibe-shop",
   "enabled": true,
+  "loginTheme": "vibe-shop",
   "registrationAllowed": true,
   "loginWithEmailAllowed": false,
   "resetPasswordAllowed": false,
