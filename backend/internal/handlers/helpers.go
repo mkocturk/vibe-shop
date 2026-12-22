@@ -49,7 +49,7 @@ func checkName(w http.ResponseWriter, name string, maxLength int) (string, bool)
 func respond(w http.ResponseWriter, status int, body any, err error) {
 	var outOfStock store.OutOfStockError
 	switch {
-	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists):
+	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)

@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Ad kuralları ve Türkçe büyük-küçük harf eşliği; aynı ad `409`, aynı anda gelse bile. Bir kategorinin kendi adının yazımı değiştirilebilir (`giyim` → `Giyim`).
   - Dosyalar: `store/categories.go`, `handlers/categories.go`, `helpers.go`, `main.go`, `health_test.go`, testleri, `api.http`
   - Dene: curl ile ekle, `KIRTASİYE` / `Kırtasiye` çakışsın, adını değiştir, sil; müşteri `403` alsın.
-- [ ] **Görev 40: ürünün kategorisi (API)** (39'dan sonra)
+- [x] **Görev 40: ürünün kategorisi (API)** (39'dan sonra)
   - Ürün yanıtlarında `category`; ekleme ve değiştirmede `category_id` (yok, `null`, numara). Olmayan kategori `404`, dolu kategoriyi silmek `409`.
   - Aynı anda: silinen kategoriye ürün eklenirse ya ekleme ya silme başarısız olur, sahipsiz ürün kalmaz.
   - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `api.http`

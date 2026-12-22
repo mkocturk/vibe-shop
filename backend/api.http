@@ -87,6 +87,38 @@ Content-Type: application/json
 
 {"name": "Oyuncak"}
 
+### Kupa'yı kategoriye koy → 200
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990, "stock": 100, "category_id": {{category}}}
+
+### Kategoriyi yazmadan değiştir, kategori aynı kalır → 200
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 8990, "stock": 100}
+
+### Hata: içinde ürün olan kategoriyi sil → 409
+DELETE {{host}}/api/categories/{{category}}
+Authorization: Bearer {{admin}}
+
+### Hata: olmayan kategoriye ürün ekle → 404
+POST {{host}}/api/products
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Silgi", "price": 500, "stock": 10, "category_id": 999999}
+
+### Kupa'yı kategoriden çıkar → 200
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 8990, "stock": 100, "category_id": null}
+
 ### Kategoriyi sil → 204
 DELETE {{host}}/api/categories/{{category}}
 Authorization: Bearer {{admin}}

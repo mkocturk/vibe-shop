@@ -12,6 +12,7 @@ const MaxCategoryNameLength = 50
 var (
 	ErrCategoryNotFound = errors.New("category not found")
 	ErrCategoryExists   = errors.New("a category with this name already exists")
+	ErrCategoryNotEmpty = errors.New("category still has products")
 )
 
 // Category is one row of the categories table. NameKey is what makes a name unique, see nameKey.
@@ -55,9 +56,13 @@ func RenameCategory(id int, name string) (Category, error) {
 	return category, result.Error
 }
 
-// DeleteCategory deletes a category, or returns ErrCategoryNotFound.
+// DeleteCategory deletes a category, or returns ErrCategoryNotFound or ErrCategoryNotEmpty.
+// The database refuses to delete one that has products, also when a product is being added to it at that moment.
 func DeleteCategory(id int) error {
 	result := db.Exec("DELETE FROM categories WHERE id = ?", id)
+	if sqlState(result.Error) == foreignKeyViolation {
+		return ErrCategoryNotEmpty
+	}
 	if result.Error == nil && result.RowsAffected == 0 {
 		return ErrCategoryNotFound
 	}

@@ -44,6 +44,15 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
+// sameProducts compares what an admin sees of the products.
+func sameProducts(a, b []store.Product) bool {
+	return slices.EqualFunc(a, b, func(a, b store.Product) bool {
+		aJSON, _ := json.Marshal(a.WithStock())
+		bJSON, _ := json.Marshal(b.WithStock())
+		return string(aJSON) == string(bJSON)
+	})
+}
+
 var wantProducts = []store.Product{
 	{ID: 1, Name: "Tişört", Price: 19999, Stock: 100, PriceText: "199,99 TL", InStock: true},
 	{ID: 2, Name: "Kupa", Price: 8990, Stock: 100, PriceText: "89,90 TL", InStock: true},
@@ -96,7 +105,7 @@ func TestOpenTwiceKeepsThreeProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, wantProducts) {
+	if !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, want %v", got, wantProducts)
 	}
 }
@@ -111,7 +120,7 @@ func TestProductGETReturnsProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true}` + "\n"; rec.Body.String() != want {
+	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":null}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -199,14 +208,14 @@ func TestProductPOSTAddsProduct(t *testing.T) {
 	if product.ID <= 3 {
 		t.Errorf("id = %d, want a new number", product.ID)
 	}
-	want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"stock":40}`+"\n", product.ID)
+	want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null,"stock":40}`+"\n", product.ID)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 
 	got := httptest.NewRecorder()
 	newMux().ServeHTTP(got, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/products/%d", product.ID), nil))
-	wantPublic := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true}`+"\n", product.ID)
+	wantPublic := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null}`+"\n", product.ID)
 	if got.Body.String() != wantPublic {
 		t.Errorf("GET body = %q, want %q", got.Body, wantPublic)
 	}
@@ -235,7 +244,7 @@ func TestProductPOSTAcceptsLimitsAndRepeatedNames(t *testing.T) {
 		rec := postProduct(fmt.Sprintf(`{"name": "Kalem", "price": 1500, "stock": %d}`, stock))
 		var product store.Product
 		json.Unmarshal(rec.Body.Bytes(), &product)
-		want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":%t,"stock":%d}`+"\n", product.ID, stock > 0, stock)
+		want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":%t,"category":null,"stock":%d}`+"\n", product.ID, stock > 0, stock)
 		if rec.Code != http.StatusCreated || rec.Body.String() != want {
 			t.Errorf("stock %d: %d %q, want %d %q", stock, rec.Code, rec.Body, http.StatusCreated, want)
 		}
@@ -265,6 +274,9 @@ var badProductBodies = []string{
 	`{"name": "Kalem", "price": 1500, "stock": 1000001}`,
 	`{"name": "Kalem", "price": 1500, "stock": 1.5}`,
 	`{"name": "Kalem", "price": 1500, "stock": "40"}`,
+	`{"name": "Kalem", "price": 1500, "stock": 40, "category_id": "1"}`,
+	`{"name": "Kalem", "price": 1500, "stock": 40, "category_id": 1.5}`,
+	`{"name": "Kalem", "price": 1500, "stock": 40, "category_id": {}}`,
 	`{"name": "Kalem", "price": 1500, "note": "` + strings.Repeat("a", 1<<20) + `"}`, // over 1 MB
 }
 
@@ -275,7 +287,7 @@ func TestProductPOSTErrorsAddNothing(t *testing.T) {
 			t.Errorf("%.60q: status = %d, want %d", body, rec.Code, http.StatusBadRequest)
 		}
 	}
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
@@ -326,15 +338,34 @@ func TestOpenGivesProductsFromV8AHundredInStock(t *testing.T) {
 
 	got, err := store.Products()
 	want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 100, PriceText: "5,00 TL", InStock: true}}
-	if err != nil || !slices.Equal(got, want) {
+	if err != nil || !sameProducts(got, want) {
 		t.Errorf("products = %v, %v, want %v", got, err, want)
 	}
 	// The limits hold in the database too, not only in the handler.
 	for _, stock := range []int{-1, 1000001} {
-		if _, err := store.CreateProduct("Kalem", 1500, stock); err == nil {
+		if _, err := store.CreateProduct("Kalem", 1500, stock, nil); err == nil {
 			t.Errorf("stock %d was stored", stock)
 		}
 	}
+}
+
+func TestOpenAddsCategoriesToProductsFromV10(t *testing.T) {
+	dsn := useNewDatabase(t, "from_v10")
+	execSQLIn(t, dsn, `CREATE TABLE products (id bigserial PRIMARY KEY, name text NOT NULL, price bigint NOT NULL CHECK (price >= 0),
+		stock bigint NOT NULL DEFAULT 100 CHECK (stock BETWEEN 0 AND 1000000))`)
+	execSQLIn(t, dsn, "INSERT INTO products (name, price, stock) VALUES ('Eski', 500, 7)")
+	reopen(t, dsn)
+
+	got, err := store.Products()
+	if want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 7, PriceText: "5,00 TL", InStock: true}}; err != nil || !sameProducts(got, want) {
+		t.Errorf("products = %v, %v, want %v", got, err, want)
+	}
+	// The old table has the foreign key and the index too.
+	missing := 999
+	if _, err := store.CreateProduct("Kalem", 1500, 1, &missing); err != store.ErrCategoryNotFound {
+		t.Errorf("a missing category: error = %v, want %v", err, store.ErrCategoryNotFound)
+	}
+	execSQLIn(t, dsn, "DROP INDEX idx_products_category_id")
 }
 
 func TestOpenAddsIndexesToAnOldDatabase(t *testing.T) {
@@ -351,13 +382,13 @@ func TestOpenAddsIndexesToAnOldDatabase(t *testing.T) {
 func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	dsn := useNewDatabase(t, "samples")
 	reopen(t, dsn)
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("new database: products = %v, %v, want %v", got, err, wantProducts)
 	}
 
 	execSQLIn(t, dsn, "DELETE FROM products WHERE id = 2")
 	reopen(t, dsn)
-	if got, err := store.Products(); err != nil || !slices.Equal(got, []store.Product{wantProducts[0], wantProducts[2]}) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, []store.Product{wantProducts[0], wantProducts[2]}) {
 		t.Errorf("after deleting one: products = %v, %v", got, err)
 	}
 
@@ -385,12 +416,12 @@ func TestProductPUTChangesOnlyThatProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	want := fmt.Sprintf(`{"id":%d,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":false,"stock":0}`+"\n", product.ID)
+	want := fmt.Sprintf(`{"id":%d,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":false,"category":null,"stock":0}`+"\n", product.ID)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 	wantAll := append(slices.Clone(wantProducts), store.Product{ID: product.ID, Name: "Dolma Kalem", Price: 2500, Stock: 0, PriceText: "25,00 TL", InStock: false})
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantAll) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantAll) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantAll)
 	}
 }
@@ -429,7 +460,7 @@ func TestProductPUTErrorsChangeNothing(t *testing.T) {
 			t.Errorf("id %s: %d %q, want %d %q", id, rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
 		}
 	}
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
@@ -453,7 +484,7 @@ func TestProductDELETERemovesProduct(t *testing.T) {
 	if rec := sendProduct(http.MethodDelete, id); rec.Code != http.StatusNotFound || rec.Body.String() != "product not found\n" {
 		t.Errorf("deleting again: %d %q, want %d %q", rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
 	}
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }

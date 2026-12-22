@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -175,5 +176,89 @@ func TestCategoryChangesNeedAdmin(t *testing.T) {
 	}
 	if got := listCategories(t); got != before {
 		t.Errorf("categories = %s, want %s", got, before)
+	}
+}
+
+// checkCategory checks what a product answer says about the category.
+func checkCategory(t *testing.T, what string, rec *httptest.ResponseRecorder, status int, category *store.Category) {
+	t.Helper()
+	want := `"category":null`
+	if category != nil {
+		want = fmt.Sprintf(`"category":{"id":%d,"name":%q}`, category.ID, category.Name)
+	}
+	if rec.Code != status || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("%s: %d %s, want %d with %s", what, rec.Code, rec.Body, status, want)
+	}
+}
+
+func TestProductHasACategory(t *testing.T) {
+	pens, gifts := createCategory(t, "Kalemler"), createCategory(t, "Hediyeler")
+	removeAddedProducts(t)
+	body := func(category string) string {
+		return `{"name": "Kalem", "price": 1500, "stock": 40` + category + `}`
+	}
+	in := func(category store.Category) string { return fmt.Sprintf(`, "category_id": %d`, category.ID) }
+
+	checkCategory(t, "add with null", postProduct(body(`, "category_id": null`)), http.StatusCreated, nil)
+	rec := postProduct(body(in(pens)))
+	checkCategory(t, "add with a category", rec, http.StatusCreated, &pens)
+	var product store.Product
+	if err := json.Unmarshal(rec.Body.Bytes(), &product); err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.Itoa(product.ID)
+
+	checkCategory(t, "read", sendAs("", http.MethodGet, "/api/products/"+id, ""), http.StatusOK, &pens)
+	checkCategory(t, "list", sendAs("", http.MethodGet, "/api/products", ""), http.StatusOK, &pens)
+	checkCategory(t, "change without the field", putProduct(id, body("")), http.StatusOK, &pens)
+	checkCategory(t, "change", putProduct(id, body(in(gifts))), http.StatusOK, &gifts)
+	sendCategory(http.MethodPut, "/"+strconv.Itoa(gifts.ID), `{"name": "Hediyelik"}`)
+	gifts.Name = "Hediyelik"
+	checkCategory(t, "read after renaming", sendAs("", http.MethodGet, "/api/products/"+id, ""), http.StatusOK, &gifts)
+	checkCategory(t, "take out", putProduct(id, body(`, "category_id": null`)), http.StatusOK, nil)
+	checkCategory(t, "read after taking out", sendAs("", http.MethodGet, "/api/products/"+id, ""), http.StatusOK, nil)
+}
+
+func TestProductWithAMissingCategoryChangesNothing(t *testing.T) {
+	const body = `{"name": "Kalem", "price": 1500, "stock": 40, "category_id": 999999}`
+	checkError(t, "add", postProduct(body), http.StatusNotFound, "category not found")
+	checkError(t, "change", putProduct("2", body), http.StatusNotFound, "category not found")
+	checkError(t, "change a missing product", putProduct("999999", body), http.StatusNotFound, "product not found")
+	checkProductsUnchanged(t)
+}
+
+func TestCategoryWithProductsIsNotDeleted(t *testing.T) {
+	category := createCategory(t, "Kalemler")
+	id := "/" + strconv.Itoa(category.ID)
+	removeAddedProducts(t)
+	product := createProduct(t, fmt.Sprintf(`{"name": "Kalem", "price": 1500, "stock": 0, "category_id": %d}`, category.ID))
+
+	checkError(t, "delete", sendCategory(http.MethodDelete, id, ""), http.StatusConflict, "category still has products")
+	checkCategory(t, "read", sendAs("", http.MethodGet, fmt.Sprintf("/api/products/%d", product.ID), ""), http.StatusOK, &category)
+
+	sendProduct(http.MethodDelete, strconv.Itoa(product.ID))
+	if rec := sendCategory(http.MethodDelete, id, ""); rec.Code != http.StatusNoContent {
+		t.Errorf("delete after its product: %d %s, want 204", rec.Code, rec.Body)
+	}
+}
+
+func TestCategoryDELETEAtTheSameTimeAsItsFirstProduct(t *testing.T) {
+	removeAddedProducts(t)
+	moved := createProduct(t, `{"name": "Defter", "price": 1500, "stock": 1}`)
+	for i := range 30 {
+		category := createCategory(t, fmt.Sprintf("Kısa ömürlü %d", i))
+		var wg sync.WaitGroup
+		var added, changed, deleted int
+		body := fmt.Sprintf(`{"name": "Kalem", "price": 1500, "stock": 1, "category_id": %d}`, category.ID)
+		wg.Go(func() { added = postProduct(body).Code })
+		wg.Go(func() { changed = putProduct(strconv.Itoa(moved.ID), body).Code })
+		wg.Go(func() { deleted = sendCategory(http.MethodDelete, "/"+strconv.Itoa(category.ID), "").Code })
+		wg.Wait()
+		switch {
+		case deleted == http.StatusNoContent && added == http.StatusNotFound && changed == http.StatusNotFound:
+		case deleted == http.StatusConflict && (added == http.StatusCreated || changed == http.StatusOK):
+		default:
+			t.Errorf("round %d: add %d, change %d, delete %d", i, added, changed, deleted)
+		}
 	}
 }

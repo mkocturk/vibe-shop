@@ -999,3 +999,11 @@ Ayrı Compose projesi, curl:
 | Veritabanı kapalı | `500`, asıl hata yalnızca log'da |
 
 `api.http`'deki 40 isteğin 40'ı başlığında yazan kodu verdi. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 40: ürünün kategorisi
+
+**Go testleri, `-race`:** hepsi geçti; `gofmt`, `go vet`, build temiz. Testler kodla birlikte yazıldı, bu yüzden üç bozuk kopyayla sınandı (silme hatası çevrilmez, `null` yok sayılır, foreign key yoktur): her birinde ilgili testler başarısız oldu.
+
+- V10 sürümünde sipariş ve sepet oluşturuldu, yeni sürüme geçildi: siparişler, sepet ve ürünler aynı, ürünler kategorisiz. Foreign key ve indeks eski tabloya da eklendi.
+- `api.http`'deki 45 isteğin 45'i başlığında yazan kodu verdi: kategori verme, yazmadan değiştirme, `null` ile çıkarma, dolu kategoriyi silme `409`, olmayan kategori `404`.
+- Log'larda token ve parola yok.
