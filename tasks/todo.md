@@ -23,12 +23,19 @@ Kurallar `SPEC.md`'nin V12 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - 300 ms beklemeyle arama, `ara` adreste; geç gelen yanıt yok sayılır; sonuç yoksa mesaj ve `Aramayı temizle`.
   - Dosyalar: `src/pages/Products.tsx`, `src/components/SearchBox.tsx`, testleri
   - Dene: hızlı yaz (tek istek), kategori değiştir, geri git, kutu odağını kaybetmesin; Chromium ve Firefox.
-- [ ] **Görev 48: uçtan uca test ve belgeler** (47'den sonra)
+- [x] **Görev 48: uçtan uca test ve belgeler** (47'den sonra)
   - `e2e/shop.spec.ts` ürünü arayarak bulur.
   - `SPEC.md`: V12 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`, `plan.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
-**Son kontrol:** `SPEC.md`'deki V12 "bitti sayılması için" listesi tek tek. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:**
+- [ ] Go testleri: yukarıdaki her satır; 12, 13 ve 25 ürünle sayfalar; sayfalarda ürün tekrarlanmaz ya da kaybolmaz; arama, kategori ve sayfa birlikte; yönetici stoku görür, müşteri görmez.
+- [ ] V11 veritabanı veri kaybetmeden açılır, eski ürünler de aranır.
+- [ ] Vitest: arama, bekleme süresi, geç gelen yanıt, sayfa düğmeleri, adresten açılış, geçersiz sayfa, sonuçsuz arama.
+- [ ] Uçtan uca test bir ürünü arayarak bulur. Önceki testler yeni yanıt biçimiyle, `api.http` istekleri çalışmaya devam eder.
+- [ ] 10.000 ürünle arama ve son sayfa ölçülür, süreleri `test-log.md`'ye yazılır.
+
+Sonra kullanıcı onayı, ardından `main` için PR.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

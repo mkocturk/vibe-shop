@@ -7,10 +7,15 @@ test('a new customer shops from the first visit to logging out', async ({ page }
   const menu = page.getByRole('banner')
   const loginForm = page.frameLocator('iframe[title="Giriş formu"]')
 
-  await test.step('chooses a category, adds two shirts without being logged in, and registers', async () => {
+  await test.step('chooses a category, searches, adds two shirts without being logged in, and registers', async () => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Giyim' }).click()
     await expect(page).toHaveURL('/?kategori=1')
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Tişört'])
+    await page.getByRole('link', { name: 'Tümü' }).click()
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Defter', 'Kupa', 'Tişört'])
+    await page.getByRole('searchbox', { name: 'Ürün ara' }).fill('tisort')
+    await expect(page).toHaveURL('/?ara=tisort')
     await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Tişört'])
     await page.getByRole('link', { name: 'Tişört' }).click()
     await page.getByRole('button', { name: 'Artır' }).click()

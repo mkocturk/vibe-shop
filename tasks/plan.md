@@ -10,12 +10,21 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Gövdedeki stok `*int` ile okunur: eksik alan `0` sayılsaydı `400` yerine tükenmiş ürün eklenirdi.
 - Ürün okurken `Authorization` başlığı yoksa istek token'sızdır; varsa, boş bile olsa, doğrulanır.
 
+## Arama ve sayfalama
+- Ad ile aranan yazı aynı SQL ifadesinden geçer: `translate(...)` Türkçe ve şapkalı harfleri sade harfe çevirir (`İ`, `I` ve `ı` → `i`), sonra `lower()`. Türkçe harfler `lower()`'dan önce çevrildiği için sonuç veritabanının dil ayarına bağlı kalmaz. Ayrı arama sütunu yoktur: eski ürünler kendiliğinden aranır, güncellenecek ikinci bir değer olmaz.
+- Eşleşme `strpos(...) > 0` iledir, `LIKE` değil: `%` ve `_` için kaçış gerekmez.
+- İndeks yoktur: 10.000 üründe en yavaş arama 35 ms sürdü (`test-log.md`, Görev 45).
+- `total` ayrı sorgudur: tek sorguda sayılsaydı son sayfadan sonrası satır döndürmez, toplam bilinmezdi. `page` sayfa sayısından büyükse ürün sorgusu atılmaz; çok büyük bir sayı `OFFSET`'i de taşırmaz.
+- Gezerken yeni ürün eklenirse bir ürün iki sayfada görünebilir; yenileyince düzelir.
+- Arayüzde tek doğru kaynak adrestir. Kutu (`SearchBox.tsx`) yalnızca henüz aranmamış yazıyı tutar; adres geri tuşuyla ya da bağlantıyla değişince kutu da değişir.
+- Kategoriler ve ürünler aynı anda istenir. Adresteki kategori yoksa ya da boşsa ürünler kategorisiz yeniden istenir.
+
 ## Kategori
 - `name_key`, adın Türkçe kurala göre küçük harflisidir (Go'da `unicode.TurkishCase`) ve benzersizdir. PostgreSQL'in `lower()`'ı kullanılmaz: sonucu sunucunun dil ayarına bağlıdır, `İ` ve `I` için yanlış olabilir. Aynı anda gelen iki eklemeyi bu benzersizlik ayırır.
 - Dolu kategoriyi silmeyi ve olmayan kategoriye ürün bağlamayı foreign key reddeder; store hatayı `409` ya da `404`'e çevirir. Önceden bakıp sonra yazmak, aynı anda gelen isteklerde ürünü sahipsiz bırakabilirdi.
 - Gövdedeki `category_id` `json.RawMessage` ile okunur: alanın hiç yazılmaması ile `null` ancak böyle ayrılır.
 - Örnek kategoriler önce adlarıyla aranır, yalnızca yoksa eklenir: bütün ürünleri silinmiş ama kategorileri duran bir mağaza yeniden açılabilsin.
-- Arayüz düğmeleri yüklenen ürünlerden çıkarır, `GET /api/categories` istemez: boş kategori kendiliğinden görünmez, ikinci bir istek hata veremez. Düğmeler bağlantıdır; geri tuşu ve paylaşma ek kod istemez.
+- Site boş kategorileri `product_count` ile gizler; bu alan yalnızca kategori listesindedir. Düğmeler bağlantıdır: geri tuşu ve paylaşma ek kod istemez.
 
 ## Sepet
 - Ürün ekleme tek SQL komutudur ve koşulunda hem 100 sınırı hem stok vardır: aynı anda gelen iki ekleme birbirini ezmez, birlikte stoku geçemez. Hiçbir şey yazılmazsa nedeni sonradan okunur (ürün yok, 100 sınırı, stok), API'nin hata sırasıyla.
@@ -79,32 +88,3 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.
-
-## V12 planı: arama ve sayfalama
-Kurallar `SPEC.md`'nin V12 bölümünde, görevler `todo.md`'de. Sürüm bitince kalıcı kararlar yukarıdaki başlıklara taşınır.
-
-**Sıra:** sayfalı API → arama API'si → sitede sayfalar → sitede arama → uçtan uca test ve belgeler. Yeni tablo, sütun, route ve kütüphane gerekmez.
-
-### API
-- Arama, ad ile aranan yazıyı aynı SQL ifadesinden geçirir: önce `translate(...)` Türkçe ve şapkalı harfleri sade harfe çevirir (`İ`, `I` ve `ı` → `i`), sonra `lower()`. Türkçe harfler `lower()`'dan önce çevrildiği için sonuç veritabanının dil ayarına bağlı kalmaz. Ayrı bir arama sütunu tutulmaz: eski ürünler kendiliğinden aranır, ad değişince güncellenecek ikinci bir değer olmaz.
-- Eşleşme `strpos(...) > 0` iledir, `LIKE` değil: `%` ve `_` için kaçış gerekmez.
-- İndeks eklenmez. Bu ifade 10.000 adda yaklaşık 21 ms sürdü (hazır veriyle ön deneme); Görev 45'te gerçek tabloyla ölçülür. 200 ms'yi geçerse durup kullanıcıya sorulur.
-- Sıra ve sayfa `id DESC`, `LIMIT 12 OFFSET`. `total` ayrı sorgudur: tek sorguda sayılsaydı son sayfadan sonrası hiç satır döndürmez, toplam bilinmezdi.
-- `page` çok büyük bir sayı olabilir. `OFFSET` hesabı taşmasın diye sayfa `page_count`'tan büyükse ürün sorgusu hiç atılmaz.
-- `product_count` yalnızca kategori listesindedir; ürünün içindeki `category` değişmez.
-- Testlerin bütün ürünleri karşılaştırdığı yerler ilk sayfayı okur: örnek ürünler üç tanedir. Beklenen sıra tersine döner.
-
-### Arayüz
-- Tek doğru kaynak adrestir: `ara`, `kategori`, `sayfa`. Kutu yalnızca henüz aranmamış yazıyı tutar; adres geri tuşuyla değişince kutu da değişir.
-- Yazarken adres `replace` ile, kategori ve sayfa seçiminde yeni kayıtla değişir.
-- `useLoad`, yeni yanıt gelene kadar önceki veriyi de verir. Geç gelen eski yanıtı zaten yok sayar.
-- Kategoriler ve ürünler aynı anda istenir. API kategori için `404` verirse site ürünleri kategorisiz yeniden ister; boş kategori, kategoriler gelince anlaşılır ve aynı şekilde `Tümü`'ne döner.
-- `sayfa`, `page_count`'tan büyükse adres son sayfayla değiştirilir ve o sayfa istenir.
-- Arama kutusu ve sayfa düğmelerinin tasarım görseli yoktur; sitenin var olan buton ve alan görünümü kullanılır.
-
-### Riskler
-| Risk | Önlem |
-|---|---|
-| Yanıtın biçimi değişince site bozulur | Site aynı görevde (44) yeni biçime geçer |
-| Sayfalar arasında gezerken ürün eklenir, bir ürün iki sayfada görünür | Kabul edilir: mağaza küçük, yenileyince düzelir |
-| Yazma, geri tuşu ve bekleme süresi birbirini ezer | Vitest'te sahte saatle, ayrıca gerçek tarayıcıda denenir |

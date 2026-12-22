@@ -2,18 +2,18 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama.
 
 ## API
 | İstek | Kim | Yanıt |
 |---|---|---|
 | `GET /health` | herkes | `200`, düz metin `ok`; veritabanına bakmaz |
-| `GET /api/products` | herkes | `200`, tüm ürünler; yöneticiye stok adetleriyle |
+| `GET /api/products` | herkes | `200`, ürünlerin bir sayfası; yöneticiye stok adetleriyle. İsteğe bağlı: `q`, `category_id`, `page` |
 | `GET /api/products/{id}` | herkes | `200`, ürün; yöneticiye stok adediyle |
 | `POST /api/products`, gövde `{"name": "Kalem", "price": 1500, "stock": 40}` | yönetici | `201`, yeni ürün |
 | `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu, `category_id` isteğe bağlı |
 | `DELETE /api/products/{id}` | yönetici | `204`, gövdesiz |
-| `GET /api/categories` | herkes | `200`, bütün kategoriler: `[{"id": 1, "name": "Giyim"}]`; yoksa `[]` |
+| `GET /api/categories` | herkes | `200`, bütün kategoriler: `[{"id": 1, "name": "Giyim", "product_count": 3}]`; yoksa `[]` |
 | `POST /api/categories`, gövde `{"name": "Giyim"}` | yönetici | `201`, yeni kategori |
 | `PUT /api/categories/{id}`, gövde `{"name": "Giysi"}` | yönetici | `200`, kategorinin son hali |
 | `DELETE /api/categories/{id}` | yönetici | `204`, gövdesiz |
@@ -36,11 +36,12 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Ürün fiyatı yok, tam sayı değil ya da 1-100.000.000 kuruş (1 milyon TL) dışında | `400` |
 | Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında | `400` |
 | Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
+| Aramada `q` 100 karakterden uzun ya da `\u0000` içeriyor; `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
 | Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
-| Kategori yok; ürüne yazılan `category_id` yok | `404`, `category not found` |
+| Kategori yok; ürüne yazılan ya da ürünleri istenen `category_id` yok | `404`, `category not found` |
 | Başkasının siparişi | `404`, hiç yokmuş gibi |
 | Yanlış metot | `405` |
 | Sepete eklerken ya da adeti değiştirirken sepetteki adet stoku geçecek; sipariş verilirken bir ürünün stoku yetmiyor | `409`, `not enough stock: Kupa`; adet söylenmez |
@@ -73,6 +74,14 @@ Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"
 - Stok 0-1.000.000 arası tam sayıdır, `0` tükendi demektir. `in_stock`, stok 0'dan büyükse `true`'dur. Adeti yalnızca yönetici görür; müşteriye ve token'sız isteğe hiçbir yerde, hata mesajında da söylenmez.
 - Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir.
 - Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla; Giyim, Mutfak ve Kırtasiye kategorilerinde. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
+
+### Ürün listesi
+`{"items": [...], "total": 40, "page": 1, "page_count": 4}`
+
+- Bir sayfada 12 ürün vardır. En yeni eklenen (numarası en büyük) ürün en baştadır. Tükenen ürünler de listede ve toplamdadır.
+- `total` ve `page_count`, aramaya ve kategoriye uyan bütün ürünlere göredir. Hiç ürün yoksa `items` `[]`, ikisi de `0`'dır. Son sayfadan büyük `page` hata değildir: `items` `[]`, `total` ve `page_count` doğrudur.
+- `q`, ürün adının herhangi bir yerinde aranır. Büyük-küçük harf ve Türkçe harf farkı yok sayılır: `tisort`, `TİŞÖRT` ve `şör`, Tişört'ü bulur. Yazı tek parça aranır; `%` ve `_` sıradan karakterdir. Baştaki ve sondaki boşluklar silinir, boşsa arama yapılmaz.
+- `category_id` verilirse yalnızca o kategoride aranır.
 
 ### Kategori
 - Bir ürünün en çok bir kategorisi olur. Kategori isteğe bağlıdır; kategorisiz ürün sitede yalnızca `Tümü`'nde görünür.
@@ -116,13 +125,16 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 | Adres | Kim | İçerik |
 |---|---|---|
 | `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
-| `/?kategori=1` | herkes | Yalnızca o kategorinin ürünleri ve sayısı. Kategori yoksa ya da boşsa bütün ürünler |
+| `/?ara=tisort&kategori=1&sayfa=2` | herkes | Aramaya ve kategoriye uyan ürünler ve sayısı. Kategori yoksa ya da boşsa bütün ürünler; sayfa geçersizse ilk, son sayfadan büyükse son sayfa |
 | `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
 | `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, `Siparişi ver` |
 | `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin kalemleri ve toplamı. Sipariş verince burası açılır, yeni sipariş seçilidir |
 
 - Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
-- Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur. Hiçbir ürünün kategorisi yoksa düğmeler görünmez. Seçim adreste olduğu için yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur. Süzme tarayıcıda yapılır, API'de süzme parametresi yoktur.
+- Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur; arama bunları gizlemez. Böyle bir kategori yoksa ya da kategoriler yüklenemezse düğmeler çıkmaz, ürünler yine görünür.
+- `Ürün ara` kutusu, yazmaya 300 ms ara verince arar. Geç gelen eski yanıt yenisinin yerine geçmez; yeni sonuç gelene kadar eski liste soluk görünür. Sonuç yoksa `"xyz" için ürün bulunamadı` ve `Aramayı temizle` çıkar.
+- Birden fazla sayfa varsa listenin altında `Önceki`, sayfa numaraları ve `Sonraki` durur; çok sayfada araya `…` girer. Sayfa değişince listenin başına çıkılır.
+- Arama, kategori ve sayfa adreste olduğu için yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur. Arama ya da kategori değişince ilk sayfaya dönülür, diğeri korunur. Yazılan her harf geçmişe eklenmez.
 - Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
 - Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
 - Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
@@ -149,65 +161,10 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Yönetici paneli, telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
 - Ödeme, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
-- Ürün arama, sayfalama.
+- Sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, sipariş listesinde sayfalama.
 - Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı. Kategoriler için yönetici ekranı: panel gelene kadar `api.http` kullanılır.
 - E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
 - Sipariş iptali, sipariş durumu (`Ödendi`, `Teslim edildi`), müşteri bilgisi.
 - Canlıya alma, CI.
 
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
-
-## V12: Arama ve sayfalama (yapılıyor)
-Müşteri ürünleri adıyla arar, uzun listeyi sayfa sayfa gezer.
-
-### Kurallar
-- Bir sayfada 12 ürün vardır. En yeni eklenen (numarası en büyük) ürün en baştadır.
-- Arama ürün adının herhangi bir yerinde olur. Büyük-küçük harf ve Türkçe harf farkı yok sayılır: `tisort`, `TİŞÖRT` ve `şör`, Tişört'ü bulur. Yazı tek parça aranır; `%` ve `_` sıradan karakterdir.
-- Arama ve kategori birlikte çalışır: seçili kategorinin içinde aranır.
-- Tükenen ürünler de listede ve toplamdadır.
-
-### API
-Yeni route yoktur. **`GET /api/products` yanıtının biçimi değişir**, düz liste artık dönmez:
-
-`{"items": [...], "total": 40, "page": 1, "page_count": 4}`
-
-| Parametre | Anlamı |
-|---|---|
-| `q` | Aranan yazı, en çok 100 karakter. Baştaki ve sondaki boşluklar silinir; boşsa arama yapılmaz |
-| `category_id` | Yalnızca bu kategorinin ürünleri |
-| `page` | Sayfa numarası, yazılmazsa `1` |
-
-- `total` ve `page_count`, aramaya ve kategoriye uyan bütün ürünlere göredir. Hiç ürün yoksa `items` `[]`, ikisi de `0`'dır.
-- Yönetici stok adetlerini yine görür.
-- `GET /api/categories` her kategoriye `product_count` ekler: `{"id": 1, "name": "Giyim", "product_count": 3}`. Site boş kategorileri bununla gizler. Diğer kategori ve ürün yanıtları değişmez.
-
-| Durum | Yanıt |
-|---|---|
-| `q` 100 karakterden uzun ya da `\u0000` içeriyor | `400` |
-| `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
-| Kategori yok | `404`, `category not found` |
-| `page` son sayfadan büyük | `200`, `items` `[]`, `total` ve `page_count` doğru |
-
-### Ana sayfa
-- `Ürünler` başlığının yanında `Ürün ara` kutusu durur. Yazmaya 300 ms ara verince arar, Enter beklemeden arar. Geç gelen eski yanıt yenisinin yerine geçmez.
-- Yeni sonuç gelene kadar eski liste soluk görünür; kutu odağını ve yazılanı kaybetmez.
-- Seçimler adrestedir: `/?ara=tisort&kategori=1&sayfa=2`. Yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur.
-- Arama ya da kategori değişince ilk sayfaya dönülür. Kategori değişince arama, arama değişince kategori korunur.
-- Kategori ve sayfa seçimi geri tuşuyla geri alınır. Yazarken her harf için geçmişe kayıt eklenmez.
-- Listenin altında `Önceki`, sayfa numaraları ve `Sonraki` durur. Çok sayfada ilk, son ve bulunulan sayfanın komşuları görünür, arası `…` olur. Tek sayfaysa hiçbiri görünmez. Sayfa değişince listenin başına çıkılır.
-- Ürün sayısı `total`'dır. Kategori düğmeleri aramadan etkilenmez, içinde ürün olan her kategori görünür.
-- Sonuç yoksa `"xyz" için ürün bulunamadı` ve `Aramayı temizle` çıkar.
-- Adresteki sayfa geçersizse ilk, son sayfadan büyükse son sayfa gösterilir. Kategori yoksa ya da boşsa V11'deki gibi `Tümü` gösterilir.
-- Kategoriler yüklenemezse ürünler yine görünür, yalnızca düğmeler çıkmaz.
-
-### Bitti sayılması için
-- [ ] Go testleri: yukarıdaki her satır; 12, 13 ve 25 ürünle sayfalar; sayfalarda ürün tekrarlanmaz ya da kaybolmaz; arama, kategori ve sayfa birlikte; yönetici stoku görür, müşteri görmez.
-- [ ] V11 veritabanı veri kaybetmeden açılır, eski ürünler de aranır.
-- [ ] Vitest: arama, bekleme süresi, geç gelen yanıt, sayfa düğmeleri, adresten açılış, geçersiz sayfa, sonuçsuz arama.
-- [ ] Uçtan uca test bir ürünü arayarak bulur. Önceki testler yeni yanıt biçimiyle, `api.http` istekleri çalışmaya devam eder.
-- [ ] 10.000 ürünle arama ve son sayfa ölçülür, süreleri `test-log.md`'ye yazılır.
-
-### V12'de yok
-- Sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme.
-- Yazım hatasını düzeltme, arama önerisi, kategori adında arama.
-- Sipariş listesinde sayfalama.

@@ -1081,3 +1081,7 @@ Ayrı Compose projesi, 29 ürün, Chromium ve Firefox:
 - `Kırtasiye` içinde `silgi`: `"silgi" için ürün bulunamadı`; `Tümü`'ne basınca 5 ürün.
 - 900 ms geciktirilen eski yanıt (`ka`), yeni sonucun (`kalem 1`) yerine geçmedi.
 - `%<b>"&#yok` olduğu gibi arandı ve gösterildi. Konsolda hata yok.
+
+## 2026-12-23 · Görev 48: uçtan uca test ve belgeler
+
+`npm run e2e` art arda 3 kez geçti (38-41 saniye). Alışveriş artık `Giyim`'i seçer, `Tümü`'ne döner ve Tişört'ü `tisort` yazarak bulur. Geride konteyner ya da volume kalmadı.
