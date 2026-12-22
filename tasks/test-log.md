@@ -898,3 +898,13 @@ Ayrı Compose projesi, gerçek Keycloak, Chromium ve Firefox:
 | Log'lar ve tarayıcı deposu | Token ve parola yok |
 
 Pencere, JavaScript'i 343 KB'tan 394 KB'a çıkardı (gzip ile 111 → 129 KB).
+
+## 2026-12-23 · Görev 33d: giriş penceresi siteyle uyumlu
+
+**Vitest:** 27 testin 27'si. Lint ve build temiz. Ayrı Compose projesi, Chromium ve Firefox:
+
+| Deneme | Sonuç |
+|---|---|
+| Giriş, kayıt ve hata ekranları sitenin üstünde | Inter yazı tipi, aynı kutular, 44 px siyah buton, Türkçe metinler |
+| `Şenol`, `kisa`, farklı tekrar | `Yalnızca a-z, 0-9, - ve _ kullanılabilir`, `Parola en az 8 karakter olmalı`, `Parolalar aynı değil` |
+| Kayıt, yenileme, `Esc`, çıkış, yanlış parola, giriş | Çalışır; log'larda token ve parola yok |

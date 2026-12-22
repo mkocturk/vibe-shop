@@ -37,6 +37,10 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Keycloak'ın formu sitenin üstünde bir pencerede açılır, sayfadan ayrılmadan giriş ve kayıt yapılır.
   - Dene: Chromium ve Firefox'ta kayıt, hatalı parola, `Esc`, giriş, çıkış; Keycloak kapalıyken mesaj.
 
+- [x] **Görev 33d: giriş penceresi siteyle uyumlu** (kullanıcı isteği)
+  - Yazı tipi, kutular, butonlar, boşluklar ve Türkçe metinler siteyle aynı.
+  - Dene: giriş, kayıt ve hata ekranları sitenin yanında; Chromium ve Firefox'ta bütün akış.
+
 **Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
 - [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)

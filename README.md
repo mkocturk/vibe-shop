@@ -28,7 +28,7 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 
 Ürünleri herkes görür. Sepet ve sipariş için giriş yapmak, ürünleri değiştirmek için yönetici olmak gerekir. Hesapları ve parolaları [Keycloak](https://www.keycloak.org) tutar: ondan bir token alır, isteklere onu eklersin. Token 1 saat geçerlidir.
 
-- **Müşteri hesabı:** <http://localhost:3000> adresini aç, `Giriş yap`'a, sonra "Register"a bas. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
+- **Müşteri hesabı:** <http://localhost:3000> adresini aç, `Giriş yap`'a, sonra `Hesap oluştur`'a bas. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 - **Yönetici hesabı** hazır gelir: `admin` / `admin1234`.
 
 En kolayı `backend/api.http` dosyasıdır, bütün istekler hazır. VS Code'da **REST Client** eklentisini kur, dosyayı aç ve isteğin üstündeki "Send Request"e bas. GoLand ve IntelliJ IDEA Ultimate'ta eklenti gerekmez.

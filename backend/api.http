@@ -1,6 +1,6 @@
 # vibe-shop API istekleri. VS Code'da REST Client eklentisi, JetBrains'te yerleşik HTTP Client ile çalışır.
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
-# Müşteri hesabını tarayıcıda aç: http://localhost:3000 → Giriş yap → Register
+# Müşteri hesabını tarayıcıda aç: http://localhost:3000 → Giriş yap → Hesap oluştur
 # "Giriş yap" yanıtındaki access_token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
 # "Sipariş ver" yanıtındaki id'yi order'a yaz. Token 1 saat geçerlidir.
 

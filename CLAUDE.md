@@ -33,7 +33,7 @@ Kök klasörde `docker compose up --build` API'yi, veritabanını ve Keycloak'ı
 - Hesaplar ve parolalar yalnızca Keycloak'tadır, ayarı `keycloak/vibe-shop-realm.json`. Testler token'ı `auth_test.go`'daki `tokenFor` ile kendisi imzalar, Keycloak açmaz.
 - Hatalar `http.Error` ile düz metin döner. Veritabanı hatası yalnızca log'a yazılır. Parola ve token log'a yazılmaz.
 - Para kuruş cinsinden tam sayıdır, asla float değil.
-- `backend/` ve `frontend/` dışına (`keycloak/` yalnızca ayar ve giriş sayfasının CSS'i içindir) kod, hiçbir yere gerçek parola ya da anahtar koyma.
+- `backend/` ve `frontend/` dışına (`keycloak/` yalnızca ayar ve giriş formunun görünümü içindir) kod, hiçbir yere gerçek parola ya da anahtar koyma.
 
 ## Kod kuralları (`frontend/`)
 - İzinli kütüphaneler: React, React Router, Tailwind CSS, shadcn/ui ve onun getirdikleri, `keycloak-js`; testlerde Vitest, Testing Library, Playwright.

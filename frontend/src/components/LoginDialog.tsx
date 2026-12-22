@@ -10,7 +10,7 @@ import { useLoad } from '@/lib/useLoad'
 export function LoginDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => next || onClose()}>
-      <DialogContent showCloseButton={false} className="max-h-[calc(100%-2rem)] overflow-y-auto p-2 sm:max-w-md">
+      <DialogContent showCloseButton={false} className="max-h-[calc(100%-2rem)] overflow-y-auto p-0 sm:max-w-sm">
         <DialogTitle className="sr-only">Giriş</DialogTitle>
         <LoginForm onClose={onClose} />
         <DialogClose

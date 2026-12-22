@@ -1,39 +1,208 @@
-/* Makes Keycloak's own login and registration pages look like the shop: plain, light, no picture. */
+/* Makes Keycloak's own login and registration forms look like the shop. The colours and sizes are those of
+   frontend/src/index.css and the shop's buttons. */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+20AC, U+2122;
+}
+
+:root {
+  --shop-text: #0a0a0a;
+  --shop-muted: #737373;
+  --shop-border: #e5e5e5;
+  --shop-primary: #171717;
+  --shop-ring: #a1a1a1;
+  --shop-error: #e7000b;
+}
+
 .login-pf,
 .login-pf body {
   background: #fafafa;
 }
 
-#kc-header,
+.login-pf :is(body, h1, input, button, a, span) {
+  font-family: "Inter Variable", sans-serif;
+}
+
+.login-pf body {
+  color: var(--shop-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The name above the card */
 #kc-header-wrapper {
-  color: #171717 !important; /* Keycloak's own rule has it too */
-  font-size: 1.5rem;
+  color: var(--shop-text) !important; /* Keycloak's own rule has it too */
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 
+/* The card */
 .pf-v5-c-login__main {
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--shop-border);
   border-radius: 8px;
+  box-shadow: none;
 }
 
 .pf-v5-c-login__main-header {
   border-top: 0;
+  padding: 24px 24px 20px;
 }
 
-.pf-v5-c-button.pf-m-primary {
-  background-color: #171717;
+#kc-page-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 28px;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 0 24px 24px;
+}
+
+.pf-v5-c-login__main-footer {
+  padding: 0;
+}
+
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 16px;
+}
+
+/* Every field is required, so there is nothing to mark */
+.subtitle,
+.pf-v5-c-form__label-required {
+  display: none;
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Fields. Keycloak draws their lines with ::before and ::after, and the eye button beside the password. */
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::before,
+.pf-v5-c-button.pf-m-control::after {
+  display: none;
+}
+
+.pf-v5-c-form-control {
+  background: none;
+}
+
+.pf-v5-c-form-control > input {
+  background: #fff;
+  border: 1px solid var(--shop-border);
   border-radius: 6px;
+  color: var(--shop-text);
+  font-size: 14px;
+  height: 40px;
+  outline: 0;
+  padding: 0 12px;
+}
+
+.pf-v5-c-form-control > input:focus-visible {
+  border-color: var(--shop-ring);
+  box-shadow: 0 0 0 3px rgb(161 161 161 / 50%);
+}
+
+.pf-v5-c-form-control > input[aria-invalid="true"] {
+  border-color: var(--shop-error);
+}
+
+.pf-v5-c-form-control > input[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px rgb(231 0 11 / 20%);
+}
+
+.pf-v5-c-form-control__utilities {
+  display: none; /* the text under the field says what is wrong */
+}
+
+.pf-v5-c-input-group {
+  position: relative;
+}
+
+.pf-v5-c-input-group input {
+  padding-right: 44px;
+}
+
+.pf-v5-c-input-group__item:not(.pf-m-fill) {
+  inset: 0 0 0 auto;
+  position: absolute;
+  z-index: 1;
+}
+
+.pf-v5-c-button.pf-m-control {
+  background: none;
+  border-radius: 6px;
+  color: var(--shop-muted);
+  font-size: 14px;
+  width: 40px;
+}
+
+.pf-v5-c-button.pf-m-control:hover {
+  color: var(--shop-text);
+}
+
+.pf-v5-c-form__helper-text {
+  margin-top: 0;
+}
+
+.kc-feedback-text {
+  color: var(--shop-error);
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  margin-top: 6px;
+}
+
+/* Buttons and links */
+.pf-v5-c-button.pf-m-primary {
+  background: var(--shop-primary);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  height: 44px;
+  padding: 0 16px;
 }
 
 .pf-v5-c-button.pf-m-primary:hover {
-  background-color: #404040;
+  background: rgb(23 23 23 / 80%);
+}
+
+.pf-v5-c-button:focus-visible,
+.login-pf a:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid rgb(161 161 161 / 50%);
+}
+
+.pf-v5-c-login__main-footer-band {
+  border: 0;
+  color: var(--shop-muted);
+  font-size: 14px;
+  padding: 0;
+  text-align: center;
 }
 
 .login-pf a {
-  color: #171717;
+  color: var(--shop-text);
+  font-size: 14px;
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* In the shop's login dialog, which is narrower than this, and on phones: only the form. */
@@ -45,6 +214,11 @@
 
   .pf-v5-c-login {
     min-height: 0;
+    padding: 0;
+  }
+
+  .pf-v5-c-login__container {
+    padding: 0;
   }
 
   #kc-header {
@@ -53,7 +227,6 @@
 
   .pf-v5-c-login__main {
     border: 0;
-    box-shadow: none;
     margin: 0;
   }
 }

@@ -2,6 +2,9 @@
   "realm": "vibe-shop",
   "enabled": true,
   "loginTheme": "vibe-shop",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["tr"],
+  "defaultLocale": "tr",
   "registrationAllowed": true,
   "loginWithEmailAllowed": false,
   "resetPasswordAllowed": false,
@@ -89,7 +92,7 @@
         "providerId": "declarative-user-profile",
         "config": {
           "kc.user.profile.config": [
-            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 30}, \"pattern\": {\"pattern\": \"^[a-z0-9_-]+$\", \"error-message\": \"Use only a-z, 0-9, - and _\"}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"email\": {}}}]}"
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false, \"validations\": {\"length\": {\"min\": 3, \"max\": 30}, \"pattern\": {\"pattern\": \"^[a-z0-9_-]+$\", \"error-message\": \"usernameCharacters\"}}}, {\"name\": \"email\", \"displayName\": \"${email}\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false, \"validations\": {\"email\": {}}}]}"
           ]
         }
       }
