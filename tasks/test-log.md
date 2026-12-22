@@ -1007,3 +1007,10 @@ Ayrı Compose projesi, curl:
 - V10 sürümünde sipariş ve sepet oluşturuldu, yeni sürüme geçildi: siparişler, sepet ve ürünler aynı, ürünler kategorisiz. Foreign key ve indeks eski tabloya da eklendi.
 - `api.http`'deki 45 isteğin 45'i başlığında yazan kodu verdi: kategori verme, yazmadan değiştirme, `null` ile çıkarma, dolu kategoriyi silme `409`, olmayan kategori `404`.
 - Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 41: örnek kategoriler ve eski veri
+
+**Go testleri, `-race`:** hepsi geçti; kod yazılmadan önce 12 test başarısızdı (biri yeni, diğerleri örnek ürünlerin artık kategorili olmasını bekler).
+
+- Boş veritabanı: Giyim, Mutfak ve Kırtasiye, örnek ürünlere bağlı olarak gelir.
+- V10'dan geçirilmiş mağaza yeniden açıldı: kategori listesi `[]`, ürünler kategorisiz, örnek eklenmedi.

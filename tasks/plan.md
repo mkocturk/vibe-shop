@@ -82,7 +82,7 @@ Kurallar `SPEC.md`'nin V11 bölümünde, görevler `todo.md`'de. Sürüm bitince
 - `categories`: `id`, `name`, `name_key`. `name_key`, adın Türkçe kurala göre küçük harflisidir (Go'da `unicode.TurkishCase`) ve benzersizdir. PostgreSQL'in `lower()`'ı kullanılmaz: sonucu sunucunun dil ayarına bağlıdır, `İ` ve `I` için yanlış olabilir. Aynı anda gelen iki eklemeyi bu benzersizlik ayırır (`23505` → `409`).
 - `products.category_id` boş olabilir ve foreign key'dir. Dolu kategoriyi silmeyi ve olmayan kategoriye ürün bağlamayı veritabanı reddeder (`23503`), store bunu `409` ya da `404`'e çevirir. Önceden bakıp sonra yazmak aynı anda gelen isteklerde yanılırdı; ayrıca kilit gerekmez.
 - Sütun, foreign key'e ek olarak indekslidir: kategori silinirken ürünler ona göre aranır.
-- Örnek kategoriler `ON CONFLICT DO NOTHING` ile eklenir ve adlarıyla okunur. Bütün ürünleri silinmiş ama kategorileri duran bir mağaza yeniden açılınca örnekler geri gelir; düz ekleme aynı ad yüzünden sunucuyu açılamaz hale getirirdi.
+- Örnek kategoriler önce adlarıyla aranır, yalnızca yoksa eklenir. Bütün ürünleri silinmiş ama kategorileri duran bir mağaza yeniden açılınca örnekler geri gelir; düz ekleme aynı ad yüzünden sunucuyu açılamaz hale getirirdi.
 
 ### API
 - Gövdedeki `category_id` `json.RawMessage` ile okunur: alanın hiç yazılmaması ile `null` yazılması ancak böyle ayrılır.

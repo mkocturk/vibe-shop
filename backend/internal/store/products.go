@@ -111,12 +111,33 @@ func Open(dsn string) error {
 		return err
 	}
 	if count == 0 {
-		samples := []Product{{Name: "Tişört", Price: 19999, Stock: 100}, {Name: "Kupa", Price: 8990, Stock: 100}, {Name: "Defter", Price: 4500, Stock: 100}}
-		if err := conn.Create(&samples).Error; err != nil {
+		if err := conn.Transaction(addSamples); err != nil {
 			return err
 		}
 	}
 	db = conn
+	return nil
+}
+
+// addSamples adds three products, each in a category. The categories may still be there from before.
+func addSamples(tx *gorm.DB) error {
+	for _, sample := range []struct {
+		category string
+		product  Product
+	}{
+		{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}},
+		{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}},
+		{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}},
+	} {
+		var category Category
+		if err := tx.Where(Category{NameKey: nameKey(sample.category)}).Attrs(Category{Name: sample.category}).FirstOrCreate(&category).Error; err != nil {
+			return err
+		}
+		sample.product.CategoryID = &category.ID
+		if err := tx.Create(&sample.product).Error; err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

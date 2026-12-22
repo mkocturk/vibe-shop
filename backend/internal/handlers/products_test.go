@@ -54,9 +54,9 @@ func sameProducts(a, b []store.Product) bool {
 }
 
 var wantProducts = []store.Product{
-	{ID: 1, Name: "Tişört", Price: 19999, Stock: 100, PriceText: "199,99 TL", InStock: true},
-	{ID: 2, Name: "Kupa", Price: 8990, Stock: 100, PriceText: "89,90 TL", InStock: true},
-	{ID: 3, Name: "Defter", Price: 4500, Stock: 100, PriceText: "45,00 TL", InStock: true},
+	{ID: 1, Name: "Tişört", Price: 19999, Stock: 100, PriceText: "199,99 TL", InStock: true, Category: &store.Category{ID: 1, Name: "Giyim"}},
+	{ID: 2, Name: "Kupa", Price: 8990, Stock: 100, PriceText: "89,90 TL", InStock: true, Category: &store.Category{ID: 2, Name: "Mutfak"}},
+	{ID: 3, Name: "Defter", Price: 4500, Stock: 100, PriceText: "45,00 TL", InStock: true, Category: &store.Category{ID: 3, Name: "Kırtasiye"}},
 }
 
 // publicJSON is what everyone but an admin gets for v: no stock count.
@@ -120,7 +120,7 @@ func TestProductGETReturnsProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":null}` + "\n"; rec.Body.String() != want {
+	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":{"id":1,"name":"Giyim"}}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -401,6 +401,29 @@ func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 }
 
 // putProduct, as the admin, sends PUT /api/products/{id} with the given body and returns the response.
+func TestOpenAddsTheSampleCategoriesOnce(t *testing.T) {
+	dsn := useNewDatabase(t, "sample_categories")
+	reopen(t, dsn)
+	want := `[{"id":1,"name":"Giyim"},{"id":2,"name":"Mutfak"},{"id":3,"name":"Kırtasiye"}]`
+	if got := listCategories(t); got != want {
+		t.Errorf("new database: categories = %s, want %s", got, want)
+	}
+
+	// All products are gone, but the categories are still there, one of them written differently.
+	execSQLIn(t, dsn, "DELETE FROM products")
+	if _, err := store.RenameCategory(3, "KIRTASİYE"); err != nil {
+		t.Fatal(err)
+	}
+	reopen(t, dsn)
+	if got, want := listCategories(t), strings.Replace(want, "Kırtasiye", "KIRTASİYE", 1); got != want {
+		t.Errorf("opened again: categories = %s, want %s", got, want)
+	}
+	got, err := store.Products()
+	if err != nil || len(got) != 3 || got[2].Category == nil || got[2].Category.ID != 3 {
+		t.Errorf("opened again: products = %+v, %v, want the samples in the old categories", got, err)
+	}
+}
+
 func putProduct(id, body string) *httptest.ResponseRecorder {
 	return sendAs(adminToken(), http.MethodPut, "/api/products/"+id, body)
 }

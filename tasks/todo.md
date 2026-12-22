@@ -13,7 +13,7 @@ Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Aynı anda: silinen kategoriye ürün eklenirse ya ekleme ya silme başarısız olur, sahipsiz ürün kalmaz.
   - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `api.http`
   - Dene: curl ile kategori ver, `category_id` yazmadan fiyat değiştir (kategori kalsın), `null` yaz (çıksın).
-- [ ] **Görev 41: örnek kategoriler ve eski veri** (40'tan sonra)
+- [x] **Görev 41: örnek kategoriler ve eski veri** (40'tan sonra)
   - Hiç ürün yokken Giyim, Mutfak ve Kırtasiye örneklerle gelir. V10 verisi değişmeden açılır.
   - Dosyalar: `store/products.go`, `products_test.go`
   - Dene: V10 sürümünü ayrı bir projede aç, sipariş ver, yeni sürüme geç: ürünler, sepet ve sipariş aynı kalsın.
