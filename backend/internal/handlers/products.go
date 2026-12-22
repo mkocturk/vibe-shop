@@ -8,19 +8,30 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// ListProducts returns every product as a JSON array. An admin also gets the stock counts.
+// ListProducts returns one page of the products, of one category if the URL has a category_id. An admin also gets the stock counts.
 func ListProducts(w http.ResponseWriter, r *http.Request) {
 	user, ok := readOptionalUser(w, r)
 	if !ok {
 		return
 	}
-	products, err := store.Products()
+	page, ok := readQueryNumber(w, r, "page")
+	if !ok {
+		return
+	}
+	if page == nil {
+		page = new(1)
+	}
+	categoryID, ok := readQueryNumber(w, r, "category_id")
+	if !ok {
+		return
+	}
+	list, err := store.Products(categoryID, *page)
 	if user.IsAdmin {
-		for i := range products {
-			products[i] = products[i].WithStock()
+		for i := range list.Items {
+			list.Items[i] = list.Items[i].WithStock()
 		}
 	}
-	respond(w, http.StatusOK, products, err)
+	respond(w, http.StatusOK, list, err)
 }
 
 // GetProduct returns the product whose id is in the URL. An admin also gets the stock count.

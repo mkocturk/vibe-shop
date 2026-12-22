@@ -68,7 +68,7 @@ var productChanges = []struct{ method, path, body string }{
 
 func checkProductsUnchanged(t *testing.T) {
 	t.Helper()
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
@@ -203,24 +203,20 @@ func TestDatabaseErrorIsLoggedWithoutTheToken(t *testing.T) {
 	}
 }
 
-// adminJSON is what an admin gets for these products: the stock count too.
-func adminJSON(t *testing.T, products ...store.Product) string {
-	t.Helper()
+// withStock returns the products as an admin sees them.
+func withStock(products []store.Product) []store.Product {
 	products = slices.Clone(products) // the caller's slice may be wantProducts
 	for i := range products {
 		products[i] = products[i].WithStock()
 	}
-	if len(products) == 1 {
-		return publicJSON(t, products[0])
-	}
-	return publicJSON(t, products)
+	return products
 }
 
 func TestProductReadsShowStockOnlyToAdmin(t *testing.T) {
 	for _, tt := range []struct{ name, token, list, one string }{
-		{"admin", adminToken(), adminJSON(t, wantProducts...), adminJSON(t, wantProducts[1])},
-		{"customer", tokenFor("a-customer"), publicJSON(t, wantProducts), publicJSON(t, wantProducts[1])},
-		{"no token", "", publicJSON(t, wantProducts), publicJSON(t, wantProducts[1])},
+		{"admin", adminToken(), publicJSON(t, pageOf(withStock(wantProducts))), publicJSON(t, wantProducts[1].WithStock())},
+		{"customer", tokenFor("a-customer"), publicJSON(t, pageOf(wantProducts)), publicJSON(t, wantProducts[1])},
+		{"no token", "", publicJSON(t, pageOf(wantProducts)), publicJSON(t, wantProducts[1])},
 	} {
 		if rec := sendAs(tt.token, http.MethodGet, "/api/products", ""); rec.Code != http.StatusOK || rec.Body.String() != tt.list {
 			t.Errorf("list as %s: %d %q, want %d %q", tt.name, rec.Code, rec.Body, http.StatusOK, tt.list)
@@ -229,8 +225,8 @@ func TestProductReadsShowStockOnlyToAdmin(t *testing.T) {
 			t.Errorf("product as %s: %d %q, want %d %q", tt.name, rec.Code, rec.Body, http.StatusOK, tt.one)
 		}
 	}
-	if !strings.Contains(adminJSON(t, wantProducts[1]), `"stock":100`) {
-		t.Errorf("admin JSON %q has no stock count", adminJSON(t, wantProducts[1]))
+	if got := publicJSON(t, wantProducts[1].WithStock()); !strings.Contains(got, `"stock":100`) {
+		t.Errorf("admin JSON %q has no stock count", got)
 	}
 }
 

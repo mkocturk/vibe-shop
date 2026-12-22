@@ -73,8 +73,8 @@ func TestCategoryIsAddedRenamedAndDeleted(t *testing.T) {
 	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != renamed {
 		t.Errorf("rename: %d %s, want 200 %s", rec.Code, got, renamed)
 	}
-	// By number, not by name, and with nothing but these two fields.
-	want := renamed + `,{"id":` + strconv.Itoa(second.ID) + `,"name":"Bahçe"}]`
+	// By number, not by name, and with nothing but these fields.
+	want := `{"id":` + id + `,"name":"Oyun","product_count":0},{"id":` + strconv.Itoa(second.ID) + `,"name":"Bahçe","product_count":0}]`
 	if got := listCategories(t); !strings.HasSuffix(got, want) {
 		t.Errorf("categories = %s, want them to end with %s", got, want)
 	}

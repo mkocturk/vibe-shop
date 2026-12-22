@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, text, tisort } from '@/test/helpers'
+import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, page, text, tisort } from '@/test/helpers'
 
 const GET = 'GET /api/products/1'
 const ADD = 'POST /api/cart/items'
@@ -15,7 +15,7 @@ const addButton = () => screen.findByRole('button', { name: 'Sepete ekle' })
 const quantity = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Adet' })
 
 test('shows the product, and is opened from the list', async () => {
-  fakeApi({ 'GET /api/products': json([tisort]), [GET]: json(tisort) })
+  fakeApi({ 'GET /api/products': json(page(tisort)), [GET]: json(tisort) })
   open('/')
   await userEvent.click(await screen.findByRole('link', { name: 'Tişört' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Tişört' })).toBeVisible()
@@ -91,7 +91,7 @@ test('adds the chosen quantity and shows the new count in the menu', async () =>
 })
 
 test('the button in the list adds one', async () => {
-  const fetch = fakeApi({ 'GET /api/products': json([tisort]), [CART]: json(cart()), [ADD]: json(cart(item(tisort, 1))) })
+  const fetch = fakeApi({ 'GET /api/products': json(page(tisort)), [CART]: json(cart()), [ADD]: json(cart(item(tisort, 1))) })
   open('/', fakeAuth(ayse))
   await userEvent.click(await addButton())
   expect(await screen.findByText('Sepete eklendi')).toBeVisible()

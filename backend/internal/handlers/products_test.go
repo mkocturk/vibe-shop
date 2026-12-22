@@ -59,6 +59,20 @@ var wantProducts = []store.Product{
 	{ID: 3, Name: "Defter", Price: 4500, Stock: 100, PriceText: "45,00 TL", InStock: true, Category: &store.Category{ID: 3, Name: "Kırtasiye"}},
 }
 
+// allProducts returns the products of the shop, the oldest first. The tests that use it have at most one page.
+func allProducts() ([]store.Product, error) {
+	list, err := store.Products(nil, 1)
+	slices.Reverse(list.Items)
+	return list.Items, err
+}
+
+// pageOf is the answer to a list request when these, the oldest first, are all the products.
+func pageOf(products []store.Product) store.ProductPage {
+	products = slices.Clone(products)
+	slices.Reverse(products)
+	return store.ProductPage{Items: products, Total: int64(len(products)), Page: 1, PageCount: 1}
+}
+
 // publicJSON is what everyone but an admin gets for v: no stock count.
 func publicJSON(t *testing.T, v any) string {
 	t.Helper()
@@ -79,11 +93,7 @@ func TestProductsGETReturnsAllProducts(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	var got []store.Product
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("body %q is not a JSON product list: %v", rec.Body, err)
-	}
-	if want := publicJSON(t, wantProducts); rec.Body.String() != want {
+	if want := publicJSON(t, pageOf(wantProducts)); rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -101,7 +111,7 @@ func TestOpenTwiceKeepsThreeProducts(t *testing.T) {
 	if err := store.Open(testDSN); err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.Products()
+	got, err := allProducts()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +297,7 @@ func TestProductPOSTErrorsAddNothing(t *testing.T) {
 			t.Errorf("%.60q: status = %d, want %d", body, rec.Code, http.StatusBadRequest)
 		}
 	}
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
@@ -336,7 +346,7 @@ func TestOpenGivesProductsFromV8AHundredInStock(t *testing.T) {
 	execSQLIn(t, dsn, "INSERT INTO products (name, price) VALUES ('Eski', 500)")
 	reopen(t, dsn)
 
-	got, err := store.Products()
+	got, err := allProducts()
 	want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 100, PriceText: "5,00 TL", InStock: true}}
 	if err != nil || !sameProducts(got, want) {
 		t.Errorf("products = %v, %v, want %v", got, err, want)
@@ -356,7 +366,7 @@ func TestOpenAddsCategoriesToProductsFromV10(t *testing.T) {
 	execSQLIn(t, dsn, "INSERT INTO products (name, price, stock) VALUES ('Eski', 500, 7)")
 	reopen(t, dsn)
 
-	got, err := store.Products()
+	got, err := allProducts()
 	if want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 7, PriceText: "5,00 TL", InStock: true}}; err != nil || !sameProducts(got, want) {
 		t.Errorf("products = %v, %v, want %v", got, err, want)
 	}
@@ -382,19 +392,19 @@ func TestOpenAddsIndexesToAnOldDatabase(t *testing.T) {
 func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	dsn := useNewDatabase(t, "samples")
 	reopen(t, dsn)
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("new database: products = %v, %v, want %v", got, err, wantProducts)
 	}
 
 	execSQLIn(t, dsn, "DELETE FROM products WHERE id = 2")
 	reopen(t, dsn)
-	if got, err := store.Products(); err != nil || !sameProducts(got, []store.Product{wantProducts[0], wantProducts[2]}) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, []store.Product{wantProducts[0], wantProducts[2]}) {
 		t.Errorf("after deleting one: products = %v, %v", got, err)
 	}
 
 	execSQLIn(t, dsn, "DELETE FROM products")
 	reopen(t, dsn)
-	got, err := store.Products()
+	got, err := allProducts()
 	if err != nil || len(got) != 3 || got[0].ID <= 3 || got[0].Name != "Tişört" || got[1].Name != "Kupa" || got[2].Name != "Defter" {
 		t.Errorf("after deleting all: products = %v, %v, want the three samples with new numbers", got, err)
 	}
@@ -404,7 +414,7 @@ func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 func TestOpenAddsTheSampleCategoriesOnce(t *testing.T) {
 	dsn := useNewDatabase(t, "sample_categories")
 	reopen(t, dsn)
-	want := `[{"id":1,"name":"Giyim"},{"id":2,"name":"Mutfak"},{"id":3,"name":"Kırtasiye"}]`
+	want := `[{"id":1,"name":"Giyim","product_count":1},{"id":2,"name":"Mutfak","product_count":1},{"id":3,"name":"Kırtasiye","product_count":1}]`
 	if got := listCategories(t); got != want {
 		t.Errorf("new database: categories = %s, want %s", got, want)
 	}
@@ -418,7 +428,7 @@ func TestOpenAddsTheSampleCategoriesOnce(t *testing.T) {
 	if got, want := listCategories(t), strings.Replace(want, "Kırtasiye", "KIRTASİYE", 1); got != want {
 		t.Errorf("opened again: categories = %s, want %s", got, want)
 	}
-	got, err := store.Products()
+	got, err := allProducts()
 	if err != nil || len(got) != 3 || got[2].Category == nil || got[2].Category.ID != 3 {
 		t.Errorf("opened again: products = %+v, %v, want the samples in the old categories", got, err)
 	}
@@ -444,7 +454,7 @@ func TestProductPUTChangesOnlyThatProduct(t *testing.T) {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 	wantAll := append(slices.Clone(wantProducts), store.Product{ID: product.ID, Name: "Dolma Kalem", Price: 2500, Stock: 0, PriceText: "25,00 TL", InStock: false})
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantAll) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantAll) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantAll)
 	}
 }
@@ -483,7 +493,7 @@ func TestProductPUTErrorsChangeNothing(t *testing.T) {
 			t.Errorf("id %s: %d %q, want %d %q", id, rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
 		}
 	}
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }
@@ -507,7 +517,7 @@ func TestProductDELETERemovesProduct(t *testing.T) {
 	if rec := sendProduct(http.MethodDelete, id); rec.Code != http.StatusNotFound || rec.Body.String() != "product not found\n" {
 		t.Errorf("deleting again: %d %q, want %d %q", rec.Code, rec.Body, http.StatusNotFound, "product not found\n")
 	}
-	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
+	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }

@@ -11,6 +11,9 @@ export type Product = {
   category: Category | null
 }
 
+/** One page of a product list. total and page_count are about the whole list. */
+export type ProductPage = { items: Product[]; total: number; page: number; page_count: number }
+
 export type CartItem = {
   product_id: number
   name: string
@@ -76,7 +79,7 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
   return response.json()
 }
 
-export const listProducts = () => request<Product[]>('GET', '/api/products')
+export const listProducts = () => request<ProductPage>('GET', '/api/products')
 export const getProduct = (id: string) => request<Product>('GET', `/api/products/${id}`)
 
 // The requests that change the cart answer with the cart as it is after the change.

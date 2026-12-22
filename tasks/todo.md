@@ -3,7 +3,7 @@
 ## V12 · Arama ve sayfalama
 Kurallar `SPEC.md`'nin V12 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 44: sayfalı ürün listesi (API)**
+- [x] **Görev 44: sayfalı ürün listesi (API)**
   - `GET /api/products`: `items`, `total`, `page`, `page_count`; `page` ve `category_id`; en yeni başta. `GET /api/categories`'e `product_count`.
   - Site bozulmasın diye aynı görevde `items`'ı okur; sayfa düğmeleri Görev 46'da gelir, o zamana kadar yalnızca ilk 12 ürün görünür.
   - Dosyalar: `store/products.go`, `store/categories.go`, `handlers/products.go`, testleri, `src/lib/api.ts`, `src/pages/Products.tsx`, `src/test/helpers.tsx`, `api.http`

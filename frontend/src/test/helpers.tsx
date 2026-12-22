@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from '@/App'
-import type { Cart, CartItem, Product } from '@/lib/api'
+import type { Cart, CartItem, Product, ProductPage } from '@/lib/api'
 import type { Auth, AuthState } from '@/lib/auth'
 
 export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true, category: null }
@@ -21,12 +21,15 @@ export const item = (product: Product, quantity: number): CartItem => ({
 
 export const cart = (...items: CartItem[]): Cart => ({ items, total: 1, total_text: 'toplam' })
 
+/** The answer to a list request when these are all the products. */
+export const page = (...items: Product[]): ProductPage => ({ items, total: items.length, page: 1, page_count: items.length > 0 ? 1 : 0 })
+
 export const json = (body: unknown, status = 200) => () =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 
 export const text = (body: string, status: number) => () => Promise.resolve(new Response(body + '\n', { status }))
 
-/** Answers API requests from the given table, for example { 'GET /api/products': json([]) }. */
+/** Answers API requests from the given table, for example { 'GET /api/products': json(page()) }. */
 export function fakeApi(answers: Record<string, () => Promise<Response>>) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     const request = `${init?.method ?? 'GET'} ${url}`

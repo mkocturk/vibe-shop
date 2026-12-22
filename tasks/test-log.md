@@ -1030,3 +1030,19 @@ Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenile
 
 ### V11 son kontrol
 Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 73 Vitest testi, lint, build: hepsi temiz. `api.http`'deki 45 isteğin 45'i beklenen kodu verdi, README'deki kategori komutları çalıştı, log'larda token ve parola yok. V10 verisiyle açılış Görev 40 ve 41'de denendi.
+
+## 2026-12-23 · Görev 44: sayfalı ürün listesi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni testin 3'ü kod yazılmadan başarısızdı, dördüncüsü (stok adedini yalnızca yönetici görür) var olan kuralı korur. `gofmt`, `go vet`, build temiz. 0, 1, 12, 13, 24 ve 25 ürünle sayfalar sayılır. **Vitest:** 73 test, lint ve build temiz.
+
+Ayrı Compose projesi, 28 ürün:
+
+| İstek | Sonuç |
+|---|---|
+| `page` yok / `2` / `3` | 12, 12 ve 4 ürün; en yeni başta, tekrar yok; `total` 28, `page_count` 3 |
+| `page=99` | `200`, `items` `[]`, `total` 28 |
+| `page=0` | `400` |
+| `category_id=1` / `999` | 1 ürün / `404` |
+| `GET /api/categories` | `product_count` doğru, boş olanlar `0` |
+
+`api.http`'deki 49 isteğin 49'u beklenen kodu verdi. Site ilk 12 ürünü gösterir; sayfa düğmeleri Görev 46'da. Log'larda token ve parola yok.

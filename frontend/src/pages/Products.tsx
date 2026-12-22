@@ -33,7 +33,7 @@ function CategoryLink({ to, current, children }: { to: string; current: boolean;
 export function Products() {
   const products = useLoad(listProducts)
   const [params] = useSearchParams()
-  const all = products.state === 'ready' ? products.data : []
+  const all = products.state === 'ready' ? products.data.items : []
   const categories = categoriesOf(all)
   // An unknown number in the address shows every product.
   const chosen = categories.find((category) => String(category.id) === params.get('kategori'))
