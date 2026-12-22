@@ -30,10 +30,10 @@ Kurallar `SPEC.md`'nin V11 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:**
-- [ ] Go testleri: yukarıdaki her satır; aynı adı aynı anda ekleyen iki istekten biri geçer; ürün eklenirken silinen kategori ürünü sahipsiz bırakmaz.
-- [ ] V10 veritabanı veri kaybetmeden açılır, ürünler kategorisizdir.
-- [ ] Vitest: düğmeler, seçim, adresten açılış, olmayan kategori, kategorisiz ürün.
-- [ ] Uçtan uca test bir kategori seçer. Önceki bütün testler ve `api.http` istekleri çalışmaya devam eder.
+- [x] Go testleri: yukarıdaki her satır; aynı adı aynı anda ekleyen iki istekten biri geçer; ürün eklenirken silinen kategori ürünü sahipsiz bırakmaz.
+- [x] V10 veritabanı veri kaybetmeden açılır, ürünler kategorisizdir.
+- [x] Vitest: düğmeler, seçim, adresten açılış, olmayan kategori, kategorisiz ürün.
+- [x] Uçtan uca test bir kategori seçer. Önceki bütün testler ve `api.http` istekleri çalışmaya devam eder.
 
 Sonra kullanıcı onayı, ardından `main` için PR.
 

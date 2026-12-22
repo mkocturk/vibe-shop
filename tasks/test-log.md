@@ -1027,3 +1027,6 @@ Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenile
 ## 2026-12-23 · Görev 43: uçtan uca test ve belgeler
 
 `npm run e2e` art arda 3 kez geçti (37-42 saniye). Alışveriş artık `Giyim` düğmesiyle başlar; adres `/?kategori=1` olur ve yalnızca Tişört görünür. Geride konteyner ya da volume kalmadı.
+
+### V11 son kontrol
+Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 73 Vitest testi, lint, build: hepsi temiz. `api.http`'deki 45 isteğin 45'i beklenen kodu verdi, README'deki kategori komutları çalıştı, log'larda token ve parola yok. V10 verisiyle açılış Görev 40 ve 41'de denendi.
