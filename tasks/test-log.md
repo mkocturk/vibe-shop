@@ -1063,3 +1063,9 @@ Ayrı Compose projesi, 10.003 ürün, her istek 30 kez, HTTP dahil:
 | Arama ve kategori | 6,8 ms | 7,9 ms |
 
 Plandaki 200 ms sınırının çok altında, indeks eklenmedi. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 46: sayfa düğmeleri ve sunucudan süzme (site)
+
+**Vitest:** 96 test geçti. Kategori ve sayfa testleri kod yazılmadan önce çalıştırıldı, 19'u başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, 29 ürün, Chromium ve Firefox: `Sonraki` ve numarayla gezme, yenileme, geri ve ileri, kategoriyle birlikte sayfa, ürün sayfasından geri dönüş. Sayfa değişince listenin başına çıkılır. `sayfa=99` son sayfayı (adres `sayfa=3` olur), `sayfa=abc` ilkini, boş ve olmayan kategori hepsini gösterir. `GET /api/categories` `500` verirken ürünler ve sayfalar çalışır, yalnızca kategori düğmeleri çıkmaz.

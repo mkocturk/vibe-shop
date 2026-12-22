@@ -29,11 +29,11 @@ export const json = (body: unknown, status = 200) => () =>
 
 export const text = (body: string, status: number) => () => Promise.resolve(new Response(body + '\n', { status }))
 
-/** Answers API requests from the given table, for example { 'GET /api/products': json(page()) }. */
+/** Answers API requests from the given table, for example { 'GET /api/products': json(page()) }.. There are no categories unless the table has them. */
 export function fakeApi(answers: Record<string, () => Promise<Response>>) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     const request = `${init?.method ?? 'GET'} ${url}`
-    const answer = answers[request]
+    const answer = answers[request] ?? (request === 'GET /api/categories' ? json([]) : undefined)
     return answer ? answer() : Promise.reject(new Error(`unexpected request: ${request}`))
   })
   vi.stubGlobal('fetch', fetch)
