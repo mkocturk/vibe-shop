@@ -800,3 +800,20 @@ Gerçek Keycloak ile, ayrı Compose projesinde, boş veritabanında:
 | Token'sız istek | `401` |
 | `DELETE /api/orders` | `405` |
 | Log | Token ve parola yok |
+
+## 2026-12-23 · Görev 31: arayüz iskeleti ve ürün listesi
+
+**Vitest:** 8 testin 8'i geçti; kod yazılmadan önce başarısızdı. Lint ve `npm run build` temiz.
+
+`npm run dev`, gerçek API ve PostgreSQL ile, Chromium'da:
+
+| Deneme | Sonuç |
+|---|---|
+| Ana sayfa, tasarım 1 ile yan yana | Yerleşim, renkler, rozetler ve butonlar uyuyor; `₺` yerine `TL`, arama kutusu yok |
+| Stoku 0 olan Defter | `Tükendi`, pasif `Stokta yok` |
+| Fotoğrafı olmayan ürün, 80 karakterlik ad, 1.000.000,00 TL | Yer tutucu görünür, kart bozulmaz |
+| API kapalı | `Bir şeyler ters gitti, tekrar dene` |
+| `/yok` | `Sayfa bulunamadı` |
+| Tarayıcı konsolu | Hata ve uyarı yok |
+
+`Sepete ekle` bu görevde yalnızca görünür, Görev 34'te çalışır.

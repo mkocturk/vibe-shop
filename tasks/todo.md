@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Token yoksa `401`, anahtar yokken `503`.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, testleri, `api.http`
   - Dene: iki müşteriyle sipariş ver, her biri yalnızca kendininkini görsün.
-- [ ] **Görev 31: iskelet ve ürün listesi**
+- [x] **Görev 31: iskelet ve ürün listesi**
   - `frontend/`: Vite, TypeScript, Tailwind, shadcn/ui, Vitest. Üst menü ve tasarım 1'deki ana sayfa, gerçek API'den.
   - Stokta ve tükendi kartları, fotoğraf ya da yer tutucu, yükleniyor, boş ve hata durumu. Bilinmeyen adres bulunamadı sayfasını açar.
   - `CLAUDE.md`: `frontend/` izni, komutları ve izinli kütüphaneleri.

@@ -1,0 +1,33 @@
+import { render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { vi } from 'vitest'
+import App from '@/App'
+import type { Product } from '@/lib/api'
+
+export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true }
+export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false }
+export const kalem: Product = { id: 12, name: 'Kalem', price: 1500, price_text: '15,00 TL', in_stock: true }
+
+export const json = (body: unknown, status = 200) => () =>
+  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+
+export const text = (body: string, status: number) => () => Promise.resolve(new Response(body + '\n', { status }))
+
+/** Answers API requests from the given table, for example { 'GET /api/products': json([]) }. */
+export function fakeApi(answers: Record<string, () => Promise<Response>>) {
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    const request = `${init?.method ?? 'GET'} ${url}`
+    const answer = answers[request]
+    return answer ? answer() : Promise.reject(new Error(`unexpected request: ${request}`))
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+export function open(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}

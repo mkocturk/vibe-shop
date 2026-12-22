@@ -1,0 +1,24 @@
+import { CircleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+
+/** Shown in place of a list that has nothing in it. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed bg-card px-6 py-16 text-center text-muted-foreground">
+      {children}
+    </div>
+  )
+}
+
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-4 rounded-lg border bg-card px-6 py-16 text-center">
+      <CircleAlert aria-hidden className="size-6 text-destructive" />
+      <p>Bir şeyler ters gitti, tekrar dene</p>
+      <Button variant="outline" size="lg" onClick={onRetry}>
+        Tekrar dene
+      </Button>
+    </div>
+  )
+}
