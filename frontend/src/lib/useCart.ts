@@ -4,8 +4,14 @@ import type { Cart } from '@/lib/api'
 type CartContextValue = {
   /** Undefined until it is read, and while nobody is logged in. */
   cart: Cart | undefined
-  /** Fails with the error of the API, see errorText. */
+  /** The cart could not be read. reload tries again. */
+  failed: boolean
+  reload: () => Promise<void>
+  // These fail with the error of the API, see errorText.
   addItem: (productId: number, quantity: number) => Promise<void>
+  setQuantity: (productId: number, quantity: number) => Promise<void>
+  removeItem: (productId: number) => Promise<void>
+  order: () => Promise<void>
 }
 
 export const CartContext = createContext<CartContextValue | null>(null)

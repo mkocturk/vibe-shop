@@ -925,3 +925,59 @@ Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
 | `/urunler/999` | `Ürün bulunamadı` |
 
 Giriş penceresini kapatınca eklemeden vazgeçildiği Vitest'te denenir.
+
+## 2026-12-23 · Görev 35: sepet
+
+**Vitest:** 62 testin 62'si; yenilerin 15'i kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Yeni hesapta sepet | `Sepetin boş` |
+| `Artır`'a art arda 4 kez bas | Adet 5, tutar 62,50 TL |
+| Yönetici stoku 3'e indirir, 5 adetle sipariş ver | `Stok yetersiz`, satır işaretli, sepet aynı |
+| Adete 4 yaz, alandan çıkmadan `Siparişi ver`'e bas | Adet reddedilir, sipariş gitmez |
+| Adeti 3 yap, diğer ürünü çıkar, `Siparişi ver`'e çift tıkla | Tek sipariş, stok 0, menüde adet yok |
+
+## 2026-12-23 · Görev 36: siparişlerim
+
+**Vitest:** 67 testin 67'si; yenilerin 5'i kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Yeni hesapta `/siparisler` | `Henüz siparişin yok` |
+| İki sipariş ver | Her seferinde yenisi açık ve seçili; ikincinin toplamı 289,89 TL |
+| Eski siparişe bas, sayfayı yenile | Kalemleri görünür; yenileyince liste yine iki sipariş |
+
+Tarayıcı konsolunda hata, log'larda token ya da parola yok.
+
+## 2026-12-23 · Görev 36a: toparlama
+
+- Go testleri (`-race`) ve 67 arayüz testi, var olanlar değiştirilmeden geçer. İndeks testi koddan önce başarısızdı.
+- Siparişleri olan bir deneme veritabanı yeni sürümle açıldı: `idx_orders_user_id` ve `idx_cart_items_product_id` eklendi, sipariş sayısı aynı kaldı.
+- Alışveriş akışı Chromium'da yeniden denendi.
+
+## 2026-12-23 · Görev 37: uçtan uca test
+
+`npm run e2e` (gerçek API, veritabanı ve Keycloak; Chromium) art arda 3 kez geçti, her biri 37-40 saniye sürdü.
+
+- Akış: girişsiz 2 Tişört ekle, kayıt ol, sepette bir kez görünsün, sipariş ver, yenile, çıkış yap, `/siparisler` yeniden giriş istesin.
+- `localStorage`, `sessionStorage` ve bütün log'larda token yok; log'larda parola yok.
+- Bitince `vibe-shop-e2e` container'ı, volume'u ve image'ı kalmadı. Docker volume listesi öncekiyle aynı, açık olan mağaza çalışmaya devam etti.
+- İlk deneme başarısızdı: test, kayıt formu gelmeden giriş formunu dolduruyordu. Hata testteydi.
+
+## 2026-12-23 · Görev 38 ve V10 son kontrolü
+
+| Kontrol | Sonuç |
+|---|---|
+| Go testleri, `-race` | 79 testin 79'u; `gofmt` ve `go vet` temiz |
+| Temiz `git clone`, `make check-web` | 67 testin 67'si; lint ve build temiz |
+| Temiz `git clone`, `docker compose up --build` | Site açılır, kayıt ve giriş çalışır |
+| `api.http` | 33 isteğin 33'ü başlığında yazan kodu verir |
+| Uçtan uca test | Görev 37'de art arda 3 kez geçti; sonrasında yalnızca belgeler ve `Makefile` değişti |
+| Log'lar | Token ve parola yok |
+
+**Eski Keycloak verisi:** web istemcisi olmayan sürüm (`5fa6e95`) ayrı bir projede açıldı, sepete 2 Kupa eklendi, sonra yeni sürüme geçildi. Giriş sayfası önce `400` verdi; README'deki komuttan sonra eski hesapla giriş yapıldı ve sepet yerindeydi.

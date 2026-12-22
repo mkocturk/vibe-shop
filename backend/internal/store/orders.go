@@ -17,7 +17,7 @@ var (
 // Order is one row of the orders table. Only the id, the user and the time are stored; the amounts are filled in from its items.
 type Order struct {
 	ID        int        `json:"id" gorm:"primaryKey"`
-	UserID    int        `json:"-" gorm:"not null"`
+	UserID    int        `json:"-" gorm:"not null;index"`
 	User      User       `json:"-"`
 	CreatedAt time.Time  `json:"created_at" gorm:"not null"`
 	Items     []CartItem `json:"items" gorm:"-"`

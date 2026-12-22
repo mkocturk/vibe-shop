@@ -48,17 +48,17 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Girişsiz ekleme giriş penceresini açar, girişten sonra bir kez ekler.
   - Dosyalar: `src/pages/Product.tsx`, `src/lib/cart.tsx`, `src/lib/api.ts`, testleri
   - Dene: girişsiz 2 adet ekle, giriş yap, sepette 2 olsun; yenile, yine 2 olsun.
-- [ ] **Görev 35: sepet** (34'ten sonra)
+- [x] **Görev 35: sepet** (34'ten sonra)
   - Tasarım 3: adet değiştirme, çıkarma, toplam, `Siparişi ver`. Stok yetmezse uyarı ve işaretli satır, sepet değişmez.
   - Çift tıklama ikinci sipariş göndermez.
   - Dosyalar: `src/pages/Cart.tsx`, testleri
   - Dene: yönetici stoku sepetteki adetten aza indirir, sipariş uyarı verir; adet azaltılınca geçer.
-- [ ] **Görev 36: siparişlerim** (30 ve 35'ten sonra)
+- [x] **Görev 36: siparişlerim** (30 ve 35'ten sonra)
   - Tasarım 4: solda liste, sağda seçilen sipariş. Sipariş verince burası açılır ve yenisi seçilidir. Ödeme ve teslim durumu yok.
   - Dosyalar: `src/pages/Orders.tsx`, testleri
   - Dene: iki sipariş ver, aralarında geç; yeni hesapta boş mesajı çıksın.
 
-- [ ] **Görev 36a: toparlama** (36'dan sonra, 37'den önce; davranış değişmez)
+- [x] **Görev 36a: toparlama** (36'dan sonra, 37'den önce; davranış değişmez)
   - `orders.user_id` ve `cart_items.product_id` için indeks.
   - Backend'de ortak yardımcılar (`respond`, `readJSON`, `readPathID`) `carts.go`'dan ayrı bir dosyaya taşınır.
   - Arayüzde tekrar eden parçalar birleştirilir, `ComingSoon.tsx` silinir.
@@ -66,17 +66,24 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
 
 **Ara kontrol:** kullanıcı baştan sona alışveriş yapar, tasarımlarla karşılaştırır.
 
-- [ ] **Görev 37: uçtan uca test** (36'dan sonra)
+- [x] **Görev 37: uçtan uca test** (36'dan sonra)
   - Tek komut (`npm run e2e`) ayrı bir Compose projesi açar, SPEC'teki ana akışı Chromium'da dener, sonra yalnızca kendi açtığını siler.
   - `localStorage` ve `sessionStorage`'da token olmadığını da kontrol eder.
   - Dosyalar: `frontend/e2e/`, `frontend/playwright.config.ts`, `package.json`
   - Dene: art arda 3 kez geçsin; kullanıcının volume'ları değişmesin.
-- [ ] **Görev 38: belgeler** (37'den sonra)
+- [x] **Görev 38: belgeler** (37'den sonra)
   - `README.md`: site adresi, geliştirme adımları, eski Keycloak verisine istemci ekleme, sorun tablosu. `Makefile`: arayüz kontrolleri.
   - `SPEC.md`: V10 bölümü üstteki bölümlere işlenir; bitti listesi önce aşağıya taşınır. `plan.md`: kararlar kalıcı başlıklara taşınır.
   - Dene: README adımları temiz kopyada; `api.http`'deki her istek.
 
-**Son kontrol:** `SPEC.md`'deki V10 "bitti sayılması için" listesi tek tek, Go testleri `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:** aşağıdaki liste tek tek, Go testleri `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
+
+- [x] `GET /api/orders` için Go testleri: sıralama, boş liste, başkasının siparişi görünmez, `401`, `503`.
+- [x] Vitest: her sayfanın dolu, boş, yükleniyor ve hata durumu; `409` mesajı; tükenen üründe pasif buton.
+- [x] Playwright, gerçek API ve Keycloak ile: kayıt ol, girişsizken ürün ekle, dönünce sepette bir kez görünsün, sipariş ver, siparişlerde görünsün, sayfayı yenile, oturum sürsün, çıkış yap.
+- [x] Token `localStorage`'a, `sessionStorage`'a ve log'a yazılmaz.
+- [x] Temiz bir kopyada README'deki adımlarla `http://localhost:3000` açılır.
+- [x] Önceki Go testleri ve `api.http` istekleri çalışmaya devam eder.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

@@ -1,6 +1,19 @@
 import { CircleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+
+/** Grey boxes in place of what is still being loaded: one for each size. */
+export function Loading({ boxes, className }: { boxes: string[]; className?: string }) {
+  return (
+    <div role="status" aria-label="Yükleniyor" className={className}>
+      {boxes.map((size, i) => (
+        <Skeleton key={i} className={cn('bg-neutral-200/70', size)} />
+      ))}
+    </div>
+  )
+}
 
 /** Shown in place of a list that has nothing in it. */
 export function Empty({ children }: { children: ReactNode }) {

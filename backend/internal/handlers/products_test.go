@@ -337,6 +337,17 @@ func TestOpenGivesProductsFromV8AHundredInStock(t *testing.T) {
 	}
 }
 
+func TestOpenAddsIndexesToAnOldDatabase(t *testing.T) {
+	dsn := useNewDatabase(t, "indexes")
+	reopen(t, dsn)
+	for range 2 {
+		// Dropping an index that is not there fails. The first time makes the database an old one.
+		execSQLIn(t, dsn, "DROP INDEX idx_orders_user_id")
+		execSQLIn(t, dsn, "DROP INDEX idx_cart_items_product_id")
+		reopen(t, dsn)
+	}
+}
+
 func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	dsn := useNewDatabase(t, "samples")
 	reopen(t, dsn)

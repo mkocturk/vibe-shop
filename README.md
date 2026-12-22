@@ -1,10 +1,10 @@
 # vibe-shop
 
-Go ile yazılmış küçük bir e-ticaret API'si: ürünler, kullanıcılar, sepet ve sipariş.
+Küçük bir e-ticaret sitesi: ürünler, sepet ve sipariş. API'si Go, web arayüzü React ile yazıldı.
 
 ## Çalıştır
 
-Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Linux'ta Docker Engine ve Compose eklentisi). Go ya da PostgreSQL kurman gerekmez.
+Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Linux'ta Docker Engine ve Compose eklentisi). Go, Node ya da PostgreSQL kurman gerekmez.
 
 1. Docker'ı aç ve şunu çalıştır:
    ```
@@ -12,9 +12,10 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
    cd vibe-shop
    docker compose up --build
    ```
-2. `listening on :8080` yazısını görünce tarayıcıda aç: <http://localhost:8080/api/products>
+2. `listening on :8080` yazısını görünce siteyi aç: <http://localhost:3000>
+3. `Giriş yap`'a, sonra `Hesap oluştur`'a bas ve alışverişe başla. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 
-Üç ürün görüyorsan hazırsın. İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, API'den yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır.
+İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, siteden yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır; `Giriş yap` o zamana kadar pasiftir, sayfayı yenile.
 
 | Ne yapmak istiyorsun | Komut |
 |---|---|
@@ -24,11 +25,25 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 
 **V8'den önce de kullandıysan:** eski veritabanı yeni sürümle açılmaz. `git pull`'dan sonra bir kez `docker compose down -v` çalıştır (**bütün veriler silinir**), sonra `docker compose up --build`.
 
-## Giriş yap
+**V8 ya da V9'dan geliyorsan:** Keycloak'ın eski verisinde web istemcisi yoktur, giriş penceresinde hata çıkar. Ya her şeyi sıfırla ya da hesapları silmeden ekle: `docker compose up -d --build` ile aç, yarım dakika bekle ve kök klasörde bir kez çalıştır (Linux ve macOS):
+
+```
+docker compose exec keycloak bash -c '
+cd /tmp && export PATH=$PATH:/opt/keycloak/bin
+sed -e "s/\${WEB_PORT}/$WEB_PORT/" -e "/\"users\"/,/^  \],/d" /opt/keycloak/data/import/vibe-shop-realm.json > realm.json
+kcadm.sh config credentials --config login --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+kcadm.sh create partialImport --config login -r vibe-shop -s ifResourceExists=SKIP -o -f realm.json
+kcadm.sh update realms/vibe-shop --config login -s loginTheme=vibe-shop -s internationalizationEnabled=true -s "supportedLocales=[\"tr\"]" -s defaultLocale=tr
+rm login realm.json'
+```
+
+Çıktıda `vibe-shop-web` için `ADDED` görmelisin.
+
+## API'yi kullan
 
 Ürünleri herkes görür. Sepet ve sipariş için giriş yapmak, ürünleri değiştirmek için yönetici olmak gerekir. Hesapları ve parolaları [Keycloak](https://www.keycloak.org) tutar: ondan bir token alır, isteklere onu eklersin. Token 1 saat geçerlidir.
 
-- **Müşteri hesabı:** <http://localhost:3000> adresini aç, `Giriş yap`'a, sonra `Hesap oluştur`'a bas. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
+- **Müşteri hesabı:** sitede açtığın hesap.
 - **Yönetici hesabı** hazır gelir: `admin` / `admin1234`.
 
 En kolayı `backend/api.http` dosyasıdır, bütün istekler hazır. VS Code'da **REST Client** eklentisini kur, dosyayı aç ve isteğin üstündeki "Send Request"e bas. GoLand ve IntelliJ IDEA Ultimate'ta eklenti gerekmez.
@@ -71,7 +86,7 @@ KEYCLOAK_KEYS_URL='http://localhost:KEYCLOAK_PORT/auth/realms/vibe-shop/protocol
 
 ## Kod yaz
 
-[Go 1.27](https://go.dev/dl/) kur. Veritabanını ve Keycloak'ı Docker'da, API'yi bilgisayarında çalıştır:
+**API:** [Go 1.27](https://go.dev/dl/) kur. Veritabanını ve Keycloak'ı Docker'da, API'yi bilgisayarında çalıştır:
 
 ```
 docker compose up -d db keycloak
@@ -81,6 +96,15 @@ go run .
 
 API zaten Docker'da açıksa önce `docker compose stop api` çalıştır, ikisi aynı portu kullanır.
 
+**Arayüz:** [Node 24.15](https://nodejs.org) ya da üstünü kur. API ve Keycloak açıkken, Docker'daki siteyi durdurup kendi bilgisayarında çalıştır; ikisi aynı portu kullanır, adres yine <http://localhost:3000>:
+
+```
+docker compose stop web
+cd frontend
+npm ci
+npm run dev
+```
+
 Göndermeden önce `backend/` içinde:
 
 ```
@@ -89,7 +113,19 @@ go vet ./...
 gofmt -l .
 ```
 
-`make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make check`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
+`frontend/` içinde:
+
+```
+npm test
+npm run lint
+npm run build
+npx playwright install chromium   # yalnızca ilk seferde
+npm run e2e
+```
+
+`npm run e2e` ayrı bir mağaza açar, tarayıcıda baştan sona alışveriş yapar ve açtığını siler. Yaklaşık bir dakika sürer.
+
+`make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make web`, `make check`, `make check-web`, `make e2e`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
 
 Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` hiçbir şey yazdırmamalı. Kod kuralları [CLAUDE.md](CLAUDE.md)'de.
 
@@ -103,6 +139,7 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `no configuration file provided` | Yanlış klasördesin. `compose.yaml`'ın olduğu klasöre geç. |
 | `port is already allocated` ya da `address already in use`, **8080** | `.env.example`'ı `.env` adıyla kopyala, içinde `API_PORT=8090` yap. Adres `localhost:8090` olur; `api.http`'deki `@host`'u da değiştir. |
 | Aynı hata, **8081** | Aynı şekilde `.env`'de `KEYCLOAK_PORT=8091` yap. Bu belgedeki 8081'lerin ve `api.http`'deki `@login`'in yerine 8091 yaz. |
+| Aynı hata, **3000** | Aynı şekilde `.env`'de `WEB_PORT=3010` yap, adres `localhost:3010` olur. Daha önce açtıysan Keycloak panelinde `vibe-shop-web` istemcisinin "Valid redirect URIs" adresini de değiştir. |
 | Aynı hata, **5432** | Bilgisayarında başka bir PostgreSQL açık. Onu kapat ya da aynı şekilde `.env`'de `DB_PORT=5433` yap. `go run .` kullanacaksan "Ayarlar" bölümüne bak. |
 | `password authentication failed` ya da `database "..." does not exist` | Veritabanı eski ayarlarla oluşmuş. `.env`'i eski haline getir ya da `docker compose down -v` ile sıfırla (**bütün veriler silinir**). |
 | `this database is from before V8` | Veritabanı eski sürümden kalma. `docker compose down -v` ile sıfırla (**bütün veriler silinir**), sonra `docker compose up --build`. |
@@ -112,6 +149,8 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `not enough stock` (`409`) | Sepetteki adet stoku geçiyor. Adeti azalt ya da yönetici stoku artırsın. |
 | `stock must be between 0 and 1000000` (`400`) | Ürün eklerken ya da değiştirirken `"stock"` göndermedin. |
 | `only an admin can do this` (`403`) | Müşteri token'ı kullanıyorsun. Yönetici olarak giriş yap. Yöneticilik yeni verildiyse yeni token al. |
+| Sitede `Giriş yap` pasif ya da "Giriş şu an yapılamıyor" | Keycloak henüz açılmadı ya da kapalı. Yarım dakika bekleyip sayfayı yenile. |
+| Giriş penceresinde `Client not found` | Keycloak verisi eski sürümden kalma. "V8 ya da V9'dan geliyorsan" adımını uygula. |
 | Başka bir şey | `docker compose logs` çıktısını ekiple paylaş. |
 
 Yalnızca yerel geliştirme içindir: varsayılan parolalar herkese açık, bağlantı şifreli değil. İnternete açma.

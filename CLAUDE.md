@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü (V10, yapılıyor). **Önce `SPEC.md`'yi oku.** Teknik kararlar `tasks/plan.md`'de, görevler `tasks/todo.md`'de, test sonuçları `tasks/test-log.md`'de.
+Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü. **Önce `SPEC.md`'yi oku.** Teknik kararlar `tasks/plan.md`'de, görevler `tasks/todo.md`'de, test sonuçları `tasks/test-log.md`'de.
 
 ## Komutlar
 `backend/` içinden:
@@ -20,9 +20,10 @@ npm test                             # Vitest
 npx vitest run src/pages/Products    # tek dosya
 npm run lint                         # hiçbir şey yazdırmamalı
 npm run build                        # tür kontrolü (tsc) ve derleme
+npm run e2e                          # gerçek API ve Keycloak ile bütün alışveriş, Docker açık olmalı
 ```
 
-Kök klasörde `docker compose up --build` API'yi, veritabanını ve Keycloak'ı birlikte açar (`README.md`).
+Kök klasörde `docker compose up --build` siteyi, API'yi, veritabanını ve Keycloak'ı birlikte açar (`README.md`).
 
 ## Kod kuralları (`backend/`)
 - HTTP için yalnızca standart kütüphane. İzinli dış kütüphaneler: GORM, PostgreSQL sürücüsü, `golang-jwt`, testlerde `testcontainers-go`.

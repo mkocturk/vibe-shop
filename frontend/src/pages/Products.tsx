@@ -1,8 +1,7 @@
 import kupa from '@/assets/kupa.webp'
 import tisort from '@/assets/tisort.webp'
-import { Empty, LoadFailed } from '@/components/Messages'
+import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductCard } from '@/components/ProductCard'
-import { Skeleton } from '@/components/ui/skeleton'
 import { listProducts } from '@/lib/api'
 import { useLoad } from '@/lib/useLoad'
 
@@ -31,11 +30,7 @@ export function Products() {
           {products.state === 'ready' && products.data.length > 0 && `${products.data.length} ürün`}
         </p>
         {products.state === 'loading' && (
-          <div role="status" aria-label="Yükleniyor" className={grid}>
-            {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-96 bg-neutral-200/70" />
-            ))}
-          </div>
+          <Loading className={grid} boxes={['h-96', 'h-96', 'h-96']} />
         )}
         {products.state === 'failed' && <LoadFailed onRetry={products.retry} />}
         {products.state === 'ready' &&
