@@ -2,7 +2,7 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler.
 
 ## API
 | İstek | Kim | Yanıt |
@@ -11,8 +11,12 @@ Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipa
 | `GET /api/products` | herkes | `200`, tüm ürünler; yöneticiye stok adetleriyle |
 | `GET /api/products/{id}` | herkes | `200`, ürün; yöneticiye stok adediyle |
 | `POST /api/products`, gövde `{"name": "Kalem", "price": 1500, "stock": 40}` | yönetici | `201`, yeni ürün |
-| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu |
+| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu, `category_id` isteğe bağlı |
 | `DELETE /api/products/{id}` | yönetici | `204`, gövdesiz |
+| `GET /api/categories` | herkes | `200`, bütün kategoriler: `[{"id": 1, "name": "Giyim"}]`; yoksa `[]` |
+| `POST /api/categories`, gövde `{"name": "Giyim"}` | yönetici | `201`, yeni kategori |
+| `PUT /api/categories/{id}`, gövde `{"name": "Giysi"}` | yönetici | `200`, kategorinin son hali |
+| `DELETE /api/categories/{id}` | yönetici | `204`, gövdesiz |
 | `GET /api/cart` | giriş yapan | `200`, kendi sepeti |
 | `POST /api/cart/items`, gövde `{"product_id": 2, "quantity": 1}` | giriş yapan | `200`, sepetin son hali; ürün zaten sepetteyse adetler toplanır |
 | `PUT /api/cart/items/{product_id}`, gövde `{"quantity": 3}` | giriş yapan | `200`, sepetin son hali; adet verilen sayı olur |
@@ -31,13 +35,17 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Ürün adı yok, baştaki ve sondaki boşluklar silinince 1-100 karakter değil ya da `\u0000` içeriyor | `400` |
 | Ürün fiyatı yok, tam sayı değil ya da 1-100.000.000 kuruş (1 milyon TL) dışında | `400` |
 | Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında | `400` |
+| Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
-| Müşteri ürün eklemeye, değiştirmeye ya da silmeye çalışıyor | `403` |
+| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
+| Kategori yok; ürüne yazılan `category_id` yok | `404`, `category not found` |
 | Başkasının siparişi | `404`, hiç yokmuş gibi |
 | Yanlış metot | `405` |
 | Sepete eklerken ya da adeti değiştirirken sepetteki adet stoku geçecek; sipariş verilirken bir ürünün stoku yetmiyor | `409`, `not enough stock: Kupa`; adet söylenmez |
+| Aynı adda kategori var | `409`, `a category with this name already exists` |
+| Silinecek kategoride ürün var | `409`, `category still has products` |
 | Veritabanına ulaşılamıyor (`/health` hariç) | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
 | Token gönderildi ama API, Keycloak'ın anahtarlarını henüz hiç indiremedi | `503`; asıl hata log'a yazılır |
 
@@ -57,14 +65,22 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 - Parola ve token log'a yazılmaz.
 
 ### Ürün
-`{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true}`
+`{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true, "category": {"id": 1, "name": "Giyim"}}`
 
-Yöneticiye stok adedi de döner: `"stock": 12`.
+Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"stock": 12`.
 
 - Aynı adla birden fazla ürün olabilir.
 - Stok 0-1.000.000 arası tam sayıdır, `0` tükendi demektir. `in_stock`, stok 0'dan büyükse `true`'dur. Adeti yalnızca yönetici görür; müşteriye ve token'sız isteğe hiçbir yerde, hata mesajında da söylenmez.
 - Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir.
-- Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
+- Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla; Giyim, Mutfak ve Kırtasiye kategorilerinde. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
+
+### Kategori
+- Bir ürünün en çok bir kategorisi olur. Kategori isteğe bağlıdır; kategorisiz ürün sitede yalnızca `Tümü`'nde görünür.
+- Kategoriyi yönetici ekler, adını değiştirir ve siler. İçinde ürün olan kategori silinmez.
+- Ad, baştaki ve sondaki boşluklar silinince 1-50 karakterdir. Aynı ad ikinci kez kullanılamaz; büyük-küçük harf farkı Türkçe kurala göre aynı sayılır (`KIRTASİYE` = `Kırtasiye`).
+- Numaraları sunucu verir, liste numara sırasındadır ve boş kategoriler de içindedir.
+- Ürün eklerken ve değiştirirken `category_id` gönderilebilir. Eklerken yazılmazsa ürün kategorisiz olur. Değiştirirken yazılmazsa kategori aynı kalır, `null` yazılırsa ürün kategoriden çıkar.
+- Sepette ve siparişte kategori görünmez. V11'den önceki mağazada ürünler kategorisiz kalır; veritabanını sıfırlamak gerekmez.
 
 ### Sepet
 ```json
@@ -100,11 +116,13 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 | Adres | Kim | İçerik |
 |---|---|---|
 | `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
+| `/?kategori=1` | herkes | Yalnızca o kategorinin ürünleri ve sayısı. Kategori yoksa ya da boşsa bütün ürünler |
 | `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
 | `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, `Siparişi ver` |
 | `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin kalemleri ve toplamı. Sipariş verince burası açılır, yeni sipariş seçilidir |
 
 - Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
+- Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur. Hiçbir ürünün kategorisi yoksa düğmeler görünmez. Seçim adreste olduğu için yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur. Süzme tarayıcıda yapılır, API'de süzme parametresi yoktur.
 - Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
 - Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
 - Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
@@ -131,7 +149,8 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Yönetici paneli, telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
 - Ödeme, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
-- Ürün arama, kategori, sayfalama.
+- Ürün arama, sayfalama.
+- Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı. Kategoriler için yönetici ekranı: panel gelene kadar `api.http` kullanılır.
 - E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
 - Sipariş iptali, sipariş durumu (`Ödendi`, `Teslim edildi`), müşteri bilgisi.
 - Canlıya alma, CI.

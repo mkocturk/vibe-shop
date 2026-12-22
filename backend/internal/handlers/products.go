@@ -1,10 +1,9 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"vibe-shop/internal/store"
 )
@@ -47,25 +46,25 @@ func GetProduct(w http.ResponseWriter, r *http.Request) {
 
 // CreateProduct adds a new product.
 func CreateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
-	name, price, stock, ok := readProduct(w, r)
+	input, ok := readProduct(w, r)
 	if !ok {
 		return
 	}
-	product, err := store.CreateProduct(name, price, stock)
+	product, err := store.CreateProduct(input.name, input.price, input.stock, input.category.ID)
 	respond(w, http.StatusCreated, product.WithStock(), err)
 }
 
-// UpdateProduct replaces the name, price and stock of the product whose id is in the URL.
+// UpdateProduct replaces the name, price and stock of the product whose id is in the URL, and its category when the body has one.
 func UpdateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, ok := readPathID(w, r, "id")
 	if !ok {
 		return
 	}
-	name, price, stock, ok := readProduct(w, r)
+	input, ok := readProduct(w, r)
 	if !ok {
 		return
 	}
-	product, err := store.UpdateProduct(id, name, price, stock)
+	product, err := store.UpdateProduct(id, input.name, input.price, input.stock, input.category)
 	respond(w, http.StatusOK, product.WithStock(), err)
 }
 
@@ -82,29 +81,41 @@ func DeleteProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// readProduct reads a name, a price and a stock from the body. It writes a 400 response and returns false when they are invalid.
-func readProduct(w http.ResponseWriter, r *http.Request) (name string, price, stock int, ok bool) {
+type productInput struct {
+	name         string
+	price, stock int
+	category     store.CategoryChange
+}
+
+// readProduct reads a product from the body. It writes a 400 response and returns false when it is invalid.
+func readProduct(w http.ResponseWriter, r *http.Request) (input productInput, ok bool) {
 	var body struct {
-		Name  string `json:"name"`
-		Price int    `json:"price"`
-		Stock *int   `json:"stock"` // a pointer, so that a missing stock is not read as 0
+		Name       string          `json:"name"`
+		Price      int             `json:"price"`
+		Stock      *int            `json:"stock"`       // a pointer, so that a missing stock is not read as 0
+		CategoryID json.RawMessage `json:"category_id"` // empty when missing, which is not the same as null
 	}
 	if !readJSON(w, r, &body) {
-		return "", 0, 0, false
+		return input, false
 	}
-	name = strings.TrimSpace(body.Name)
-	// PostgreSQL cannot store a zero byte in text.
-	if name == "" || utf8.RuneCountInString(name) > store.MaxNameLength || strings.Contains(name, "\x00") {
-		http.Error(w, "name must be between 1 and 100 characters, without \\u0000", http.StatusBadRequest)
-		return "", 0, 0, false
+	if input.name, ok = checkName(w, body.Name, store.MaxNameLength); !ok {
+		return input, false
 	}
 	if body.Price < 1 || body.Price > store.MaxPrice {
 		http.Error(w, "price must be between 1 and 100000000 kuruş", http.StatusBadRequest)
-		return "", 0, 0, false
+		return input, false
 	}
 	if body.Stock == nil || *body.Stock < 0 || *body.Stock > store.MaxStock {
 		http.Error(w, "stock must be between 0 and 1000000", http.StatusBadRequest)
-		return "", 0, 0, false
+		return input, false
 	}
-	return name, body.Price, *body.Stock, true
+	input.price, input.stock = body.Price, *body.Stock
+	if body.CategoryID != nil {
+		input.category.Set = true
+		if json.Unmarshal(body.CategoryID, &input.category.ID) != nil {
+			http.Error(w, "category_id must be a whole number or null", http.StatusBadRequest)
+			return input, false
+		}
+	}
+	return input, true
 }

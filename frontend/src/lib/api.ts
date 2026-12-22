@@ -1,11 +1,14 @@
 import type { Auth } from '@/lib/auth'
 
+export type Category = { id: number; name: string }
+
 export type Product = {
   id: number
   name: string
   price: number
   price_text: string
   in_stock: boolean
+  category: Category | null
 }
 
 export type CartItem = {

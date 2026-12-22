@@ -34,9 +34,13 @@ type Product struct {
 	Price int    `json:"price" gorm:"not null;check:price >= 0"`
 	Stock int    `json:"-" gorm:"not null;default:100;check:stock BETWEEN 0 AND 1000000"`
 
-	PriceText     string `json:"price_text" gorm:"-"`
-	InStock       bool   `json:"in_stock" gorm:"-"`
-	StockForAdmin *int   `json:"stock,omitempty" gorm:"-"`
+	PriceText string `json:"price_text" gorm:"-"`
+	InStock   bool   `json:"in_stock" gorm:"-"`
+
+	CategoryID *int      `json:"-" gorm:"index"`
+	Category   *Category `json:"category"` // nil for a product without a category
+
+	StockForAdmin *int `json:"stock,omitempty" gorm:"-"`
 }
 
 // fill fills in the fields that are not stored.
@@ -63,6 +67,21 @@ func formatTL(kurus int) string {
 
 var db *gorm.DB
 
+// Codes PostgreSQL gives to its errors.
+const (
+	foreignKeyViolation = "23503"
+	uniqueViolation     = "23505"
+)
+
+// sqlState returns the code of a PostgreSQL error, or "" for any other error and for nil.
+func sqlState(err error) string {
+	var pgErr interface{ SQLState() string }
+	if errors.As(err, &pgErr) {
+		return pgErr.SQLState()
+	}
+	return ""
+}
+
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
 func Open(dsn string) error {
 	// GORM would log failed and slow statements with their values. Handlers log the errors.
@@ -84,7 +103,7 @@ func Open(dsn string) error {
 	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") || conn.Migrator().HasColumn(&User{}, "password_hash") {
 		return errors.New("this database is from before V8 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
 	}
-	if err := conn.AutoMigrate(&User{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
+	if err := conn.AutoMigrate(&User{}, &Category{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
 	var count int64
@@ -92,8 +111,7 @@ func Open(dsn string) error {
 		return err
 	}
 	if count == 0 {
-		samples := []Product{{Name: "Tişört", Price: 19999, Stock: 100}, {Name: "Kupa", Price: 8990, Stock: 100}, {Name: "Defter", Price: 4500, Stock: 100}}
-		if err := conn.Create(&samples).Error; err != nil {
+		if err := conn.Transaction(addSamples); err != nil {
 			return err
 		}
 	}
@@ -101,10 +119,32 @@ func Open(dsn string) error {
 	return nil
 }
 
+// addSamples adds three products, each in a category. The categories may still be there from before.
+func addSamples(tx *gorm.DB) error {
+	for _, sample := range []struct {
+		category string
+		product  Product
+	}{
+		{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}},
+		{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}},
+		{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}},
+	} {
+		var category Category
+		if err := tx.Where(Category{NameKey: nameKey(sample.category)}).Attrs(Category{Name: sample.category}).FirstOrCreate(&category).Error; err != nil {
+			return err
+		}
+		sample.product.CategoryID = &category.ID
+		if err := tx.Create(&sample.product).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Products returns all products ordered by id.
 func Products() ([]Product, error) {
 	var products []Product
-	err := db.Order("id").Find(&products).Error
+	err := db.Preload("Category").Order("id").Find(&products).Error
 	for i := range products {
 		products[i].fill()
 	}
@@ -112,34 +152,64 @@ func Products() ([]Product, error) {
 }
 
 // ProductByID returns the product with the given id, or false if there is none.
-func ProductByID(id int) (Product, bool, error) {
+func ProductByID(id int) (Product, bool, error) { return productByID(db, id) }
+
+func productByID(conn *gorm.DB, id int) (Product, bool, error) {
 	var product Product
-	result := db.Where("id = ?", id).Limit(1).Find(&product)
+	result := conn.Preload("Category").Where("id = ?", id).Limit(1).Find(&product)
 	product.fill()
 	return product, result.RowsAffected == 1, result.Error
 }
 
-// CreateProduct adds a product and returns it with its new id.
-func CreateProduct(name string, price, stock int) (Product, error) {
-	product := Product{Name: name, Price: price, Stock: stock}
-	// Plain SQL: GORM leaves a zero stock out of the INSERT, even with Select, and the default of 100 would be stored.
-	err := db.Raw("INSERT INTO products (name, price, stock) VALUES (?, ?, ?) RETURNING id", name, price, stock).Scan(&product.ID).Error
-	product.fill()
+// CreateProduct adds a product and returns it with its new id, or returns ErrCategoryNotFound.
+// Without a category, categoryID is nil.
+func CreateProduct(name string, price, stock int, categoryID *int) (Product, error) {
+	var product Product
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// Plain SQL: GORM leaves a zero stock out of the INSERT, even with Select, and the default of 100 would be stored.
+		var id int
+		err := tx.Raw("INSERT INTO products (name, price, stock, category_id) VALUES (?, ?, ?, ?) RETURNING id", name, price, stock, categoryID).Scan(&id).Error
+		if err == nil {
+			product, _, err = productByID(tx, id)
+		}
+		return err
+	})
+	if sqlState(err) == foreignKeyViolation {
+		return Product{}, ErrCategoryNotFound
+	}
 	return product, err
 }
 
-// UpdateProduct replaces the name, price and stock of a product and returns it, or ErrProductNotFound.
-func UpdateProduct(id int, name string, price, stock int) (Product, error) {
-	result := db.Exec("UPDATE products SET name = ?, price = ?, stock = ? WHERE id = ?", name, price, stock, id)
-	if result.Error != nil {
-		return Product{}, result.Error
+// CategoryChange says what UpdateProduct does with the category. The zero value leaves it as it is.
+type CategoryChange struct {
+	Set bool
+	ID  *int // nil takes the product out of its category
+}
+
+// UpdateProduct replaces the name, price and stock of a product, and its category if asked to.
+// It returns the product, or ErrProductNotFound or ErrCategoryNotFound.
+func UpdateProduct(id int, name string, price, stock int, category CategoryChange) (Product, error) {
+	values := map[string]any{"name": name, "price": price, "stock": stock}
+	if category.Set {
+		values["category_id"] = category.ID
 	}
-	if result.RowsAffected == 0 {
-		return Product{}, ErrProductNotFound
+	var product Product
+	err := db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Product{}).Where("id = ?", id).Updates(values)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrProductNotFound
+		}
+		var err error
+		product, _, err = productByID(tx, id)
+		return err
+	})
+	if sqlState(err) == foreignKeyViolation {
+		return Product{}, ErrCategoryNotFound
 	}
-	product := Product{ID: id, Name: name, Price: price, Stock: stock}
-	product.fill()
-	return product, nil
+	return product, err
 }
 
 // DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.

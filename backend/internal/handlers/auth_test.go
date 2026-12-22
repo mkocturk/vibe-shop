@@ -68,7 +68,7 @@ var productChanges = []struct{ method, path, body string }{
 
 func checkProductsUnchanged(t *testing.T) {
 	t.Helper()
-	if got, err := store.Products(); err != nil || !slices.Equal(got, wantProducts) {
+	if got, err := store.Products(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
 	}
 }

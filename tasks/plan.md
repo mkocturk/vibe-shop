@@ -10,6 +10,13 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Gövdedeki stok `*int` ile okunur: eksik alan `0` sayılsaydı `400` yerine tükenmiş ürün eklenirdi.
 - Ürün okurken `Authorization` başlığı yoksa istek token'sızdır; varsa, boş bile olsa, doğrulanır.
 
+## Kategori
+- `name_key`, adın Türkçe kurala göre küçük harflisidir (Go'da `unicode.TurkishCase`) ve benzersizdir. PostgreSQL'in `lower()`'ı kullanılmaz: sonucu sunucunun dil ayarına bağlıdır, `İ` ve `I` için yanlış olabilir. Aynı anda gelen iki eklemeyi bu benzersizlik ayırır.
+- Dolu kategoriyi silmeyi ve olmayan kategoriye ürün bağlamayı foreign key reddeder; store hatayı `409` ya da `404`'e çevirir. Önceden bakıp sonra yazmak, aynı anda gelen isteklerde ürünü sahipsiz bırakabilirdi.
+- Gövdedeki `category_id` `json.RawMessage` ile okunur: alanın hiç yazılmaması ile `null` ancak böyle ayrılır.
+- Örnek kategoriler önce adlarıyla aranır, yalnızca yoksa eklenir: bütün ürünleri silinmiş ama kategorileri duran bir mağaza yeniden açılabilsin.
+- Arayüz düğmeleri yüklenen ürünlerden çıkarır, `GET /api/categories` istemez: boş kategori kendiliğinden görünmez, ikinci bir istek hata veremez. Düğmeler bağlantıdır; geri tuşu ve paylaşma ek kod istemez.
+
 ## Sepet
 - Ürün ekleme tek SQL komutudur ve koşulunda hem 100 sınırı hem stok vardır: aynı anda gelen iki ekleme birbirini ezmez, birlikte stoku geçemez. Hiçbir şey yazılmazsa nedeni sonradan okunur (ürün yok, 100 sınırı, stok), API'nin hata sırasıyla.
 - Ad, fiyat ve toplam saklanmaz, okurken hesaplanır.
@@ -23,7 +30,7 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 
 ## Veritabanı
 - Veritabanına en çok 25 bağlantı açılır (`maxConnections`), PostgreSQL'in sınırı 100'dür. Fazla istek boş bağlantı bekler. İşlem (transaction) içinde yalnızca `tx` kullanılır: `db` ikinci bir bağlantı ister ve hepsi doluyken istekler birbirini bekleyip kalır.
-- `orders.user_id` ve `cart_items.product_id` indekslidir: birincisi sipariş listesi, ikincisi ürün silme içindir. GORM indeksleri var olan tabloya da ekler.
+- `orders.user_id`, `cart_items.product_id` ve `products.category_id` indekslidir: birincisi sipariş listesi, diğerleri ürün ve kategori silme içindir. GORM indeksleri ve yeni foreign key'i var olan tabloya da ekler.
 
 ## Testler
 - Bütün testler aynı veritabanını paylaşır: her test kendi kullanıcısını ekler, eklediği ürünü siler, değiştirdiğini geri koyar. `newUser`, testin sonunda örnek ürünlerin stokunu 100'e geri çeker.

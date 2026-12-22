@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { defter, fakeApi, json, kalem, open, text, tisort } from '@/test/helpers'
 
 const card = async (name: string) => within((await screen.findByRole('heading', { name })).closest('li')!)
@@ -63,4 +63,52 @@ test('an unknown address opens the not found page', async () => {
   open('/yok/boyle/bir/sayfa')
   expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Ürünlere dön' })).toHaveAttribute('href', '/')
+})
+
+describe('categories', () => {
+  const clothes = { id: 1, name: 'Giyim' }
+  const paper = { id: 2, name: 'Kırtasiye' }
+  const products = [{ ...defter, category: paper }, { ...tisort, category: clothes }, { ...kalem, category: paper }]
+  const pin = { ...kalem, id: 20, name: 'Rozet' } // in no category
+
+  const names = async () => (await screen.findAllByRole('heading', { level: 3 })).map((heading) => heading.textContent)
+  const links = () => within(screen.getByRole('navigation', { name: 'Kategoriler' })).getAllByRole('link')
+  const current = () => links().filter((link) => link.getAttribute('aria-current')).map((link) => link.textContent)
+
+  test('shows only the products of the chosen one', async () => {
+    fakeApi({ 'GET /api/products': json([...products, pin]) })
+    open('/')
+    expect(await names()).toEqual(['Defter', 'Tişört', 'Kalem', 'Rozet'])
+    expect(links().map((link) => link.textContent)).toEqual(['Tümü', 'Giyim', 'Kırtasiye']) // each once, by number
+    expect(current()).toEqual(['Tümü'])
+
+    await userEvent.click(screen.getByRole('link', { name: 'Kırtasiye' }))
+    expect(await names()).toEqual(['Defter', 'Kalem'])
+    expect(current()).toEqual(['Kırtasiye'])
+    expect(screen.getByText('2 ürün')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Tümü' }))
+    expect(await names()).toHaveLength(4)
+  })
+
+  test('the address opens the category', async () => {
+    fakeApi({ 'GET /api/products': json(products) })
+    open('/?kategori=1')
+    expect(await names()).toEqual(['Tişört'])
+    expect(current()).toEqual(['Giyim'])
+  })
+
+  test.each(['99', 'abc', ''])('an address with the unknown category "%s" shows everything', async (id) => {
+    fakeApi({ 'GET /api/products': json(products) })
+    open(`/?kategori=${id}`)
+    expect(await names()).toHaveLength(3)
+    expect(current()).toEqual(['Tümü'])
+  })
+
+  test('without categories there is nothing to choose', async () => {
+    fakeApi({ 'GET /api/products': json([pin]) })
+    open('/')
+    expect(await names()).toEqual(['Rozet'])
+    expect(screen.queryByRole('navigation', { name: 'Kategoriler' })).not.toBeInTheDocument()
+  })
 })

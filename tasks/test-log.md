@@ -981,3 +981,52 @@ Tarayıcı konsolunda hata, log'larda token ya da parola yok.
 | Log'lar | Token ve parola yok |
 
 **Eski Keycloak verisi:** web istemcisi olmayan sürüm (`5fa6e95`) ayrı bir projede açıldı, sepete 2 Kupa eklendi, sonra yeni sürüme geçildi. Giriş sayfası önce `400` verdi; README'deki komuttan sonra eski hesapla giriş yapıldı ve sepet yerindeydi.
+
+## 2026-12-23 · Görev 39: kategori API'si
+
+**Go testleri, `-race`:** hepsi geçti. 7 yeni test, yeni route'lar olmadan başarısız. `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, curl:
+
+| İstek | Sonuç |
+|---|---|
+| Boş liste | `200`, `[]` |
+| ` Kırtasiye ` ekle | `201`, `{"id":3,"name":"Kırtasiye"}` |
+| `KIRTASİYE` ekle | `409`, `a category with this name already exists` |
+| Aynı kategorinin adını `KIRTASİYE` yap | `200` |
+| Müşteri ekler / token'sız silme | `403` / `401` |
+| Sil, yeniden sil | `204`, `404` |
+| Veritabanı kapalı | `500`, asıl hata yalnızca log'da |
+
+`api.http`'deki 40 isteğin 40'ı başlığında yazan kodu verdi. Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 40: ürünün kategorisi
+
+**Go testleri, `-race`:** hepsi geçti; `gofmt`, `go vet`, build temiz. Testler kodla birlikte yazıldı, bu yüzden üç bozuk kopyayla sınandı (silme hatası çevrilmez, `null` yok sayılır, foreign key yoktur): her birinde ilgili testler başarısız oldu.
+
+- V10 sürümünde sipariş ve sepet oluşturuldu, yeni sürüme geçildi: siparişler, sepet ve ürünler aynı, ürünler kategorisiz. Foreign key ve indeks eski tabloya da eklendi.
+- `api.http`'deki 45 isteğin 45'i başlığında yazan kodu verdi: kategori verme, yazmadan değiştirme, `null` ile çıkarma, dolu kategoriyi silme `409`, olmayan kategori `404`.
+- Log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 41: örnek kategoriler ve eski veri
+
+**Go testleri, `-race`:** hepsi geçti; kod yazılmadan önce 12 test başarısızdı (biri yeni, diğerleri örnek ürünlerin artık kategorili olmasını bekler).
+
+- Boş veritabanı: Giyim, Mutfak ve Kırtasiye, örnek ürünlere bağlı olarak gelir.
+- V10'dan geçirilmiş mağaza yeniden açıldı: kategori listesi `[]`, ürünler kategorisiz, örnek eklenmedi.
+
+## 2026-12-23 · Görev 42: ana sayfada kategori düğmeleri
+
+**Vitest:** 73 test geçti, 6'sı yeni; 5'i kod yazılmadan başarısızdı, altıncısı (kategori yoksa düğme yok) var olan davranışı korur. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox: tıklama ve klavyeyle seçim, yenileme, geri tuşu, ürün sayfasından geri dönüş; boş (`?kategori=4`) ve olmayan (`?kategori=abc`) kategori hepsini gösterir. Sayfa yalnızca `/api/products` ister.
+
+- **Bulunan ve düzeltilen:** seçili olmayan düğmelerin çerçevesi görünmüyordu (taban sınıf rengi eziyordu).
+- 19 kategoriyle düğmeler alt satıra geçer, sayfa taşmaz.
+
+## 2026-12-23 · Görev 43: uçtan uca test ve belgeler
+
+`npm run e2e` art arda 3 kez geçti (37-42 saniye). Alışveriş artık `Giyim` düğmesiyle başlar; adres `/?kategori=1` olur ve yalnızca Tişört görünür. Geride konteyner ya da volume kalmadı.
+
+### V11 son kontrol
+Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 73 Vitest testi, lint, build: hepsi temiz. `api.http`'deki 45 isteğin 45'i beklenen kodu verdi, README'deki kategori komutları çalıştı, log'larda token ve parola yok. V10 verisiyle açılış Görev 40 ve 41'de denendi.
