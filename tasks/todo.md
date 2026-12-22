@@ -1,49 +1,60 @@
 # Görevler
 
-## V9 · Stok
-Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, curl, `test-log.md`, ayrı commit. Her görev `api.http`'ye kendi isteklerini ekler.
+## V10 · Web arayüzü
+Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [x] **Görev 25: ürünün stoku**
-  - `products.stock` eklenir; var olan ürünler 100 alır, boş veritabanındaki örnekler 100 ile gelir.
-  - `POST` ve `PUT /api/products` gövdesinde `stock` zorunlu, 0-1.000.000; eksik, tam sayı değil ya da aralık dışı `400`.
-  - Ürün listesi ve detayı herkese `in_stock` döner, adet dönmez. Ekleme ve değiştirme yanıtı (yalnız yönetici) adedi de döner.
-  - Dosyalar: `store/products.go`, `handlers/products.go`, testleri, `api.http`
-  - Dene: V8 veritabanıyla aç, eski ürünler 100; stoklu ürün ekle, `stock` olmadan `400`.
-- [x] **Görev 26: yönetici adedi okurken görür** (25'ten sonra)
-  - Ürün listesi ve detayı yönetici token'ıyla `stock` da döner; müşteri ve token'sız yalnızca `in_stock`.
-  - Token gönderildiyse doğru olmalı: bozuk `401`, anahtar yokken `503`.
-  - Dosyalar: `handlers/products.go`, `handlers/auth.go`, testleri, `api.http`
-  - Dene: gerçek Keycloak ile müşteri ve yönetici token'ıyla listeyi al.
+- [ ] **Görev 30: `GET /api/orders`**
+  - Giriş yapanın kendi siparişleri, en yenisi üstte, kalemleri ve toplamlarıyla; yoksa `[]`. Yönetici de yalnızca kendininkileri görür.
+  - Token yoksa `401`, anahtar yokken `503`.
+  - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, testleri, `api.http`
+  - Dene: iki müşteriyle sipariş ver, her biri yalnızca kendininkini görsün.
+- [ ] **Görev 31: iskelet ve ürün listesi**
+  - `frontend/`: Vite, TypeScript, Tailwind, shadcn/ui, Vitest. Üst menü ve tasarım 1'deki ana sayfa, gerçek API'den.
+  - Stokta ve tükendi kartları, fotoğraf ya da yer tutucu, yükleniyor, boş ve hata durumu. Bilinmeyen adres bulunamadı sayfasını açar.
+  - `CLAUDE.md`: `frontend/` izni, komutları ve izinli kütüphaneleri.
+  - Dosyalar: `frontend/` iskeleti, `src/pages/Products.tsx`, `src/lib/api.ts`, testleri, `CLAUDE.md`, `.gitignore`
+  - Dene: `npm run dev` ile aç, tasarımla yan yana karşılaştır; API'yi kapat, hata mesajı çıksın.
+- [ ] **Görev 32: Docker** (31'den sonra)
+  - `docker compose up --build` siteyi `localhost:3000`'de açar; `/api` çalışır, alt adresi yenilemek `404` vermez. `WEB_PORT` ve `KEYCLOAK_PORT` değişince de çalışır.
+  - Dosyalar: `frontend/Dockerfile`, `frontend/nginx.conf.template`, `compose.yaml`, `.env.example`, `frontend/public/config.json`
+  - Dene: ayrı projeyle, varsayılan olmayan portlarla aç.
+- [ ] **Görev 33: giriş** (32'den sonra)
+  - `vibe-shop-web` istemcisi; `/giris`, `Giriş yap`, `Hesap oluştur`, menüde kullanıcı adı, `Çıkış yap`.
+  - Sayfa yenilenince oturum sürer. Token diske ve log'a yazılmaz. Keycloak kapalıyken ürünler görünür.
+  - Giriş isteyen sayfa `/giris`'e yollar, girişten sonra geri döner.
+  - Dosyalar: `keycloak/vibe-shop-realm.json`, `src/lib/auth.ts`, `src/pages/Login.tsx`, menü, testleri
+  - Dene: gerçek Keycloak ile Chromium ve Firefox'ta kayıt, yenileme, çıkış; `vibe-shop-web` ile parolayla token alınamasın.
 
-**Ara kontrol:** kullanıcı stok girer ve listede görür.
+**Ara kontrol:** kullanıcı siteyi açar, ürünleri görür, kayıt olup giriş yapar. Keycloak verisi için panel ya da sıfırlama kararını burada verir.
 
-- [x] **Görev 27: sepete stoktan fazlası eklenmez** (25'ten sonra)
-  - Ekleme ve adeti değiştirme, sepetteki adet stoku geçecekse `409`, `not enough stock: <ad>`; stoku 0 olan ürün eklenemez. Mesajda adet yok.
-  - Hata sırası: `400` ve `404` önce, `409` en son. Aynı anda gelen iki ekleme birlikte stoku geçemez.
-  - Dosyalar: `store/carts.go`, `handlers/carts.go`, testleri, `api.http`
-  - Dene: stoku 2 olan ürünü 3 adet ekle.
-- [x] **Görev 28: sipariş stoku düşer** (27'den sonra)
-  - Sipariş verilirken stok yeniden kontrol edilir; yetmezse `409` ve sipariş, sepet, stok değişmez. Yetiyorsa stok düşer, hepsi tek işlem.
-  - Son adede aynı anda gelen siparişlerden yalnızca biri geçer; stok 0'ın altına inmez. Yönetici stoku sepetteki adetten aza indirebilir, o sepetle sipariş `409`.
-  - Dosyalar: `store/orders.go`, `handlers/orders.go`, testleri, `api.http`
-  - Dene: iki müşteri aynı son ürünü sepete koyar, biri sipariş verir, diğeri `409` alır.
+- [ ] **Görev 34: ürün detayı ve sepete ekleme** (33'ten sonra)
+  - Tasarım 2: adet seçici 1-100, `Sepete ekle`; listedeki buton da çalışır, menüdeki adet güncellenir. Stok yetmezse ve 100 sınırı aşılırsa Türkçe mesaj.
+  - Girişsiz ekleme girişe yollar, dönünce bir kez ekler.
+  - Dosyalar: `src/pages/Product.tsx`, `src/lib/cart.tsx`, `src/lib/api.ts`, testleri
+  - Dene: girişsiz 2 adet ekle, giriş yap, sepette 2 olsun; yenile, yine 2 olsun.
+- [ ] **Görev 35: sepet** (34'ten sonra)
+  - Tasarım 3: adet değiştirme, çıkarma, toplam, `Siparişi ver`. Stok yetmezse uyarı ve işaretli satır, sepet değişmez.
+  - Çift tıklama ikinci sipariş göndermez.
+  - Dosyalar: `src/pages/Cart.tsx`, testleri
+  - Dene: yönetici stoku sepetteki adetten aza indirir, sipariş uyarı verir; adet azaltılınca geçer.
+- [ ] **Görev 36: siparişlerim** (30 ve 35'ten sonra)
+  - Tasarım 4: solda liste, sağda seçilen sipariş. Sipariş verince burası açılır ve yenisi seçilidir. Ödeme ve teslim durumu yok.
+  - Dosyalar: `src/pages/Orders.tsx`, testleri
+  - Dene: iki sipariş ver, aralarında geç; yeni hesapta boş mesajı çıksın.
 
-**Ara kontrol:** kullanıcı iki hesapla son ürünü almayı dener.
+**Ara kontrol:** kullanıcı baştan sona alışveriş yapar, tasarımlarla karşılaştırır.
 
-- [x] **Görev 29: belgeler** (28'den sonra)
-  - `SPEC.md`: V9 bölümü yukarıdaki bölümlere işlenir ve kalkar; "Şimdilik yok"tan stok çıkar. "Bitti sayılması için" listesi önce aşağıdaki son kontrole taşınır.
-  - `README.md`: ürün ekleme örneğinde `stock`, sorun tablosunda `409`. `plan.md`: V9 kararları kalıcı bölümlere taşınır.
-  - Dosyalar: `SPEC.md`, `README.md`, `tasks/plan.md`
-  - Dene: `api.http`'deki her istek başlığındaki kodu döner; README adımları temiz kopyada.
+- [ ] **Görev 37: uçtan uca test** (36'dan sonra)
+  - Tek komut (`npm run e2e`) ayrı bir Compose projesi açar, SPEC'teki ana akışı Chromium'da dener, sonra yalnızca kendi açtığını siler.
+  - `localStorage` ve `sessionStorage`'da token olmadığını da kontrol eder.
+  - Dosyalar: `frontend/e2e/`, `frontend/playwright.config.ts`, `package.json`
+  - Dene: art arda 3 kez geçsin; kullanıcının volume'ları değişmesin.
+- [ ] **Görev 38: belgeler** (37'den sonra)
+  - `README.md`: site adresi, geliştirme adımları, eski Keycloak verisine istemci ekleme, sorun tablosu. `Makefile`: arayüz kontrolleri.
+  - `SPEC.md`: V10 bölümü üstteki bölümlere işlenir; bitti listesi önce aşağıya taşınır. `plan.md`: kararlar kalıcı başlıklara taşınır.
+  - Dene: README adımları temiz kopyada; `api.http`'deki her istek.
 
-**Son kontrol:** aşağıdaki maddeler tek tek, testler `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
-- [x] Testler: `stock` olmadan, tam sayı olmadan, -1 ve 1.000.001 ile ürün ekleme ve değiştirme `400`; 0 ve 1.000.000 kabul.
-- [x] Testler: ürün listesi ve detayı token'sız ve müşteriyle yalnızca `in_stock`, yöneticiyle `stock` da; bozuk token `401`, anahtar yokken `503`.
-- [x] Testler: stoktan fazlasını sepete ekleme ya da adeti stokun üstüne çıkarma `409`; stoku 0 olan ürün eklenemez; mesajda adet yok.
-- [x] Testler: stok yetmezken sipariş `409` ve hiçbir şey değişmez; yetince stok düşer; son adede aynı anda gelen siparişlerden yalnızca biri geçer.
-- [x] Testler: V8 veritabanı açılınca eski ürünlerin stoku 100; boş veritabanında örnekler 100.
-- [x] Gerçek API ile curl: yönetici stok girer, müşteri son adedi alır, sonraki müşteri `409` alır.
-- [x] `README.md`, `api.http` ve `SPEC.md` stoka göre güncellenir.
+**Son kontrol:** `SPEC.md`'deki V10 "bitti sayılması için" listesi tek tek, Go testleri `-race` ile. Sonra kullanıcı onayı, ardından `main` için PR.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
@@ -53,3 +64,4 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 - [x] Görev 13-15: ürün ekleme, güncelleme, silme (V6)
 - [x] Görev 16-20: giriş ve yetki, kişisel sepet (V7)
 - [x] Görev 21-24: Keycloak ile giriş (V8)
+- [x] Görev 25-29: stok (V9)
