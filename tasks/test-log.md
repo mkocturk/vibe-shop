@@ -939,3 +939,17 @@ Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
 | Yönetici stoku 3'e indirir, 5 adetle sipariş ver | `Stok yetersiz`, satır işaretli, sepet aynı |
 | Adete 4 yaz, alandan çıkmadan `Siparişi ver`'e bas | Adet reddedilir, sipariş gitmez |
 | Adeti 3 yap, diğer ürünü çıkar, `Siparişi ver`'e çift tıkla | Tek sipariş, stok 0, menüde adet yok |
+
+## 2026-12-23 · Görev 36: siparişlerim
+
+**Vitest:** 67 testin 67'si; yenilerin 5'i kod yazılmadan önce başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox, yeni müşteri:
+
+| Deneme | Sonuç |
+|---|---|
+| Yeni hesapta `/siparisler` | `Henüz siparişin yok` |
+| İki sipariş ver | Her seferinde yenisi açık ve seçili; ikincinin toplamı 289,89 TL |
+| Eski siparişe bas, sayfayı yenile | Kalemleri görünür; yenileyince liste yine iki sipariş |
+
+Tarayıcı konsolunda hata, log'larda token ya da parola yok.

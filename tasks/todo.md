@@ -53,7 +53,7 @@ Kurallar `SPEC.md`'nin V10 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Çift tıklama ikinci sipariş göndermez.
   - Dosyalar: `src/pages/Cart.tsx`, testleri
   - Dene: yönetici stoku sepetteki adetten aza indirir, sipariş uyarı verir; adet azaltılınca geçer.
-- [ ] **Görev 36: siparişlerim** (30 ve 35'ten sonra)
+- [x] **Görev 36: siparişlerim** (30 ve 35'ten sonra)
   - Tasarım 4: solda liste, sağda seçilen sipariş. Sipariş verince burası açılır ve yenisi seçilidir. Ödeme ve teslim durumu yok.
   - Dosyalar: `src/pages/Orders.tsx`, testleri
   - Dene: iki sipariş ver, aralarında geç; yeni hesapta boş mesajı çıksın.

@@ -87,3 +87,5 @@ export const removeCartItem = (auth: Auth, productId: number) =>
 
 /** Turns the cart into an order. The cart is empty afterwards. */
 export const createOrder = (auth: Auth) => request<Order>('POST', '/api/orders', { auth })
+/** The orders of who is logged in, newest first. */
+export const listOrders = (auth: Auth) => request<Order[]>('GET', '/api/orders', { auth })
