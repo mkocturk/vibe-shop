@@ -20,6 +20,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("PUT /api/cart/items/{product_id}", WithUser(SetCartItemQuantity))
 	mux.HandleFunc("DELETE /api/cart/items/{product_id}", WithUser(RemoveCartItem))
 	mux.HandleFunc("POST /api/orders", WithUser(CreateOrder))
+	mux.HandleFunc("GET /api/orders", WithUser(ListOrders))
 	mux.HandleFunc("GET /api/orders/{id}", WithUser(GetOrder))
 	return mux
 }

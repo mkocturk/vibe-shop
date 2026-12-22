@@ -110,3 +110,55 @@ Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "20
 
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
 
+## V10: Web arayüzü (yapılıyor)
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür. Bunların hepsini curl olmadan, tarayıcıdan yapar. Görünüm `frontend/design/` içindeki 1-5 numaralı tasarımlara uyar; 6 numara (yönetici paneli) bu sürümde yok.
+
+### Sayfalar
+| Adres | Kim | İçerik |
+|---|---|---|
+| `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
+| `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
+| `/giris` | herkes | `Giriş yap`, `Hesap oluştur`, `Giriş yapmadan ürünlere göz at` |
+| `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, `Siparişi ver` |
+| `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin kalemleri ve toplamı. Sipariş verince burası açılır, yeni sipariş seçilidir |
+
+- Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
+- Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
+- Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
+- Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
+- Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
+
+### Giriş
+- `Giriş yap` ve `Hesap oluştur`, Keycloak'ın kendi sayfasını açar (authorization code + PKCE). Parola siteye gelmez. İş bitince kişi geldiği sayfaya döner.
+- Giriş yapmamış kişi `Sepete ekle`'ye basınca girişe gider. Dönünce seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
+- Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
+- Keycloak'a web için ayrı bir açık istemci eklenir: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
+- `vibe-shop-cli` ile parolayla token alma, yerel geliştirme için yönetici paneli gelene kadar açık kalır.
+- Keycloak ayar dosyası yalnızca ilk açılışta okunur. Eski Keycloak verisi olan, istemciyi panelden ekler ya da veriyi sıfırlar; ikisi de README'de anlatılır.
+
+### API
+Yeni tek route, yeni tablo yok:
+
+| İstek | Kim | Yanıt |
+|---|---|---|
+| `GET /api/orders` | giriş yapan | `200`, yalnızca kendi siparişleri, en yenisi üstte, `GET /api/orders/{id}` ile aynı alanlarla; sipariş yoksa `[]`. Yönetici de yalnızca kendininkileri görür |
+
+### Teknoloji ve klasörler
+- `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Testler için Vitest, Testing Library ve Playwright.
+- Tasarım görselleri `frontend/design/` içindedir.
+- `docker compose up --build` arayüzü de açar: `http://localhost:3000` (`WEB_PORT` ile değişir). nginx dosyaları sunar, `/api` isteklerini API'ye iletir. Geliştirirken aynı işi Vite yapar. CORS eklenmez.
+- `CLAUDE.md`'deki "`backend/` dışına kod koyma" kuralı `frontend/`'i kapsayacak şekilde değişir.
+
+### Testler ve bitti sayılması için
+- [ ] `GET /api/orders` için Go testleri: sıralama, boş liste, başkasının siparişi görünmez, `401`, `503`.
+- [ ] Vitest: her sayfanın dolu, boş, yükleniyor ve hata durumu; `409` mesajı; tükenen üründe pasif buton.
+- [ ] Playwright, gerçek API ve Keycloak ile: kayıt ol, girişsizken ürün ekle, dönünce sepette bir kez görünsün, sipariş ver, siparişlerde görünsün, sayfayı yenile, oturum sürsün, çıkış yap.
+- [ ] Token `localStorage`'a, `sessionStorage`'a ve log'a yazılmaz.
+- [ ] Temiz bir kopyada README'deki adımlarla `http://localhost:3000` açılır.
+- [ ] Önceki Go testleri ve `api.http` istekleri çalışmaya devam eder.
+
+### V10'da yok
+- Yönetici paneli, telefon ve tablet görünümü (sonra yapılacak), karanlık tema.
+- Arama kutusu (arama sürümüyle gelecek), ürün başına birden fazla fotoğraf, fotoğraf yükleme.
+- Tasarım 4'teki `Ödendi` ve `Teslim edildi`: API'de ödeme ve sipariş durumu yok.
+- Keycloak giriş sayfasının görünümünü değiştirme.

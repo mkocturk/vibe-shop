@@ -68,6 +68,7 @@ func TestCartAndOrderNeedLogin(t *testing.T) {
 		{http.MethodPut, "/api/cart/items/abc", "not json"},
 		{http.MethodDelete, "/api/cart/items/2", ""},
 		{http.MethodPost, "/api/orders", ""},
+		{http.MethodGet, "/api/orders", ""},
 	} {
 		if rec := sendAs("", tt.method, tt.path, tt.body); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s: status = %d, want %d", tt.method, tt.path, rec.Code, http.StatusUnauthorized)

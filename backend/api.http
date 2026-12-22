@@ -88,6 +88,10 @@ Authorization: Bearer {{user}}
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}
 
+### Siparişlerim, en yenisi üstte → 200
+GET {{host}}/api/orders
+Authorization: Bearer {{user}}
+
 ### Siparişi gör, yalnızca sahibi ve yönetici → 200
 GET {{host}}/api/orders/{{order}}
 Authorization: Bearer {{user}}
@@ -138,6 +142,9 @@ GET {{host}}/api/cart
 
 ### Hata: girişsiz sipariş görme → 401
 GET {{host}}/api/orders/{{order}}
+
+### Hata: girişsiz sipariş listesi → 401
+GET {{host}}/api/orders
 
 ### Hata: olmayan sipariş → 404
 GET {{host}}/api/orders/999999

@@ -143,16 +143,48 @@ func OrderByID(id int) (Order, error) {
 	if result.RowsAffected == 0 {
 		return Order{}, ErrOrderNotFound
 	}
-	err := db.Table("order_items").
-		Select("product_id, name, price, quantity").
-		Where("order_id = ?", id).
-		Order("product_id").
-		Scan(&order.Items).Error
-	if err != nil {
+	orders := []Order{order}
+	if err := fillItems(orders); err != nil {
 		return Order{}, err
 	}
-	order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
-	order.Total = fillAmounts(order.Items)
-	order.TotalText = formatTL(order.Total)
-	return order, nil
+	return orders[0], nil
+}
+
+// OrdersOf returns the user's orders, newest first. Without orders the list is empty, not nil.
+func OrdersOf(userID int) ([]Order, error) {
+	orders := []Order{}
+	if err := db.Where("user_id = ?", userID).Order("id DESC").Find(&orders).Error; err != nil {
+		return nil, err
+	}
+	if err := fillItems(orders); err != nil {
+		return nil, err
+	}
+	return orders, nil
+}
+
+// fillItems reads the items of all these orders in one query and fills in the amounts.
+func fillItems(orders []Order) error {
+	if len(orders) == 0 {
+		return nil
+	}
+	ids := make([]int, len(orders))
+	for i, order := range orders {
+		ids[i] = order.ID
+	}
+	var rows []orderItemRow
+	if err := db.Where("order_id IN ?", ids).Order("product_id").Find(&rows).Error; err != nil {
+		return err
+	}
+	items := map[int][]CartItem{}
+	for _, row := range rows {
+		items[row.OrderID] = append(items[row.OrderID], CartItem{ProductID: row.ProductID, Name: row.Name, Price: row.Price, Quantity: row.Quantity})
+	}
+	for i := range orders {
+		order := &orders[i]
+		order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
+		order.Items = items[order.ID]
+		order.Total = fillAmounts(order.Items)
+		order.TotalText = formatTL(order.Total)
+	}
+	return nil
 }

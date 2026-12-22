@@ -167,12 +167,57 @@ func TestOrderPOSTKeepsCartWhenOrderCannotBeSaved(t *testing.T) {
 	checkCart(t, userID, []store.CartItem{{ProductID: 2, Name: "Kupa", Price: 8990, PriceText: "89,90 TL", Quantity: 77, Subtotal: 692230, SubtotalText: "6.922,30 TL"}}, 692230)
 }
 
-func TestOrdersGETReturnsMethodNotAllowed(t *testing.T) {
+func TestOrdersDELETEReturnsMethodNotAllowed(t *testing.T) {
 	rec := httptest.NewRecorder()
-	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/orders", nil))
+	newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/orders", nil))
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
+
+func TestOrdersGETReturnsOwnOrdersNewestFirst(t *testing.T) {
+	userID, other := newUser(t), newUser(t)
+	addItem(userID, `{"product_id": 3, "quantity": 1}`)
+	addItem(userID, `{"product_id": 2, "quantity": 2}`)
+	first := strings.TrimSpace(placeOrder(userID).Body.String())
+	addItem(other, `{"product_id": 2, "quantity": 1}`)
+	orderCart(t, other)
+	addItem(userID, `{"product_id": 1, "quantity": 1}`)
+	second := strings.TrimSpace(placeOrder(userID).Body.String())
+
+	rec := sendAsUser(userID, http.MethodGet, "/api/orders", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", got, "application/json")
+	}
+	// Each order is exactly what placing it returned.
+	if want := "[" + second + "," + first + "]\n"; rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body, want)
+	}
+}
+
+func TestOrdersGETWithoutOrdersIsAnEmptyList(t *testing.T) {
+	rec := sendAsUser(newUser(t), http.MethodGet, "/api/orders", "")
+	if rec.Code != http.StatusOK || rec.Body.String() != "[]\n" {
+		t.Errorf("%d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, "[]\n")
+	}
+}
+
+func TestOrdersGETShowsAdminOnlyTheirOwn(t *testing.T) {
+	userID := newUser(t)
+	addItem(userID, `{"product_id": 2, "quantity": 1}`)
+	order := orderCart(t, userID)
+
+	admin := tokenFor(fmt.Sprintf("admin-without-orders-%d", userID), "admin")
+	if rec := sendAs(admin, http.MethodGet, fmt.Sprintf("/api/orders/%d", order.ID), ""); rec.Code != http.StatusOK {
+		t.Fatalf("admin reading the order by number: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	rec := sendAs(admin, http.MethodGet, "/api/orders", "")
+	if rec.Code != http.StatusOK || rec.Body.String() != "[]\n" {
+		t.Errorf("%d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, "[]\n")
 	}
 }
 
