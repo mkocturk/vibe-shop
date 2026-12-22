@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { defter, fakeApi, json, kalem, open, page, text, tisort } from '@/test/helpers'
 import type { Product } from '@/lib/api'
 
@@ -228,5 +228,126 @@ describe('pages', () => {
     expect(await names()).toEqual(['Kalem'])
     expect(screen.getByRole('heading', { name: 'Kalem' }).closest('ul')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('status', { name: 'Yükleniyor' })).not.toBeInTheDocument()
+  })
+})
+
+describe('search', () => {
+  const none = json(page())
+  const answers = {
+    [CATEGORIES]: categories,
+    'GET /api/products': json(page(kalem, defter, tisort)),
+    'GET /api/products?q=tisort': json(page(tisort)),
+    'GET /api/products?q=kal': json(page(kalem)),
+    'GET /api/products?q=yok': none,
+    'GET /api/products?q=kal&category_id=1': none,
+    'GET /api/products?q=kal&category_id=2': json(page(kalem)),
+  }
+  const box = () => screen.getByRole<HTMLInputElement>('searchbox', { name: 'Ürün ara' })
+  const searches = (fetch: ReturnType<typeof fakeApi>) => fetch.mock.calls.map(([url]) => url).filter((url) => url.includes('q='))
+
+  test('starts by itself after a pause in the typing, with one request', async () => {
+    const fetch = fakeApi(answers)
+    open('/')
+    await names()
+    await userEvent.type(box(), 'tisort')
+    expect(searches(fetch)).toEqual([])
+    expect(await screen.findByText('1 ürün')).toBeVisible()
+    expect(await names()).toEqual(['Tişört'])
+    expect(searches(fetch)).toEqual(['/api/products?q=tisort'])
+    expect(box()).toHaveFocus()
+    expect(box()).toHaveValue('tisort')
+  })
+
+  test('waits 300 ms', async () => {
+    const fetch = fakeApi(answers)
+    open('/')
+    await names()
+    vi.useFakeTimers()
+    try {
+      fireEvent.change(box(), { target: { value: 'ka' } })
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      fireEvent.change(box(), { target: { value: 'kal' } })
+      await act(() => vi.advanceTimersByTimeAsync(299))
+      expect(searches(fetch)).toEqual([])
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(searches(fetch)).toEqual(['/api/products?q=kal'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('keeps the spaces that are being typed, but does not search for them', async () => {
+    const fetch = fakeApi(answers)
+    open('/')
+    await names()
+    await userEvent.type(box(), ' kal ')
+    expect(await screen.findByText('1 ürün')).toBeVisible()
+    expect(box()).toHaveValue(' kal ')
+    expect(searches(fetch)).toEqual(['/api/products?q=kal'])
+  })
+
+  test('an answer that comes late does not replace a newer one', async () => {
+    let answerLate: (response: Response) => void
+    fakeApi({ ...answers, 'GET /api/products?q=kal': () => new Promise((resolve) => (answerLate = resolve)) })
+    open('/?ara=kal')
+    await userEvent.clear(box())
+    await userEvent.type(box(), 'tisort')
+    expect(await names()).toEqual(['Tişört'])
+    await act(async () => answerLate(await json(page(kalem))()))
+    expect(await names()).toEqual(['Tişört'])
+  })
+
+  test('the address opens it, and works together with a category', async () => {
+    fakeApi(answers)
+    open('/?ara=kal&kategori=2')
+    expect(await names()).toEqual(['Kalem'])
+    expect(box()).toHaveValue('kal')
+    expect(texts(links('Kategoriler'))).toEqual(['Tümü', 'Giyim', 'Kırtasiye']) // the search does not hide any
+
+    await userEvent.click(screen.getByRole('link', { name: 'Giyim' }))
+    expect(await screen.findByText('"kal" için ürün bulunamadı')).toBeVisible()
+    expect(box()).toHaveValue('kal')
+    await userEvent.click(screen.getByRole('link', { name: 'Tümü' }))
+    expect(await names()).toEqual(['Kalem'])
+  })
+
+  test('starts from the first page and stays in the category', async () => {
+    fakeApi({ ...answers, 'GET /api/products?category_id=2&page=2': json({ items: [defter], total: 13, page: 2, page_count: 2 }) })
+    open('/?kategori=2&sayfa=2')
+    expect(await names()).toEqual(['Defter'])
+    await userEvent.type(box(), 'kal')
+    expect(await screen.findByRole('heading', { name: 'Kalem' })).toBeVisible()
+    expect(current('Kategoriler')).toEqual(['Kırtasiye'])
+  })
+
+  test('can be cleared when nothing is found', async () => {
+    fakeApi(answers)
+    open('/')
+    await names()
+    await userEvent.type(box(), 'yok')
+    expect(await screen.findByText('"yok" için ürün bulunamadı')).toBeVisible()
+    await userEvent.click(screen.getByRole('link', { name: 'Aramayı temizle' }))
+    expect(await names()).toHaveLength(3)
+    expect(box()).toHaveValue('')
+  })
+
+  test('the box follows the address when the menu is used', async () => {
+    const fetch = fakeApi(answers)
+    open('/?ara=kal')
+    expect(await names()).toEqual(['Kalem'])
+    await userEvent.type(box(), 'x') // not searched for yet
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Ürünler' }))
+    expect(box()).toHaveValue('')
+    expect(await screen.findByText('3 ürün')).toBeVisible()
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    expect(searches(fetch)).toEqual(['/api/products?q=kal'])
+  })
+
+  test('takes at most the 100 characters the API allows', async () => {
+    const long = 'a'.repeat(100)
+    fakeApi({ ...answers, [`GET /api/products?q=${long}`]: none })
+    open(`/?ara=${long}bbb`)
+    expect(await screen.findByText(`"${long}" için ürün bulunamadı`)).toBeVisible()
+    expect(box()).toHaveAttribute('maxLength', '100')
   })
 })

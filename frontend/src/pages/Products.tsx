@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import kupa from '@/assets/kupa.webp'
 import tisort from '@/assets/tisort.webp'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
 import { ProductCard } from '@/components/ProductCard'
+import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { buttonVariants } from '@/components/ui/button'
 import { isNotFound, listCategories, listProducts, type ProductQuery } from '@/lib/api'
 import { useLoad } from '@/lib/useLoad'
@@ -25,8 +26,8 @@ async function loadPage(query: ProductQuery) {
   }
 }
 
-function useProducts({ category, page }: ProductQuery) {
-  return useLoad(useCallback(() => loadPage({ category, page }), [category, page]))
+function useProducts({ search, category, page }: ProductQuery) {
+  return useLoad(useCallback(() => loadPage({ search, category, page }), [search, category, page]))
 }
 
 function CategoryLink({ to, current, children }: { to: string; current: boolean; children: string }) {
@@ -44,15 +45,17 @@ function CategoryLink({ to, current, children }: { to: string; current: boolean;
 
 export function Products() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const categories = useLoad(listCategories)
   const withProducts = categories.state === 'ready' ? categories.data.filter((category) => category.product_count > 0) : []
 
+  const search = (params.get('ara') ?? '').replaceAll('\0', '').trim().slice(0, MAX_SEARCH)
   const page = numberIn(params.get('sayfa')) ?? 1
   const wanted = numberIn(params.get('kategori'))
   const chosen = withProducts.find((category) => category.id === wanted)?.id
   // Both requests start at once; until the categories are there, the one in the address is taken as it is.
   const category = categories.state === 'ready' ? chosen : wanted
-  const products = useProducts({ category, page })
+  const products = useProducts({ search, category, page })
 
   const list = products.state === 'ready' ? products.data : products.state === 'loading' ? products.previous : undefined
   const pastTheEnd = products.state === 'ready' && products.data.page_count > 0 && page > products.data.page_count
@@ -99,12 +102,17 @@ export function Products() {
       </section>
 
       <section aria-labelledby="products" className="mt-10">
-        <h2 id="products" ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
-          Ürünler
-        </h2>
-        <p aria-live="polite" className="mt-1 mb-6 min-h-5 text-sm text-muted-foreground">
-          {!loading && list && list.total > 0 && `${list.total} ürün`}
-        </p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 id="products" ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
+              Ürünler
+            </h2>
+            <p aria-live="polite" className="mt-1 min-h-5 text-sm text-muted-foreground">
+              {!loading && list && list.total > 0 && `${list.total} ürün`}
+            </p>
+          </div>
+          <SearchBox value={search} onSearch={(next) => navigate(hrefWith({ ara: next || undefined }), { replace: true })} />
+        </div>
         {withProducts.length > 0 && (
           <nav aria-label="Kategoriler" className="mb-6 flex flex-wrap gap-2">
             <CategoryLink to={hrefWith({ kategori: undefined })} current={!chosen}>
@@ -122,7 +130,18 @@ export function Products() {
         {!loading &&
           list &&
           (list.total === 0 ? (
-            <Empty>Henüz ürün yok</Empty>
+            <Empty>
+              {search ? (
+                <>
+                  <p aria-live="polite">{`"${search}" için ürün bulunamadı`}</p>
+                  <Link to={hrefWith({ ara: undefined })} className={buttonVariants({ size: 'lg' })}>
+                    Aramayı temizle
+                  </Link>
+                </>
+              ) : (
+                'Henüz ürün yok'
+              )}
+            </Empty>
           ) : (
             <>
               <ul aria-busy={products.state === 'loading'} className={cn(grid, 'transition-opacity aria-busy:opacity-50')}>

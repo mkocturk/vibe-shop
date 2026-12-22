@@ -1069,3 +1069,15 @@ Plandaki 200 ms sınırının çok altında, indeks eklenmedi. Log'larda token v
 **Vitest:** 96 test geçti. Kategori ve sayfa testleri kod yazılmadan önce çalıştırıldı, 19'u başarısızdı. Lint ve build temiz.
 
 Ayrı Compose projesi, 29 ürün, Chromium ve Firefox: `Sonraki` ve numarayla gezme, yenileme, geri ve ileri, kategoriyle birlikte sayfa, ürün sayfasından geri dönüş. Sayfa değişince listenin başına çıkılır. `sayfa=99` son sayfayı (adres `sayfa=3` olur), `sayfa=abc` ilkini, boş ve olmayan kategori hepsini gösterir. `GET /api/categories` `500` verirken ürünler ve sayfalar çalışır, yalnızca kategori düğmeleri çıkmaz.
+
+## 2026-12-23 · Görev 47: arama kutusu (site)
+
+**Vitest:** 105 test geçti, 9'u yeni ve kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, 29 ürün, Chromium ve Firefox:
+
+- `TİŞÖRT` hızlı yazıldı: tek istek, Tişört bulundu, odak kutuda kaldı.
+- Sayfa, kategori, yenileme ve geri tuşu aramayı korudu; kutu adresle birlikte değişti.
+- `Kırtasiye` içinde `silgi`: `"silgi" için ürün bulunamadı`; `Tümü`'ne basınca 5 ürün.
+- 900 ms geciktirilen eski yanıt (`ka`), yeni sonucun (`kalem 1`) yerine geçmedi.
+- `%<b>"&#yok` olduğu gibi arandı ve gösterildi. Konsolda hata yok.

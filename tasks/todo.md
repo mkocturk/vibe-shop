@@ -19,7 +19,7 @@ Kurallar `SPEC.md`'nin V12 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Kategori düğmeleri `GET /api/categories`'ten; `kategori` ve `sayfa` adresten okunup API'ye gider. Yeni sonuç gelene kadar eski liste soluk kalır.
   - Dosyalar: `src/pages/Products.tsx`, `src/components/Pagination.tsx`, `src/lib/useLoad.ts`, `src/lib/api.ts`, testleri
   - Dene: 25 ürünle gez, yenile, geri git; `sayfa=99`, `sayfa=abc`; kategoriler hata verirken ürünler görünsün; Chromium ve Firefox.
-- [ ] **Görev 47: arama kutusu (site)** (45 ve 46'dan sonra)
+- [x] **Görev 47: arama kutusu (site)** (45 ve 46'dan sonra)
   - 300 ms beklemeyle arama, `ara` adreste; geç gelen yanıt yok sayılır; sonuç yoksa mesaj ve `Aramayı temizle`.
   - Dosyalar: `src/pages/Products.tsx`, `src/components/SearchBox.tsx`, testleri
   - Dene: hızlı yaz (tek istek), kategori değiştir, geri git, kutu odağını kaybetmesin; Chromium ve Firefox.

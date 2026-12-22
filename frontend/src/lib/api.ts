@@ -82,11 +82,12 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
   return response.json()
 }
 
-export type ProductQuery = { category?: number; page: number }
+export type ProductQuery = { search: string; category?: number; page: number }
 
-/** One page of the products, in the given category if there is one. */
-export function listProducts({ category, page }: ProductQuery) {
+/** One page of the products whose name has search in it, in the given category if there is one. */
+export function listProducts({ search, category, page }: ProductQuery) {
   const query = new URLSearchParams()
+  if (search) query.set('q', search)
   if (category !== undefined) query.set('category_id', String(category))
   if (page > 1) query.set('page', String(page))
   return request<ProductPage>('GET', query.size > 0 ? `/api/products?${query}` : '/api/products')
