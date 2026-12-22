@@ -968,3 +968,16 @@ Tarayıcı konsolunda hata, log'larda token ya da parola yok.
 - `localStorage`, `sessionStorage` ve bütün log'larda token yok; log'larda parola yok.
 - Bitince `vibe-shop-e2e` container'ı, volume'u ve image'ı kalmadı. Docker volume listesi öncekiyle aynı, açık olan mağaza çalışmaya devam etti.
 - İlk deneme başarısızdı: test, kayıt formu gelmeden giriş formunu dolduruyordu. Hata testteydi.
+
+## 2026-12-23 · Görev 38 ve V10 son kontrolü
+
+| Kontrol | Sonuç |
+|---|---|
+| Go testleri, `-race` | 79 testin 79'u; `gofmt` ve `go vet` temiz |
+| Temiz `git clone`, `make check-web` | 67 testin 67'si; lint ve build temiz |
+| Temiz `git clone`, `docker compose up --build` | Site açılır, kayıt ve giriş çalışır |
+| `api.http` | 33 isteğin 33'ü başlığında yazan kodu verir |
+| Uçtan uca test | Görev 37'de art arda 3 kez geçti; sonrasında yalnızca belgeler ve `Makefile` değişti |
+| Log'lar | Token ve parola yok |
+
+**Eski Keycloak verisi:** web istemcisi olmayan sürüm (`5fa6e95`) ayrı bir projede açıldı, sepete 2 Kupa eklendi, sonra yeni sürüme geçildi. Giriş sayfası önce `400` verdi; README'deki komuttan sonra eski hesapla giriş yapıldı ve sepet yerindeydi.
