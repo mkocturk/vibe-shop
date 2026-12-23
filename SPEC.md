@@ -233,6 +233,55 @@ Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya d�
 - API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 - Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
+## V14: ürün, stok ve kategori yönetimi (yapılıyor)
+Yönetici ürünleri, stoku ve kategorileri siteden yönetir; `api.http` gerekmez. Yeni route, tablo ve kütüphane yoktur. Fotoğraf yükleme V15'tedir, o zamana kadar yeni ürünler gri kutuyla görünür.
+
+### API
+- `GET /api/products` isteğe bağlı `stock` alır: `in` stokta olanlar, `out` tükenenler. `q`, `category_id` ve `page` ile birlikte çalışır. Başka değer `400`, müşteri `403`, token'sız istek `401` alır.
+- Aynı yanıtta yöneticiye sayılar da döner: `"stock_counts": {"all": 40, "in": 38, "out": 2}`. Sayılar aramaya ve kategoriye uyar, `stock` süzgecinden etkilenmez. Müşteriye ve token'sız isteğe bu alan dönmez.
+- `PUT /api/products/{id}` isteğe bağlı `expected_stock` alır (0-1.000.000, yanlışsa `400`). Ürünün o anki stoku bundan farklıysa hiçbir şey değişmez ve `409`, `stock has changed` döner. Kontrol ve kayıt tek işlemdir; aynı anda gelen sipariş araya giremez. Alan yoksa bugünkü gibi çalışır.
+
+### Yönetim: Ürünler
+Adres `/yonetim/urunler?ara=kupa&stok=tukenen&sayfa=2` (`stokta`, `tukenen`). Görünüm `frontend/design/10.jpeg`'e uyar. Tasarımda unutulan `Stok` alanı `6.jpeg`'deki gibi `Fiyat (TL)`'nin altındadır, stok uyarısı onun altında çıkar.
+
+- Soldaki menüde `Siparişler`, `Ürünler`, `Kategoriler` ve `Mağazaya dön` vardır. `/yonetim` yine siparişlere gider.
+- Üstte `Toplam ürün`, `Stokta`, `Tükenen` kutuları sayıları gösterir; basınca tablo süzülür, seçili kutu belli olur. Arama yapılırken sayılar aramaya göredir.
+- Tabloda numara, ad, kategori, fiyat, stok, durum, `Düzenle` ve `Sil` vardır; en yenisi üsttedir, sayfada 12 ürün. Arama kutusu ve sayfa düğmeleri ana sayfadakiler gibi çalışır. Geçersiz adres değerlerinin kuralı Siparişler'deki gibidir.
+- `Düzenle` ve `Yeni ürün` sağdaki formu açar: `Ad`, `Kategori` (`Kategorisiz` de seçilir), `Fiyat (TL)`, `Stok`. İkisine de basılmadıysa sağda `Düzenlemek için bir ürün seç` yazar.
+- Fiyat Türkçe yazılır: `1999,90`, `1.999,90`, `1999`. `19.99` kabul edilmez: `Kuruşu virgülle yaz: 19,99`. Yazılan metin ondalıklı sayıya çevrilmeden kuruşa dönüştürülür.
+- `Kaydet`'e basınca eksik ya da yanlış alanın altında Türkçe hata yazar, ilk hatalı alana gidilir ve istek gönderilmez. Sınırlar API'ninkilerle aynıdır.
+- Kaydedince tablo ve sayılar yenilenir, `Kaydedildi` yazar, form o üründe açık kalır. Kaydedilemezse hata görünür, yazılanlar kaybolmaz. Çift tıklama tek ürün ekler. `İptal` yazılanları geri alır, yeni üründe formu kapatır.
+- Site düzenlerken hep `expected_stock` gönderir. Stok bu arada değiştiyse kayıt yapılmaz, `Stok bu arada 35 oldu. Kontrol edip yeniden kaydet.` yazar. Yazılanlar kalır; stok alanına dokunulmadıysa yeni stok oraya yazılır. İkinci `Kaydet` yeni stoka göre kontrol edilir.
+- Kategoriler yüklenemezse ürünün kategorisi değiştirilemez ama öteki alanlar kaydedilir, kategori aynı kalır.
+
+### Yönetim: Kategoriler
+Adres `/yonetim/kategoriler`. Görünüm `frontend/design/11.jpeg`'e uyar.
+
+- Tabloda ad, ürün sayısı, `Düzenle` ve `Sil`; sağda yalnızca `Ad` alanı olan form vardır. Boş kategoriler de görünür. Arama ve sayfa yoktur.
+- Ad 1-50 karakterdir. Aynı ad varsa alanın altında `Bu adda bir kategori zaten var` yazar.
+
+### Silme
+Görünüm `frontend/design/12.jpeg`'deki pencereye uyar.
+
+- `Sil` bir onay penceresi açar: `Kupa silinsin mi?`, `Ürün sepetlerden de çıkar. Bu işlem geri alınamaz. Eski siparişler değişmez.`, `Vazgeç` ve `Sil`. Pencere açılınca `Vazgeç` seçilidir, `Esc` kapatır.
+- İçinde ürün olan kategoride pencere silmeye izin vermez: `Giyim silinemez: içinde 3 ürün var. Önce ürünlerin kategorisini değiştir.` Ürün bu arada eklendiyse API'nin `409` yanıtı aynı biçimde anlatılır.
+- Silinen kayıt formda açıksa form kapanır. Kayıt bu arada başka yerden silinmişse `Bu ürün artık yok` (kategoride `Bu kategori artık yok`) yazar ve tablo yenilenir.
+- Sayfadaki son ürün silinince son sayfaya gidilir.
+
+### Ortak
+- Yetki, giriş penceresi, yükleniyor, boş (`Henüz ürün yok`, `Tükenen ürün yok`, `"xyz" için ürün bulunamadı`, `Henüz kategori yok`) ve hata durumları Siparişler sayfasındaki gibidir.
+- Müşteri değişikliği sayfayı yeniden açınca ya da yenileyince görür.
+- Parolayla token alma canlıya almaya kadar açık kalır.
+
+### Ne zaman biter
+- Yönetici siteden kategori ve ürün ekler, müşteri onu satın alır, yönetici stoku değiştirir ve ürünü siler: uçtan uca test bunu baştan sona dener.
+- Düzenleme açıkken sipariş verilirse stok bozulmaz: hem API testinde aynı anda, hem tarayıcıda denenir.
+- Müşteri hiçbir yanıtta stok adedi ya da `stock_counts` görmez.
+- V13 verisiyle açılır, sıfırlamak gerekmez. `api.http`'deki eski istekler aynı yanıtı verir.
+
+### V14'te yok
+Fotoğraf yükleme (V15), birden fazla ürünü birlikte değiştirme, tabloda sıralama ve kategoriye göre süzme, kaydedilmemiş form için uyarı, silineni geri getirme.
+
 ## Şimdilik yok
 - Yönetim: ürün, stok ve kategori ekranları (sonraki sürüm, V14). O zamana kadar `api.http` kullanılır.
 - Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
