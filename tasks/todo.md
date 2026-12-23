@@ -25,7 +25,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek, V12 verisinin kopyasıyla açılış.
 
-- [ ] **Görev 53: Siparişlerim'de durum ve teslimat (site)** (51'den sonra)
+- [x] **Görev 53: Siparişlerim'de durum ve teslimat (site)** (51'den sonra)
   - Durum etiketi, tarihli üç adımlı çizgi (atlanan adım tarihsiz), toplamın altında teslimat bilgileri; ekran okuyucu durumu söyler.
   - Dosyalar: `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/DeliveryDetails.tsx`, `src/pages/Orders.tsx`, `src/lib/api.ts`, `Orders.test.tsx`
   - Dene: üç durum, atlanan adım, teslimatsız eski sipariş; `7.jpeg` ile karşılaştır; Chromium ve Firefox.

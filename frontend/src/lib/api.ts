@@ -30,8 +30,17 @@ export type Cart = { items: CartItem[]; total: number; total_text: string }
 /** Who gets an order, and where. */
 export type Delivery = { name: string; phone: string; city: string; district: string; address: string }
 
-/** delivery is null for the orders from before V13. */
-export type Order = Cart & { id: number; created_at: string; delivery: Delivery | null }
+export type OrderStatus = 'received' | 'shipped' | 'delivered'
+
+/** The times are null for a step that is not reached or was skipped, and delivery for the orders from before V13. */
+export type Order = Cart & {
+  id: number
+  created_at: string
+  status: OrderStatus
+  shipped_at: string | null
+  delivered_at: string | null
+  delivery: Delivery | null
+}
 
 /** How many products these are together: two shirts and a mug are 3. */
 export const countOf = (items: CartItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)

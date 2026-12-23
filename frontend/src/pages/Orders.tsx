@@ -1,14 +1,16 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
+import { DeliveryDetails } from '@/components/DeliveryDetails'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
+import { StatusBadge } from '@/components/StatusBadge'
+import { StatusSteps } from '@/components/StatusSteps'
 import { buttonVariants } from '@/components/ui/button'
 import { countOf, listOrders, type Order } from '@/lib/api'
+import { dateText } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
 import { useLoad } from '@/lib/useLoad'
 import { cn } from '@/lib/utils'
-
-const dateOf = (order: Order) => new Date(order.created_at).toLocaleDateString('tr-TR', { dateStyle: 'long' })
 
 export function Orders() {
   const { auth } = useAuth()
@@ -59,8 +61,11 @@ function OrderList({ orders }: { orders: Order[] }) {
                 <span>Sipariş #{order.id}</span>
                 <span>{order.total_text}</span>
               </span>
-              <span className="text-sm text-muted-foreground">
-                {dateOf(order)} · {countOf(order.items)} ürün
+              <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <span className="text-sm text-muted-foreground">
+                  {dateText(order.created_at)} · {countOf(order.items)} ürün
+                </span>
+                <StatusBadge status={order.status} />
               </span>
             </button>
           </li>
@@ -77,7 +82,8 @@ function Details({ order }: { order: Order }) {
       <h2 id="order" className="text-xl font-semibold tracking-tight">
         Sipariş #{order.id}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{dateOf(order)}</p>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">{dateText(order.created_at)}</p>
+      <StatusSteps order={order} />
       <ul className="my-6 flex flex-col gap-4 border-y py-6">
         {order.items.map((item) => (
           <li key={item.product_id} className="flex items-center gap-4">
@@ -95,6 +101,11 @@ function Details({ order }: { order: Order }) {
         <span>Toplam</span>
         <span>{order.total_text}</span>
       </p>
+      {order.delivery && (
+        <div className="mt-6 border-t pt-6">
+          <DeliveryDetails delivery={order.delivery} />
+        </div>
+      )}
     </section>
   )
 }

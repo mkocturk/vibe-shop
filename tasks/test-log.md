@@ -1160,3 +1160,11 @@ Ayrı Compose projesi, gerçek Keycloak, sırayla:
 
 ### V13 ara kontrol (API)
 V12 sürümünde iki sipariş ve dolu bir sepet oluşturuldu, aynı veri yeni sürümle açıldı: siparişler, sepet ve ürünler aynı; siparişler `received` ve teslimatsız. Müşterinin adı ilk isteğine kadar `null`, sonra `ayse`. `api.http`'deki 62 isteğin 62'si beklenen kodu verdi. Log'larda teslimat bilgisi, parola ve token yok.
+
+## 2026-12-23 · Görev 53: Siparişlerim'de durum ve teslimat (site)
+
+**Vitest:** 135 test geçti; 6 yeni test kod yazılmadan başarısızdı. Lint ve build temiz. `npm run e2e` geçti.
+
+Ayrı Compose projesi, gerçek API, Chromium ve Firefox: üç durum, kargo adımı atlanmış sipariş (adım dolu, tarihsiz) ve teslimat bilgisi olmayan sipariş (bölüm yok) doğru göründü. Ekran okuyucu her adımda `tamamlandı`, `şu anki durum` ya da `bekliyor` duyar. Konsolda hata yok.
+
+Görünüm `7.jpeg` ile karşılaştırıldı. İki bilerek bırakılan fark: etiket ile ürün adedi arasında boşluk var; ilçe ve il, `8.jpeg`'deki gibi adresin altında ayrı satırda.

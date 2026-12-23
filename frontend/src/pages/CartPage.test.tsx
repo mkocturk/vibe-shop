@@ -9,7 +9,7 @@ const SET = 'PUT /api/cart/items/1'
 const full = cart(item(tisort, 2), item(kalem, 1))
 const ORDERS = 'GET /api/orders'
 const delivery = { name: 'Ayşe Yılmaz', phone: '05550000000', city: 'İstanbul', district: 'Kadıköy', address: 'Örnek Sokak No: 1\nDaire: 2' }
-const order = { id: 7, created_at: '2026-12-22T10:00:00Z', items: full.items, total: 1, total_text: 'toplam', delivery }
+const order = { id: 7, created_at: '2026-12-22T10:00:00Z', items: full.items, total: 1, total_text: 'toplam', status: 'received', shipped_at: null, delivered_at: null, delivery }
 
 const sent = (fetch: ReturnType<typeof fakeApi>, request: string) =>
   fetch.mock.calls.filter(([url, init]) => `${init?.method} ${url}` === request).map(([, init]) => init?.body && JSON.parse(String(init.body)))
