@@ -100,3 +100,23 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.
+
+## V14: ürün, stok ve kategori yönetimi
+Sürüm bitince bu kararlar yukarıdaki başlıklara dağıtılır.
+
+- **Sıra:** önce API'nin iki küçük eki (57, 58), sonra Kategoriler (59), Ürünler (60-62). Kategoriler sayfası küçüktür ve API'den yeni bir şey istemez; menü, form alanı ve silme penceresi orada kurulur, Ürünler bunları kullanır.
+- **Sayılar** tek sorgudadır: `COUNT(*) FILTER (WHERE stock > 0)`. `total` de seçili süzgeçten bu sayılarla bulunur, ek sorgu gerekmez. Müşterinin sorgusu değişmez. `stock_counts` boşken JSON'a yazılmayan ayrı bir alandır; doldurmak yalnızca yönetici isteğinde olur.
+- **`stock` süzgecinin yetkisi** değerinden önce kontrol edilir: token'sız `401`, müşteri `403`, sonra yanlış değer `400`.
+- **`expected_stock`** `UPDATE ... WHERE id = ? AND stock = ?` ile kontrol edilir. Sipariş aynı anda satırı kilitlemişse `UPDATE` bekler ve koşula yeni stokla yeniden bakar; ayrı kilit gerekmez. Hiçbir satır değişmediyse nedeni sonradan okunur, API'nin hata sırasıyla: ürün yok ya da kategori yok `404`, sonra stok `409`.
+- **Yanıt yeni stoku söylemez**, yalnızca `stock has changed` der. Site ürünü yeniden okur: stok o arada bir daha değişmiş olabilir ve form zaten ürünün son halini ister.
+- **Fiyat** metin olarak işlenir: `src/lib/price.ts` yazımı kontrol eder, noktaları ve virgülü atıp kuruşu tam sayı okur. Ondalıklı sayı hiç oluşmaz. Formdaki ilk değer `price_text`'ten gelir, sitede hesap yapılmaz.
+- **`request()`** bugün her yanıtı JSON sayar; silme `204` ile boş gövde döndürür, bunun için küçük bir ek gerekir.
+- **Form alanı** (etiket, kutu, hata) `DeliveryForm`'dan `components/Field.tsx`'e çıkar; üç form da onu kullanır. Kategori seçimi tarayıcının `select`'idir. Silme penceresi, girişte de kullanılan `ui/dialog` iledir. Yeni kütüphane yoktur.
+- **Kaydedince** form `PUT` ya da `POST` yanıtıyla, tablo ve sayılar liste yeniden okunarak yenilenir. Yeni ürün en başa eklendiği için bulunulan sayfada görünmeyebilir; form açık kaldığından eklendiği yine bellidir.
+
+| Risk | Önlem |
+|---|---|
+| Sipariş ile düzenleme aynı anda gelir, stok bozulur | Görev 58'de aynı anda 20 sipariş ve düzenleme; sonda stok ile satılan adet tutmalı |
+| Stok adedi müşteriye sızar | Müşteri ve token'sız yanıtların ham metninde `stock` alanı aranır |
+| Yanlış okunan fiyat kaydedilir | Sınır ve belirsiz yazımların tablosu test edilir; şüpheli yazım reddedilir |
+| Ürünler sayfası fazla büyür | Form, tablo ve pencere ayrı dosyalardadır; üç görevde yapılır |
