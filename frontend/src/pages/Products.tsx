@@ -2,19 +2,18 @@ import { useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import kupa from '@/assets/kupa.webp'
 import tisort from '@/assets/tisort.webp'
+import { FilterLink } from '@/components/FilterLink'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
 import { ProductCard } from '@/components/ProductCard'
 import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { buttonVariants } from '@/components/ui/button'
+import { numberIn } from '@/lib/address'
 import { isNotFound, listCategories, listProducts, type ProductQuery } from '@/lib/api'
 import { useLoad } from '@/lib/useLoad'
 import { cn } from '@/lib/utils'
 
 const grid = 'grid gap-6 sm:grid-cols-2 lg:grid-cols-3'
-
-/** A number from 1 up in the address, or undefined if there is none. */
-const numberIn = (text: string | null) => (text !== null && /^[1-9]\d{0,14}$/.test(text) ? Number(text) : undefined)
 
 /** An unknown category shows every product. The list of categories may be missing, so the API's answer counts too. */
 async function loadPage(query: ProductQuery) {
@@ -28,19 +27,6 @@ async function loadPage(query: ProductQuery) {
 
 function useProducts({ search, category, page }: ProductQuery) {
   return useLoad(useCallback(() => loadPage({ search, category, page }), [search, category, page]))
-}
-
-function CategoryLink({ to, current, children }: { to: string; current: boolean; children: string }) {
-  return (
-    <Link
-      to={to}
-      aria-current={current || undefined}
-      // cn, since both the base style and the outline variant set the color of the border.
-      className={cn(buttonVariants({ variant: current ? 'default' : 'outline' }), !current && 'bg-card')}
-    >
-      {children}
-    </Link>
-  )
 }
 
 export function Products() {
@@ -115,13 +101,13 @@ export function Products() {
         </div>
         {withProducts.length > 0 && (
           <nav aria-label="Kategoriler" className="mb-6 flex flex-wrap gap-2">
-            <CategoryLink to={hrefWith({ kategori: undefined })} current={!chosen}>
+            <FilterLink to={hrefWith({ kategori: undefined })} current={!chosen}>
               Tümü
-            </CategoryLink>
+            </FilterLink>
             {withProducts.map(({ id, name }) => (
-              <CategoryLink key={id} to={hrefWith({ kategori: String(id) })} current={id === chosen}>
+              <FilterLink key={id} to={hrefWith({ kategori: String(id) })} current={id === chosen}>
                 {name}
-              </CategoryLink>
+              </FilterLink>
             ))}
           </nav>
         )}

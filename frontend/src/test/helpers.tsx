@@ -40,7 +40,8 @@ export function fakeApi(answers: Record<string, () => Promise<Response>>) {
   return fetch
 }
 
-export const ayse: AuthState = { status: 'in', username: 'ayse' }
+export const ayse: AuthState = { status: 'in', username: 'ayse', isAdmin: false }
+export const admin: AuthState = { status: 'in', username: 'yonetici', isAdmin: true }
 
 /** Starts in the given state; without one, nobody is logged in. refresh() finds that ayse has logged in. */
 export function fakeAuth(state: AuthState = { status: 'out' }) {

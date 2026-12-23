@@ -29,7 +29,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Durum etiketi, tarihli üç adımlı çizgi (atlanan adım tarihsiz), toplamın altında teslimat bilgileri; ekran okuyucu durumu söyler.
   - Dosyalar: `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/DeliveryDetails.tsx`, `src/pages/Orders.tsx`, `src/lib/api.ts`, `Orders.test.tsx`
   - Dene: üç durum, atlanan adım, teslimatsız eski sipariş; `7.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [ ] **Görev 54: yönetim sayfası, siparişleri görme (site)** (52 ve 53'ten sonra)
+- [x] **Görev 54: yönetim sayfası, siparişleri görme (site)** (52 ve 53'ten sonra)
   - `Yönetim` bağlantısı yalnızca yöneticide; müşteriye bulunamadı sayfası, girişsize giriş penceresi. Tablo, durum süzgeci, sayfalar, adresten açılış, sağda ayrıntı.
   - Dosyalar: `src/lib/auth.ts`, `src/lib/api.ts`, `src/App.tsx`, `src/components/Header.tsx`, `src/components/AdminLayout.tsx`, `src/pages/AdminOrders.tsx`, `src/test/helpers.tsx`, testleri
   - Dene: 13 siparişle süz, gez, yenile, geri git; `sayfa=99`, `durum=abc`; `8.jpeg` ile karşılaştır; Chromium ve Firefox.

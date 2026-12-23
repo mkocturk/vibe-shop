@@ -1,26 +1,48 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { Outlet, Route, Routes } from 'react-router'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { AdminLayout } from '@/components/AdminLayout'
 import { Header } from '@/components/Header'
 import { LoginDialog } from '@/components/LoginDialog'
 import { RequireLogin } from '@/components/RequireLogin'
 import type { Auth } from '@/lib/auth'
 import { CartProvider } from '@/lib/cart'
-import { AuthContext } from '@/lib/useAuth'
+import { AuthContext, useAuth } from '@/lib/useAuth'
+import { AdminOrders } from '@/pages/AdminOrders'
 import { CartPage } from '@/pages/CartPage'
 import { NotFound } from '@/pages/NotFound'
 import { Orders } from '@/pages/Orders'
 import { ProductPage } from '@/pages/ProductPage'
 import { Products } from '@/pages/Products'
 
-function WithMenu() {
+function WithMenu({ children = <Outlet /> }: { children?: ReactNode }) {
   return (
     <>
       <Header />
       <main className="mx-auto max-w-6xl px-6 py-8">
-        <Outlet />
+        {children}
       </main>
     </>
   )
+}
+
+/** Shows the admin pages to an admin. For a customer they do not exist, and others are asked to log in first. */
+function AdminArea() {
+  const { state } = useAuth()
+  if (state.status !== 'in') {
+    return (
+      <WithMenu>
+        <RequireLogin />
+      </WithMenu>
+    )
+  }
+  if (!state.isAdmin) {
+    return (
+      <WithMenu>
+        <NotFound />
+      </WithMenu>
+    )
+  }
+  return <AdminLayout />
 }
 
 export default function App({ auth }: { auth: Auth }) {
@@ -49,6 +71,11 @@ export default function App({ auth }: { auth: Auth }) {
               <Route path="/sepet" element={<CartPage />} />
               <Route path="/siparisler" element={<Orders />} />
             </Route>
+            <Route path="*" element={<NotFound />} />
+          </Route>
+          <Route path="/yonetim" element={<AdminArea />}>
+            <Route index element={<Navigate to="siparisler" replace />} />
+            <Route path="siparisler" element={<AdminOrders />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

@@ -10,6 +10,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
   cn('py-2 text-sm font-medium hover:text-foreground', isActive ? 'text-foreground' : 'text-muted-foreground')
 
 export function Header() {
+  const { state } = useAuth()
   return (
     <header className="border-b bg-card">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
@@ -23,6 +24,11 @@ export function Header() {
           <NavLink to="/siparisler" className={navLink}>
             Siparişlerim
           </NavLink>
+          {state.status === 'in' && state.isAdmin && (
+            <NavLink to="/yonetim/siparisler" className={navLink}>
+              Yönetim
+            </NavLink>
+          )}
         </nav>
         <CartLink />
         <Account />

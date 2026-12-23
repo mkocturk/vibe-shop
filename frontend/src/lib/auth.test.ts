@@ -25,9 +25,9 @@ beforeEach(() => {
   keycloak.init.mockResolvedValue(false)
 })
 
-function loggedIn() {
+function loggedIn(roles?: string[]) {
   keycloak.init.mockImplementation(async () => {
-    Object.assign(keycloak, { authenticated: true, token: 'token-1', tokenParsed: { preferred_username: 'ayse' } })
+    Object.assign(keycloak, { authenticated: true, token: 'token-1', tokenParsed: { preferred_username: 'ayse', realm_access: roles && { roles } } })
     return true
   })
 }
@@ -44,7 +44,7 @@ test('finds an open Keycloak session without leaving the page', async () => {
   expect(auth.getState()).toEqual({ status: 'loading' })
   const changed = vi.fn()
   auth.subscribe(changed)
-  await vi.waitFor(() => expect(auth.getState()).toEqual({ status: 'in', username: 'ayse' }))
+  await vi.waitFor(() => expect(auth.getState()).toEqual({ status: 'in', username: 'ayse', isAdmin: false }))
   expect(changed).toHaveBeenCalled()
   expect(Keycloak).toHaveBeenCalledWith({ url: location.origin + '/auth', realm: 'vibe-shop', clientId: 'vibe-shop-web' })
   expect(keycloak.init).toHaveBeenCalledWith(
@@ -102,7 +102,7 @@ test('refresh finds a session opened after the page', async () => {
   const auth = await started()
   loggedIn()
   await auth.refresh()
-  expect(auth.getState()).toEqual({ status: 'in', username: 'ayse' })
+  expect(auth.getState()).toEqual({ status: 'in', username: 'ayse', isAdmin: false })
   expect(await auth.token()).toBe('token-1')
 })
 
@@ -136,5 +136,12 @@ test('keeps using a token that is still valid while Keycloak is down', async () 
 
   keycloak.isTokenExpired.mockReturnValue(true)
   await expect(auth.token()).rejects.toThrow()
-  expect(auth.getState()).toEqual({ status: 'in', username: 'ayse' })
+  expect(auth.getState()).toEqual({ status: 'in', username: 'ayse', isAdmin: false })
+})
+
+test('knows an admin by the role in the token', async () => {
+  loggedIn(['default-roles-vibe-shop', 'admin'])
+  expect((await started()).getState()).toEqual({ status: 'in', username: 'ayse', isAdmin: true })
+  loggedIn(['default-roles-vibe-shop'])
+  expect((await started()).getState()).toEqual({ status: 'in', username: 'ayse', isAdmin: false })
 })

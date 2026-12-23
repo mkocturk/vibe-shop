@@ -10,11 +10,11 @@ const looks = {
   delivered: { Icon: Package, color: 'bg-green-700 text-white' },
 }
 
-/** The three steps of an order, with the dates of those it has reached. */
-export function StatusSteps({ order }: { order: Order }) {
+/** The three steps of an order, with the dates of those it has reached. Side by side where there is room, unless vertical. */
+export function StatusSteps({ order, vertical = false }: { order: Order; vertical?: boolean }) {
   const current = statuses.indexOf(order.status)
   return (
-    <ol aria-label="Sipariş durumu" className="flex flex-col gap-4 sm:flex-row sm:gap-3">
+    <ol aria-label="Sipariş durumu" className={cn('flex flex-col gap-4', !vertical && 'sm:flex-row sm:gap-3')}>
       {statuses.map((status, i) => {
         const reached = i <= current
         const time = reached && timeOf(order, status)
@@ -23,10 +23,18 @@ export function StatusSteps({ order }: { order: Order }) {
           <li
             key={status}
             aria-current={i === current ? 'step' : undefined}
-            className={cn('flex gap-3', i > 0 && 'sm:flex-1', !reached && 'text-muted-foreground')}
+            className={cn('relative flex min-h-12 gap-3', !vertical && 'sm:min-h-0', !vertical && i > 0 && 'sm:flex-1', !reached && 'text-muted-foreground')}
           >
             {i > 0 && (
-              <span aria-hidden className={cn('mt-3.5 hidden h-0.5 min-w-4 flex-1 sm:block', reached ? 'bg-primary' : 'bg-border')} />
+              <span
+                aria-hidden
+                className={cn(
+                  // From the step above, or from the one at the left.
+                  'absolute -top-7 left-[15px] h-6 w-0.5',
+                  !vertical && 'sm:static sm:mt-3.5 sm:h-0.5 sm:w-auto sm:min-w-4 sm:flex-1',
+                  reached ? 'bg-primary' : 'bg-border',
+                )}
+              />
             )}
             <span
               aria-hidden

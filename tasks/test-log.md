@@ -1168,3 +1168,13 @@ V12 sürümünde iki sipariş ve dolu bir sepet oluşturuldu, aynı veri yeni s�
 Ayrı Compose projesi, gerçek API, Chromium ve Firefox: üç durum, kargo adımı atlanmış sipariş (adım dolu, tarihsiz) ve teslimat bilgisi olmayan sipariş (bölüm yok) doğru göründü. Ekran okuyucu her adımda `tamamlandı`, `şu anki durum` ya da `bekliyor` duyar. Konsolda hata yok.
 
 Görünüm `7.jpeg` ile karşılaştırıldı. İki bilerek bırakılan fark: etiket ile ürün adedi arasında boşluk var; ilçe ve il, `8.jpeg`'deki gibi adresin altında ayrı satırda.
+
+## 2026-12-23 · Görev 54: yönetim sayfası, siparişleri görme (site)
+
+**Vitest:** 152 test geçti; 17 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+`vibe-shop-web` token'ında `admin` rolü var, Keycloak ayarı değişmedi.
+
+Ayrı Compose projesi, 13 sipariş, Chromium ve Firefox: müşteri bağlantıyı görmedi, adreste bulunamadı sayfasını gördü. Yönetici siparişleri açtı, süzdü, gezdi, yeniledi, geri döndü. `sayfa=99` son sayfaya gitti, `durum=abc` hepsini gösterdi. Adı bilinmeyen eski müşteri `Müşteri 2`, eski sipariş `Teslimat bilgisi yok` diye göründü. 1280 pikselde yana kaydırma yok, konsolda hata yok.
+
+Görünüm `8.jpeg` ile karşılaştırıldı. Sayfa düğmeleri ana sayfadaki gibi tablonun altında ve ortada, son adımda kutu simgesi var.
