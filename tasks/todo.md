@@ -28,7 +28,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Form, alan hataları, Türkçe fiyat, kategori seçimi, `Kaydedildi`, `İptal`. Stok bu arada değiştiyse uyarı ve yeni stok; yazılanlar kalır.
   - Dosyalar: `src/components/ProductForm.tsx`, `src/lib/price.ts`, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, testleri
   - Dene: form açıkken müşteri olarak sipariş ver, sonra kaydet; çift tık; API kapalıyken; kategoriler yüklenemezken; müşteri sayfasında sonucu gör.
-- [ ] **Görev 62: ürün silme (site)** (59 ve 61'den sonra)
+- [x] **Görev 62: ürün silme (site)** (59 ve 61'den sonra)
   - Onay penceresi, açık formun kapanması, artık olmayan ürün, sayfadaki son ürün.
   - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/DeleteDialog.tsx`, testleri
   - Dene: müşterinin sepetindeki ürünü sil, sepete ve eski siparişe bak; 13. ürünü ikinci sayfadan sil.

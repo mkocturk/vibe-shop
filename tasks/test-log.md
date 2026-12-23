@@ -1265,3 +1265,9 @@ Ayrı Compose projesi, Chromium ve Firefox:
 - Müşteri ürün sayfasında yeni fiyatı ve `Tükendi` yazısını gördü.
 
 `10.jpeg` ile karşılaştırıldı; `Stok` alanı spec'teki gibi `Fiyat (TL)`'nin altındadır.
+
+## 2026-12-24 · Görev 62: ürün silme (site)
+
+**Vitest:** 237 test geçti; 5 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonuncusu silindi. Birinci sayfa açıldı, ürünün açık formu kapandı, müşterinin sepetinden çıktı, eski siparişinde kaldı. Başka yerden silinen üründe `Bu ürün artık yok` yazdı. İstek kesilince pencere açık kaldı, ikinci deneme sildi. 1280 pikselde sayfa yana kaymadı.

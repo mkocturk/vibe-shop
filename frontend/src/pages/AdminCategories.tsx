@@ -59,7 +59,7 @@ export function AdminCategories() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) return categories.retry() // the new count is the reason
       if (!isNotFound(error)) throw error
-      setNotice('Bu kategori artık yok')
+      setNotice(errorText(error))
     }
     setAsking(undefined)
     setOpened((opened) => (opened?.category?.id === id ? undefined : opened))

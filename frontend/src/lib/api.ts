@@ -174,6 +174,9 @@ export const createProduct = (auth: Auth, input: ProductInput) => request<AdminP
 export const updateProduct = (auth: Auth, id: number, input: ProductInput, expectedStock: number) =>
   request<AdminProduct>('PUT', `/api/products/${id}`, { auth, body: { ...input, expected_stock: expectedStock } })
 
+/** Takes the product out of the carts too. The orders keep it. */
+export const deleteProduct = (auth: Auth, id: number) => request<void>('DELETE', `/api/products/${id}`, { auth })
+
 // Only an admin can change the categories.
 export const createCategory = (auth: Auth, name: string) => request<Category>('POST', '/api/categories', { auth, body: { name } })
 export const renameCategory = (auth: Auth, id: number, name: string) =>

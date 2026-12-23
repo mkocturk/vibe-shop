@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AdminRow, AdminTable, RowActions } from '@/components/AdminTable'
+import { DeleteDialog } from '@/components/DeleteDialog'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
 import { ProductForm } from '@/components/ProductForm'
@@ -11,7 +12,9 @@ import { StockBoxes, type StockFilter } from '@/components/StockBoxes'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { numberIn } from '@/lib/address'
 import {
+  adminErrorText,
   createProduct,
+  deleteProduct,
   getAdminProduct,
   isCategoryGone,
   isNotFound,
@@ -57,7 +60,13 @@ export function AdminProducts() {
   // The form that is open. A new product has none yet; the key stays the same when it gets one, so that the form stays too.
   const [opened, setOpened] = useState<{ key: number; product?: AdminProduct }>()
 
-  const openForm = (product?: AdminProduct) => setOpened((opened) => ({ key: (opened?.key ?? 0) + 1, product }))
+  const [asking, setAsking] = useState<AdminProduct>()
+  const [notice, setNotice] = useState<string>()
+
+  function openForm(product?: AdminProduct) {
+    setNotice(undefined)
+    setOpened((opened) => ({ key: (opened?.key ?? 0) + 1, product }))
+  }
 
   async function save(key: number, product: AdminProduct | undefined, input: ProductInput) {
     const finish = (now: AdminProduct, stockChanged = false) => {
@@ -78,6 +87,20 @@ export function AdminProducts() {
       else if (isNotFound(error)) products.retry()
       throw error
     }
+  }
+
+  async function remove({ id }: AdminProduct) {
+    setNotice(undefined)
+    try {
+      await deleteProduct(auth, id)
+    } catch (error) {
+      if (!isNotFound(error)) throw error
+      setNotice(adminErrorText(error))
+    }
+    setAsking(undefined)
+    setOpened((opened) => (opened?.product?.id === id ? undefined : opened))
+    products.retry()
+    heading.current?.focus() // the button that was pressed is gone
   }
 
   const heading = useRef<HTMLHeadingElement>(null)
@@ -118,6 +141,11 @@ export function AdminProducts() {
           Yeni ürün
         </Button>
       </div>
+      {notice && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {notice}
+        </p>
+      )}
       <StockBoxes counts={list?.stock_counts} current={stock} hrefOf={(stock) => hrefOf({ stock, search })} />
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
@@ -145,7 +173,7 @@ export function AdminProducts() {
                   <StockBadge inStock={product.in_stock} />
                 </td>
                 <td>
-                  <RowActions name={product.name} onEdit={() => openForm(product)} />
+                  <RowActions name={product.name} onEdit={() => openForm(product)} onDelete={() => setAsking(product)} />
                 </td>
               </AdminRow>
             ))}
@@ -167,6 +195,14 @@ export function AdminProducts() {
           <Empty>Düzenlemek için bir ürün seç</Empty>
         )}
       </div>
+      {asking && (
+        <DeleteDialog
+          name={asking.name}
+          description="Ürün sepetlerden de çıkar. Bu işlem geri alınamaz. Eski siparişler değişmez."
+          onDelete={() => remove(asking)}
+          onClose={() => setAsking(undefined)}
+        />
+      )}
     </>
   )
 }

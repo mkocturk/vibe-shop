@@ -369,3 +369,84 @@ test('without the categories, the other fields can be saved and the category sta
   expect(await screen.findByText('Kaydedildi')).toBeVisible()
   expect(sent(fetch)[0][2]).toEqual({ name: 'Kupa', price: 8990, stock: 41, expected_stock: 40 })
 })
+
+const REMOVE = 'DELETE /api/products/2'
+const gone = () => Promise.resolve(new Response(null, { status: 204 }))
+const dialog = () => screen.findByRole('dialog', { name: 'Kupa silinsin mi?' })
+const pressDelete = async () => userEvent.click(within(await dialog()).getByRole('button', { name: 'Sil' }))
+const noDialog = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+test('a product is deleted only after the question, and its form closes', async () => {
+  const answers: Answers = { [LIST]: list([pen, mug]), [REMOVE]: gone }
+  const fetch = await openForm(answers)
+  await userEvent.click(button('Sil: Kupa'))
+  expect(await dialog()).toHaveAccessibleDescription(
+    'Ürün sepetlerden de çıkar. Bu işlem geri alınamaz. Eski siparişler değişmez.',
+  )
+  await waitFor(() => expect(button('Vazgeç')).toHaveFocus())
+  await userEvent.click(button('Vazgeç'))
+  await noDialog()
+  await userEvent.click(button('Sil: Kupa'))
+  await dialog()
+  await userEvent.keyboard('{Escape}')
+  await noDialog()
+  expect(sent(fetch)).toEqual([])
+
+  await userEvent.click(button('Sil: Kupa'))
+  await dialog()
+  answers[LIST] = list([pen])
+  await pressDelete()
+  await noDialog()
+  await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+  expect(box('Toplam ürün')).toHaveTextContent('1')
+  expect(screen.getByText('Düzenlemek için bir ürün seç')).toBeVisible()
+  expect(sent(fetch)).toEqual([['DELETE', '/api/products/2', undefined]])
+})
+
+test('the form of another product stays open with what was typed', async () => {
+  const answers: Answers = { [LIST]: list([pen, mug]), [REMOVE]: gone }
+  await openForm(answers, 'Düzenle: Kalem')
+  await retype('Ad', 'Tükenmez')
+  await userEvent.click(button('Sil: Kupa'))
+  answers[LIST] = list([pen])
+  await pressDelete()
+  await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+  expect(field('Ad')).toHaveValue('Tükenmez')
+})
+
+test('says when the product to delete is already gone', async () => {
+  const answers: Answers = { [LIST]: list([pen, mug]), [REMOVE]: text('product not found', 404) }
+  await openForm(answers)
+  await userEvent.click(button('Sil: Kupa'))
+  answers[LIST] = list([pen])
+  await pressDelete()
+  expect(await screen.findByText('Bu ürün artık yok')).toBeVisible()
+  await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+  await noDialog()
+})
+
+test('the question stays when the product cannot be deleted, and a second try works', async () => {
+  const answers: Answers = { [LIST]: list([pen, mug]), [REMOVE]: text('internal server error', 500) }
+  await openForm(answers)
+  await userEvent.click(button('Sil: Kupa'))
+  await pressDelete()
+  expect(await within(await dialog()).findByRole('alert')).toHaveTextContent('Bir şeyler ters gitti, tekrar dene')
+  answers[REMOVE] = gone
+  await pressDelete()
+  await noDialog()
+})
+
+test('after the last product of the last page, the page before it opens', async () => {
+  const answers: Answers = {
+    [LIST + '?page=2']: list([mug], { page: 2, count: 2, stock: counts(13, 0) }),
+    [LIST]: list([pen], { stock: counts(12, 0) }),
+    [CATEGORIES]: categories,
+    [REMOVE]: gone,
+  }
+  openPage(answers, '?sayfa=2')
+  await screen.findByText('Kupa')
+  await userEvent.click(button('Sil: Kupa'))
+  answers[LIST + '?page=2'] = list([], { page: 2, count: 1, stock: counts(12, 0) })
+  await pressDelete()
+  await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+})
