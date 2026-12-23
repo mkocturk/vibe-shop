@@ -2,7 +2,7 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat.
 
 ## API
 | İstek | Kim | Yanıt |
@@ -21,9 +21,11 @@ Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipa
 | `POST /api/cart/items`, gövde `{"product_id": 2, "quantity": 1}` | giriş yapan | `200`, sepetin son hali; ürün zaten sepetteyse adetler toplanır |
 | `PUT /api/cart/items/{product_id}`, gövde `{"quantity": 3}` | giriş yapan | `200`, sepetin son hali; adet verilen sayı olur |
 | `DELETE /api/cart/items/{product_id}` | giriş yapan | `200`, sepetin son hali |
-| `POST /api/orders`, gövdesiz | giriş yapan | `201`, kendi sepetinden yeni sipariş; sepet boşalır, stok düşer |
+| `POST /api/orders`, gövde `{"delivery": {...}}` | giriş yapan | `201`, kendi sepetinden yeni sipariş; sepet boşalır, stok düşer |
 | `GET /api/orders` | giriş yapan | `200`, yalnızca kendi siparişleri, en yenisi üstte; yoksa `[]`. Yönetici de yalnızca kendininkileri görür |
 | `GET /api/orders/{id}` | sahibi ya da yönetici | `200`, sipariş |
+| `GET /api/admin/orders` | yönetici | `200`, bütün siparişlerin bir sayfası, en yenisi üstte. İsteğe bağlı: `status`, `page` |
+| `PUT /api/admin/orders/{id}/status`, gövde `{"status": "shipped"}` | yönetici | `200`, siparişin son hali |
 
 Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış metot dışında, giriş ve yetki diğer hatalardan önce kontrol edilir; sonra `400`, `404`, en son `409`:
 
@@ -37,9 +39,11 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında | `400` |
 | Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
 | Aramada `q` 100 karakterden uzun ya da `\u0000` içeriyor; `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
+| Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
+| Gövdede `status` yok ya da üç durumdan biri değil; sipariş listesinde `status` üç durumdan biri değil ya da `page` geçersiz | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
-| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye çalışıyor | `403` |
+| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Kategori yok; ürüne yazılan ya da ürünleri istenen `category_id` yok | `404`, `category not found` |
 | Başkasının siparişi | `404`, hiç yokmuş gibi |
@@ -57,13 +61,14 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 ### Giriş ve yetki
 - Kayıt, giriş ve parolalar Keycloak'tadır (`vibe-shop` alanı). API yalnızca Keycloak'ın verdiği token'ı doğrular; parola görmez, saklamaz.
 - Kayıt, Keycloak'ın formundan yalnızca kullanıcı adı ve parolayla yapılır; kayıt olan müşteridir. Ad 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir, büyük harf küçüğe çevrilir. Parola 8-72 karakterdir.
-- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir, yönetici paneli gelene kadar açık kalır.
+- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir; ürün ve kategori ekranları gelene kadar açık kalır.
 - Token ancak hepsi doğruysa geçerlidir: imza (`RS256`, Keycloak'ın açık anahtarıyla), bitiş zamanı, veren (bizim `vibe-shop` alanımız) ve hedef (bu API).
 - Yönetici, token'ında `admin` rolü olandır. Rolü alınan ya da hesabı kapatılan kişi, token'ının süresi dolana kadar (en çok 1 saat) eski yetkisiyle devam eder.
 - İlk yönetici, Keycloak ilk açılırken `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur, ayar yoksa `admin` / `admin1234`. Keycloak paneline de bununla girilir. Sonradan ayarı değiştirmek hesabı değiştirmez. Parolada `"`, `\` ve `$` kullanılmaz, Keycloak bunlarla açılmayabilir. Yeni yönetici panelden, `admin` rolü verilerek eklenir.
 - API, Keycloak olmadan da açılır. Açık anahtarları ilk token'da indirir; tanımadığı bir anahtar görünce yeniden indirir, ama en çok 10 saniyede bir. Bir kez indirdiyse Keycloak kapansa da eldeki token'lar çalışır; hiç indiremediyse Keycloak gelince yeniden başlatmadan düzelir.
-- Veritabanında kullanıcının yalnızca bizdeki numarası ve Keycloak'taki kimliği durur. Satır, kişinin giriş isteyen ilk isteğinde eklenir; aynı anda gelen iki ilk istek tek satır ekler.
-- Parola ve token log'a yazılmaz.
+- Veritabanında kullanıcının yalnızca bizdeki numarası, Keycloak'taki kimliği ve kullanıcı adı durur. Satır, kişinin giriş isteyen ilk isteğinde eklenir; aynı anda gelen iki ilk istek tek satır ekler.
+- Kullanıcı adı token'dan okunur; token'daki ad değişmişse güncellenir. V13'ten önce gelmiş müşterinin adı, giriş yaptıktan sonraki ilk isteğinde dolar. O zamana kadar `username` `null`'dur, sitede `Müşteri 7` yazar.
+- Parola, token ve teslimat bilgileri log'a yazılmaz.
 
 ### Ürün
 `{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true, "category": {"id": 1, "name": "Giyim"}}`
@@ -112,67 +117,27 @@ Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"
 - Yönetici stoku sepetlerdeki adetten aza indirebilir. Sepet değişmez; o sepetle sipariş `409` alır, müşteri adeti azaltır.
 
 ### Sipariş
-Sepetle aynı alanlar, ek olarak numara ve UTC saat: `"id": 1, "created_at": "2026-12-16T10:30:00Z"`.
+Sepetle aynı alanlar, ek olarak:
+```json
+{
+  "id": 1, "created_at": "2026-12-16T10:30:00Z",
+  "status": "shipped", "shipped_at": "2026-12-24T09:00:00Z", "delivered_at": null,
+  "delivery": {
+    "name": "Ayşe Yılmaz", "phone": "05550000000",
+    "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"
+  }
+}
+```
+Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 
 - Ürünün adı ve fiyatı sipariş anında kopyalanır. Ürün sonradan değişse ya da silinse de sipariş değişmez.
 - Siparişi kaydetmek, sepeti boşaltmak ve stoku düşmek tek işlemdir. Aynı istek iki kez gelirse, aynı anda gelse bile, tek sipariş oluşur.
 - Sipariş verilirken her ürünün stoku yeniden kontrol edilir. Biri bile yetmezse sipariş verilmez; sepet ve stok değişmez. Son adede aynı anda iki sipariş gelirse biri geçer. Stok hiçbir zaman 0'ın altına inmez.
-- Boşalan sepet yeniden kullanılabilir. Verilen sipariş değiştirilemez.
+- Boşalan sepet yeniden kullanılabilir. Verilen siparişin yalnızca durumu değişir.
+- Yöneticinin sipariş listesi ürün listesi biçimindedir (`items`, `total`, `page`, `page_count`), sayfada 12 sipariş vardır. Son sayfadan büyük `page` hata değildir.
+- Yalnızca `/api/admin/orders` yanıtlarında siparişi veren de vardır: `"customer": {"id": 7, "username": "ayse"}`.
 
-## Web arayüzü
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve eski siparişlerini görür: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 numaralı tasarımlara uyar; 5 (ara giriş sayfası) kullanılmaz, 6 (yönetici paneli) henüz yapılmadı.
-
-| Adres | Kim | İçerik |
-|---|---|---|
-| `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
-| `/?ara=tisort&kategori=1&sayfa=2` | herkes | Aramaya ve kategoriye uyan ürünler ve sayısı. Kategori yoksa ya da boşsa bütün ürünler; sayfa geçersizse ilk, son sayfadan büyükse son sayfa |
-| `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
-| `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, `Siparişi ver` |
-| `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin kalemleri ve toplamı. Sipariş verince burası açılır, yeni sipariş seçilidir |
-
-- Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
-- Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur; arama bunları gizlemez. Böyle bir kategori yoksa ya da kategoriler yüklenemezse düğmeler çıkmaz, ürünler yine görünür.
-- `Ürün ara` kutusu, yazmaya 300 ms ara verince arar. Geç gelen eski yanıt yenisinin yerine geçmez; yeni sonuç gelene kadar eski liste soluk görünür. Sonuç yoksa `"xyz" için ürün bulunamadı` ve `Aramayı temizle` çıkar.
-- Birden fazla sayfa varsa listenin altında `Önceki`, sayfa numaraları ve `Sonraki` durur; çok sayfada araya `…` girer. Sayfa değişince listenin başına çıkılır.
-- Arama, kategori ve sayfa adreste olduğu için yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur. Arama ya da kategori değişince ilk sayfaya dönülür, diğeri korunur. Yazılan her harf geçmişe eklenmez.
-- Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
-- Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
-- Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
-- Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
-- Sepette adet, ürün sayfasındaki seçiciyle değişir. Basıldığı sırada sepet değişirse `Siparişi ver` sipariş göndermez; müşteri önce yeni toplamı ya da hatayı görür.
-
-### Girişin görünümü
-- `Giriş yap`, Keycloak'ın giriş formunu sayfanın üstünde bir pencerede açar (authorization code + PKCE); kayıt da oradaki `Hesap oluştur`dadır. Kişi sayfadan ayrılmaz. Giriş isteyen sayfa pencereyi kendiliğinden açar, girişten sonra yerinde görünür. Formu Keycloak sunar, parola bizim API'ye ve koda gelmez.
-- Keycloak sayfaları sitenin adresindedir: `http://localhost:3000/auth`. Yazı tipi, renkler, kutular ve Türkçe metinler siteyle aynıdır. Yönetici paneli sitede açılmaz, yalnızca `http://localhost:8081/auth/admin` adresindedir.
-- Giriş yapmamış kişi `Sepete ekle`'ye basınca giriş penceresi açılır. Girişten sonra seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
-- Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
-- Web için ayrı bir açık istemci vardır: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
-
-## Teknoloji
-- Go 1.27 (`net/http`), GORM, PostgreSQL 17, giriş için Keycloak 26.8.1, token doğrulamak için `golang-jwt`. Tabloları sunucu açılırken oluşturur. V8'den önceki veritabanıyla açılmaz, sıfırlamak gerekir.
-- Keycloak'ın ayarları `keycloak/vibe-shop-realm.json`'dadır, yalnızca ilk açılışta yüklenir. Eski Keycloak verisine web istemcisini eklemek README'dedir. Verisi kendi Docker volume'undadır; `docker compose down -v` mağaza verisiyle birlikte onu da siler.
-- `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Docker'da nginx dosyaları sunar, `/api` isteklerini API'ye, `/auth` isteklerini Keycloak'a iletir; geliştirirken aynı işi Vite yapar. CORS yoktur.
-- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: varsayılan veritabanı ve yönetici parolaları herkese açıktır, API HTTP kullanır, Docker portlarına yalnızca bu bilgisayardan erişilir.
-- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:3000/auth/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port (site için `WEB_PORT`), veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
-- API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
-- Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
-
-## Şimdilik yok
-- Yönetici paneli, telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
-- Ödeme, kargo, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
-- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
-- Sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, sipariş listesinde sayfalama.
-- Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı. Kategoriler için yönetici ekranı: panel gelene kadar `api.http` kullanılır.
-- E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
-- Sipariş iptali, sipariş durumu (`Ödendi`, `Teslim edildi`), müşteri bilgisi.
-- Canlıya alma, CI.
-
-**Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
-
-## V13: Sipariş durumu ve teslimat (yapılıyor)
-Müşteri sipariş verirken teslimat bilgilerini yazar ve siparişinin nerede olduğunu görür. Yönetici bütün siparişleri, kime ve nereye gideceğini sitede görür, durumlarını oradan değiştirir.
-
-### Durum
+### Sipariş durumu
 | `status` | Sitede |
 |---|---|
 | `received` | Sipariş alındı |
@@ -197,51 +162,34 @@ Müşteri sipariş verirken teslimat bilgilerini yazar ve siparişinin nerede ol
 | `address` | Açık adres | 1-300 karakter, birden fazla satır olabilir |
 
 - Beş alan da zorunludur. Baştaki ve sondaki boşluklar silinir, `\u0000` kabul edilmez. İl ve ilçenin gerçekten var olduğuna bakılmaz.
-- Bilgiler siparişle saklanır ve sonradan değiştirilemez. Yeni tablo yoktur. V13'ten önceki siparişlerde `delivery` `null`'dur.
-- Teslimat bilgilerini yalnızca siparişin sahibi ve yönetici görür. Log'a yazılmazlar.
+- Bilgiler siparişle saklanır ve sonradan değiştirilemez. V13'ten önceki siparişlerde `delivery` `null`'dur.
+- Teslimat bilgilerini yalnızca siparişin sahibi ve yönetici görür.
 - Sitede 0 ile başlayan 11 haneli telefon aralıklı gösterilir (`0555 000 00 00`), diğerleri saklandığı gibi. Sepetteki formda da böyledir.
 
-### Kullanıcı adı
-- API, kullanıcı adını Keycloak'ın token'ından okuyup kullanıcının satırına yazar; token'daki ad değişmişse günceller. Veritabanında artık kullanıcı adı da durur; parola yine durmaz.
-- V13'ten önce gelmiş müşterinin adı, giriş yaptıktan sonraki ilk isteğinde dolar. O zamana kadar `username` `null`'dur, sitede `Müşteri 7` yazar.
+## Web arayüzü
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici bütün siparişleri görür, durumlarını değiştirir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-9 numaralı tasarımlara uyar; 5 (ara giriş sayfası) kullanılmaz, 6 (yönetici paneli) henüz yapılmadı.
 
-### API
-**`POST /api/orders` artık gövde ister**, gövdesiz istek `400` alır:
-
-```json
-{
-  "delivery": {
-    "name": "Ayşe Yılmaz", "phone": "05550000000",
-    "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"
-  }
-}
-```
-
-Bütün sipariş yanıtlarına aynı `delivery` ve şu üç alan eklenir, diğer alanlar değişmez:
-
-`"status": "shipped", "shipped_at": "2026-12-24T09:00:00Z", "delivered_at": null`
-
-İki yeni route:
-
-| İstek | Kim | Yanıt |
+| Adres | Kim | İçerik |
 |---|---|---|
-| `GET /api/admin/orders` | yönetici | `200`, bütün siparişlerin bir sayfası, en yenisi üstte. İsteğe bağlı: `status`, `page` |
-| `PUT /api/admin/orders/{id}/status`, gövde `{"status": "shipped"}` | yönetici | `200`, siparişin son hali |
+| `/` | herkes | Tanıtım alanı, ürün kartları: fotoğraf, ad, fiyat, `Stokta` / `Tükendi`, `Sepete ekle`. Tükenen üründe buton pasiftir, `Stokta yok` yazar |
+| `/?ara=tisort&kategori=1&sayfa=2` | herkes | Aramaya ve kategoriye uyan ürünler ve sayısı. Kategori yoksa ya da boşsa bütün ürünler; sayfa geçersizse ilk, son sayfadan büyükse son sayfa |
+| `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
+| `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, teslimat formu, `Siparişi ver` |
+| `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin durumu, kalemleri, toplamı ve teslimat bilgileri. Sipariş verince burası açılır, yeni sipariş seçilidir |
+| `/yonetim/siparisler?durum=kargoda&sayfa=2` | yönetici | Bütün siparişler, süzme, seçilenin ayrıntısı ve durumunu değiştirme. `/yonetim` da buraya gider |
 
-- Liste ürünlerdeki biçimdedir: `{"items": [...], "total": 40, "page": 1, "page_count": 4}`, sayfada 12 sipariş. Son sayfadan büyük `page` hata değildir.
-- Bu iki yanıtta siparişi veren de vardır: `"customer": {"id": 7, "username": "ayse"}`. Diğer sipariş yanıtlarında yoktur.
-- `GET /api/orders` ve `GET /api/orders/{id}` kimlere açıksa öyle kalır.
+- Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
+- Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur; arama bunları gizlemez. Böyle bir kategori yoksa ya da kategoriler yüklenemezse düğmeler çıkmaz, ürünler yine görünür.
+- `Ürün ara` kutusu, yazmaya 300 ms ara verince arar. Geç gelen eski yanıt yenisinin yerine geçmez; yeni sonuç gelene kadar eski liste soluk görünür. Sonuç yoksa `"xyz" için ürün bulunamadı` ve `Aramayı temizle` çıkar.
+- Birden fazla sayfa varsa listenin altında `Önceki`, sayfa numaraları ve `Sonraki` durur; çok sayfada araya `…` girer. Sayfa değişince listenin başına çıkılır.
+- Arama, kategori ve sayfa adreste olduğu için yenilemede, geri tuşunda ve paylaşılan bağlantıda korunur. Arama ya da kategori değişince ilk sayfaya dönülür, diğeri korunur. Yazılan her harf geçmişe eklenmez.
+- Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
+- Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
+- Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
+- Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
+- Sepette adet, ürün sayfasındaki seçiciyle değişir. Basıldığı sırada sepet değişirse `Siparişi ver` sipariş göndermez; müşteri önce yeni toplamı ya da hatayı görür.
 
-| Durum | Yanıt |
-|---|---|
-| Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
-| Gövdede `status` yok ya da üç durumdan biri değil; listede `status` üç durumdan biri değil | `400` |
-| `page` ya da URL'deki numara geçersiz | `400` |
-| Token yok ya da geçersiz | `401` |
-| Müşteri listeyi istiyor ya da durum değiştirmeye çalışıyor | `403` |
-| Sipariş yok | `404` |
-
-### Sepet sayfası
+### Sepette teslimat formu
 Görünüm `frontend/design/9.jpeg`'e uyar.
 
 - Ürün tablosunun altında `Teslimat bilgileri` formu durur: `Ad soyad`, `Telefon`, `İl`, `İlçe`, `Açık adres`. Sepet boşsa form yoktur.
@@ -249,7 +197,7 @@ Görünüm `frontend/design/9.jpeg`'e uyar.
 - `Siparişi ver`'e basınca eksik ya da yanlış alanın altında Türkçe hata yazar, ilk hatalı alana gidilir ve istek gönderilmez. Stok hatasında ya da başka bir hatada yazılanlar kaybolmaz.
 - Yazılanlar tarayıcıda saklanmaz, sayfa yenilenince form yeniden son siparişten dolar.
 
-### Siparişlerim sayfası
+### Siparişlerim
 Görünüm `frontend/design/7.jpeg`'e uyar.
 
 - Soldaki listede her siparişte, tutarın altında durum etiketi vardır: `Sipariş alındı` gri, `Kargoya verildi` mavi, `Teslim edildi` yeşil.
@@ -258,8 +206,8 @@ Görünüm `frontend/design/7.jpeg`'e uyar.
 - Toplamın altında `Teslimat bilgileri` durur: ad soyad, telefon, adres. Bilgisi olmayan eski siparişte bu bölüm yoktur.
 - Yöneticinin değişikliği, müşteri sayfayı yeniden açınca ya da yenileyince görünür.
 
-### Yönetim: Siparişler sayfası
-Adresi `/yonetim/siparisler`'dir; `/yonetim` da buraya gider. Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya dön` menüsü, ortada tablo, sağda seçilen sipariş.
+### Yönetim: Siparişler
+Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya dön` menüsü, ortada tablo, sağda seçilen sipariş.
 
 - Üst menüde `Yönetim` bağlantısı yalnızca yöneticiye görünür. Site yöneticiyi token'daki `admin` rolünden tanır; asıl kontrolü API yapar.
 - Giriş yapmamış kişiye giriş penceresi açılır. Müşteri bu adreste bulunamadı sayfasını görür.
@@ -269,20 +217,32 @@ Adresi `/yonetim/siparisler`'dir; `/yonetim` da buraya gider. Görünüm `fronte
 - Kaydedince etiket, tarihler ve tablo yenilenir. Sipariş artık seçili süzgece uymuyorsa tablodan çıkar, sağdaki ayrıntı açık kalır. Kaydedilemezse hata görünür, seçim kaybolmaz.
 - Yükleniyor, boş (`Henüz sipariş yok`, süzgeçte `Bu durumda sipariş yok`) ve hata durumları gösterilir.
 
-### Bitti sayılması için
-- [ ] Go testleri: yukarıdaki tabloların her satırı; üç durum arasındaki her geçişte zamanlar; aynı durumu yeniden yazmak; 12 ve 13 siparişle sayfalar, `status` ile süzme; müşteri yanıtlarında `customer` yok.
-- [ ] Go testleri: her teslimat alanı eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok değişmez; kullanıcı adı yazılır ve güncellenir; başkası teslimat bilgisini göremez; bilgiler log'a düşmez.
-- [ ] V12 veritabanı veri kaybetmeden açılır, eski siparişler `received` ve teslimat bilgisiz görünür.
-- [ ] Vitest, sepet: boş ve dolu gelen form, alan hataları, stok hatasında yazılanların kalması; telefonun iki türlü gösterimi.
-- [ ] Vitest, müşteri: üç durumun etiketi ve çizgisi, tarihler, atlanan adım.
-- [ ] Vitest, yönetici: bağlantı yalnızca yöneticide; müşteri ve giriş yapmamış kişi; tablo, süzme, sayfalar, adresten açılış; kaydetme, vazgeçme, kaydedilemeyince; yükleniyor, boş ve hata.
-- [ ] Uçtan uca testte müşteri formu doldurup sipariş verir; yönetici siteye girip o siparişin kullanıcı adını ve adresini görür, kargoya verir; müşteri sayfayı yenileyince `Kargoya verildi` görür.
-- [ ] `api.http`'ye yeni istekler eklenir, önceki istekler ve testler çalışmaya devam eder.
+### Girişin görünümü
+- `Giriş yap`, Keycloak'ın giriş formunu sayfanın üstünde bir pencerede açar (authorization code + PKCE); kayıt da oradaki `Hesap oluştur`dadır. Kişi sayfadan ayrılmaz. Giriş isteyen sayfa pencereyi kendiliğinden açar, girişten sonra yerinde görünür. Formu Keycloak sunar, parola bizim API'ye ve koda gelmez.
+- Keycloak sayfaları sitenin adresindedir: `http://localhost:3000/auth`. Yazı tipi, renkler, kutular ve Türkçe metinler siteyle aynıdır. Yönetici paneli sitede açılmaz, yalnızca `http://localhost:8081/auth/admin` adresindedir.
+- Giriş yapmamış kişi `Sepete ekle`'ye basınca giriş penceresi açılır. Girişten sonra seçtiği ürün ve adet bir kez, kendiliğinden eklenir; sayfayı yenilemek yeniden eklemez.
+- Token yalnızca bellekte durur. Sayfa yenilenince ya da süresi dolunca, Keycloak oturumu açıksa parola sorulmadan yenilenir; kapalıysa giriş istenir. `Çıkış yap`, Keycloak oturumunu da kapatır.
+- Web için ayrı bir açık istemci vardır: `vibe-shop-web`. Parolayla token alamaz, yalnızca bu sitenin adreslerine döner.
 
-### V13'te yok
-- Sipariş iptali ve stokun geri gelmesi, `Ödendi` durumu ve ödeme.
+## Teknoloji
+- Go 1.27 (`net/http`), GORM, PostgreSQL 17, giriş için Keycloak 26.8.1, token doğrulamak için `golang-jwt`. Tabloları sunucu açılırken oluşturur. V8'den önceki veritabanıyla açılmaz, sıfırlamak gerekir.
+- Keycloak'ın ayarları `keycloak/vibe-shop-realm.json`'dadır, yalnızca ilk açılışta yüklenir. Eski Keycloak verisine web istemcisini eklemek README'dedir. Verisi kendi Docker volume'undadır; `docker compose down -v` mağaza verisiyle birlikte onu da siler.
+- `frontend/`: TypeScript, React, Vite, Tailwind CSS, shadcn/ui, React Router, giriş için `keycloak-js`. Docker'da nginx dosyaları sunar, `/api` isteklerini API'ye, `/auth` isteklerini Keycloak'a iletir; geliştirirken aynı işi Vite yapar. CORS yoktur.
+- Çalıştırma adımları `README.md`'de. Yalnızca yerel geliştirme içindir: varsayılan veritabanı ve yönetici parolaları herkese açıktır, API HTTP kullanır, Docker portlarına yalnızca bu bilgisayardan erişilir.
+- Veritabanı adresi `DATABASE_URL` ortam değişkenidir, boşsa `127.0.0.1:5432`. `KEYCLOAK_ISSUER`, token'da beklenen adrestir, boşsa `http://localhost:3000/auth/realms/vibe-shop`; `KEYCLOAK_KEYS_URL` anahtarların adresidir, boşsa ilkinden bulunur. Docker Compose port (site için `WEB_PORT`), veritabanı ve yönetici ayarlarını `.env`'den okur; `.env` yoksa varsayılanları kullanır. Açılışta veritabanına ulaşılamazsa sunucu hatayı yazıp çıkar.
+- API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
+- Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
+
+## Şimdilik yok
+- Yönetim: ürün, stok ve kategori ekranları (sonraki sürüm, V14). O zamana kadar `api.http` kullanılır.
+- Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
+- Ödeme ve `Ödendi` durumu, kargo ücreti ve takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
+- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
+- Sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, müşterinin siparişlerini süzmesi ya da sayfalaması, siparişlerde kullanıcı adıyla arama.
+- Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı.
+- E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
+- Sipariş iptali, durumu kimin değiştirdiğinin ve eski tarihlerin saklanması.
 - Kayıtlı adresler, adres doğrulama, il ve ilçe listesi, sipariş verildikten sonra adres değiştirme, ayrı fatura adresi.
-- Kargo takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi.
-- Durumu kimin değiştirdiğinin ve eski tarihlerin saklanması.
-- Ürün, stok ve kategori ekranları: hemen sonraki sürüm (V14).
-- Siparişlerde kullanıcı adıyla arama, müşterinin siparişlerini süzmesi ya da sayfalaması.
+- Canlıya alma, CI.
+
+**Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.

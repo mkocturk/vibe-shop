@@ -14,7 +14,40 @@ var (
 	ErrOrderNotFound = errors.New("order not found")
 )
 
-// Order is one row of the orders table. Only the id, the user and the time are stored; the amounts are filled in from its items.
+// StatusReceived is the status of a new order.
+const StatusReceived = "received"
+
+// statusTimes holds every status an order can have, and what setting it does to the two times.
+// A time that is already there is kept, so setting the same status again changes nothing.
+var statusTimes = map[string]string{
+	StatusReceived: "shipped_at = NULL, delivered_at = NULL",
+	"shipped":      "shipped_at = COALESCE(shipped_at, @now), delivered_at = NULL",
+	"delivered":    "delivered_at = COALESCE(delivered_at, @now)",
+}
+
+// IsStatus reports whether an order can have this status.
+func IsStatus(status string) bool {
+	_, ok := statusTimes[status]
+	return ok
+}
+
+// The most characters the texts of a Delivery can have.
+const (
+	MaxDeliveryNameLength = 100
+	MaxPlaceLength        = 50 // for the city and the district
+	MaxAddressLength      = 300
+)
+
+// Delivery says who gets an order, and where.
+type Delivery struct {
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	City     string `json:"city"`
+	District string `json:"district"`
+	Address  string `json:"address"`
+}
+
+// Order is one row of the orders table. The amounts are not stored; they are filled in from its items.
 type Order struct {
 	ID        int        `json:"id" gorm:"primaryKey"`
 	UserID    int        `json:"-" gorm:"not null;index"`
@@ -24,6 +57,30 @@ type Order struct {
 	Total     int        `json:"total" gorm:"-"`
 
 	TotalText string `json:"total_text" gorm:"-"`
+
+	Status      string     `json:"status" gorm:"not null;default:received"` // the default is for orders from before V13
+	ShippedAt   *time.Time `json:"shipped_at"`                              // nil until it is shipped, and when that was skipped
+	DeliveredAt *time.Time `json:"delivered_at"`
+
+	Delivery *Delivery `json:"delivery" gorm:"embedded;embeddedPrefix:delivery_"` // nil for orders from before V13
+}
+
+// AdminOrder is an order as an admin sees it, with who placed it. It is a type of its own,
+// so that the customer is never written to JSON by accident.
+type AdminOrder struct {
+	Order
+	Customer Customer `json:"customer"`
+}
+
+// Customer says who placed an order. Username is nil until the customer's first request since V13.
+type Customer struct {
+	ID       int     `json:"id"`
+	Username *string `json:"username"`
+}
+
+// forAdmin needs an order with its User.
+func forAdmin(order Order) AdminOrder {
+	return AdminOrder{Order: order, Customer: Customer{ID: order.User.ID, Username: order.User.Username}}
 }
 
 // orderItemRow is one row of the order_items table. Name and price are copies, and there is
@@ -39,9 +96,12 @@ type orderItemRow struct {
 
 func (orderItemRow) TableName() string { return "order_items" }
 
+// now is the time as orders keep it, in whole seconds.
+func now() time.Time { return time.Now().UTC().Truncate(time.Second) }
+
 // CreateOrder turns the user's cart into an order and empties the cart. Either both happen or neither does.
-func CreateOrder(userID int) (Order, error) {
-	order := Order{UserID: userID, CreatedAt: time.Now().UTC().Truncate(time.Second)}
+func CreateOrder(userID int, delivery Delivery) (Order, error) {
+	order := Order{UserID: userID, CreatedAt: now(), Status: StatusReceived, Delivery: &delivery}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// The lock makes a second order by the same user wait, and then find the cart empty.
 		if err := tx.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Error; err != nil {
@@ -150,6 +210,22 @@ func OrderByID(id int) (Order, error) {
 	return orders[0], nil
 }
 
+// SetOrderStatus gives the order another status, see IsStatus, and returns the order or ErrOrderNotFound.
+// The status and its times change in one statement, so two changes at the same time never leave them different.
+func SetOrderStatus(id int, status string) (AdminOrder, error) {
+	err := db.Exec("UPDATE orders SET status = @status, "+statusTimes[status]+" WHERE id = @id",
+		map[string]any{"status": status, "now": now(), "id": id}).Error
+	if err != nil {
+		return AdminOrder{}, err
+	}
+	order, err := OrderByID(id)
+	if err != nil {
+		return AdminOrder{}, err
+	}
+	err = db.Take(&order.User, order.UserID).Error
+	return forAdmin(order), err
+}
+
 // OrdersOf returns the user's orders, newest first. Without orders the list is empty, not nil.
 func OrdersOf(userID int) ([]Order, error) {
 	orders := []Order{}
@@ -160,6 +236,46 @@ func OrdersOf(userID int) ([]Order, error) {
 		return nil, err
 	}
 	return orders, nil
+}
+
+// OrderPageSize is the number of orders on one page.
+const OrderPageSize = 12
+
+// OrderPage is one page of the orders of everyone. Total and PageCount are about the whole list.
+type OrderPage struct {
+	Items     []AdminOrder `json:"items"`
+	Total     int64        `json:"total"`
+	Page      int          `json:"page"`
+	PageCount int          `json:"page_count"`
+}
+
+// AllOrders returns the given page, from 1, of the orders of everyone, the newest first. A page after the last one is empty.
+// An empty status finds every order.
+func AllOrders(status string, page int) (OrderPage, error) {
+	list := OrderPage{Items: []AdminOrder{}, Page: page}
+	query := db.Model(&Order{})
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
+	query = query.Session(&gorm.Session{}) // both queries below start from here
+	if err := query.Count(&list.Total).Error; err != nil {
+		return list, err
+	}
+	list.PageCount = int((list.Total + OrderPageSize - 1) / OrderPageSize)
+	if page > list.PageCount { // also keeps the offset of a huge page number from overflowing
+		return list, nil
+	}
+	var orders []Order
+	if err := query.Preload("User").Order("id DESC").Limit(OrderPageSize).Offset((page - 1) * OrderPageSize).Find(&orders).Error; err != nil {
+		return list, err
+	}
+	if err := fillItems(orders); err != nil {
+		return list, err
+	}
+	for _, order := range orders {
+		list.Items = append(list.Items, forAdmin(order))
+	}
+	return list, nil
 }
 
 // fillItems reads the items of all these orders in one query and fills in the amounts.
@@ -182,6 +298,11 @@ func fillItems(orders []Order) error {
 	for i := range orders {
 		order := &orders[i]
 		order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
+		for _, at := range []*time.Time{order.ShippedAt, order.DeliveredAt} {
+			if at != nil {
+				*at = at.UTC()
+			}
+		}
 		order.Items = items[order.ID]
 		order.Total = fillAmounts(order.Items)
 		order.TotalText = formatTL(order.Total)

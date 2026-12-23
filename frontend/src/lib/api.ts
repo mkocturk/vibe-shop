@@ -30,8 +30,21 @@ export type Cart = { items: CartItem[]; total: number; total_text: string }
 /** Who gets an order, and where. */
 export type Delivery = { name: string; phone: string; city: string; district: string; address: string }
 
-/** delivery is null for the orders from before V13. */
-export type Order = Cart & { id: number; created_at: string; delivery: Delivery | null }
+export type OrderStatus = 'received' | 'shipped' | 'delivered'
+
+/** The times are null for a step that is not reached or was skipped, and delivery for the orders from before V13. */
+export type Order = Cart & {
+  id: number
+  created_at: string
+  status: OrderStatus
+  shipped_at: string | null
+  delivered_at: string | null
+  delivery: Delivery | null
+}
+
+/** An order as an admin sees it. The username is null until the customer's first visit since V13. */
+export type AdminOrder = Order & { customer: { id: number; username: string | null } }
+export type AdminOrderPage = { items: AdminOrder[]; total: number; page: number; page_count: number }
 
 /** How many products these are together: two shirts and a mug are 3. */
 export const countOf = (items: CartItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
@@ -113,3 +126,15 @@ export const removeCartItem = (auth: Auth, productId: number) =>
 export const createOrder = (auth: Auth, delivery: Delivery) => request<Order>('POST', '/api/orders', { auth, body: { delivery } })
 /** The orders of who is logged in, newest first. */
 export const listOrders = (auth: Auth) => request<Order[]>('GET', '/api/orders', { auth })
+
+/** One page of the orders of everyone, newest first, only those with the status if there is one. For an admin. */
+export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStatus; page: number }) {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (page > 1) query.set('page', String(page))
+  return request<AdminOrderPage>('GET', query.size > 0 ? `/api/admin/orders?${query}` : '/api/admin/orders', { auth })
+}
+
+/** Gives an order another status, and returns the order as it is then. For an admin. */
+export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
+  request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })

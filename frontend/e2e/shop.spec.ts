@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { logs } from './compose.ts'
 
-test('a new customer shops from the first visit to logging out', async ({ page }) => {
+test('a new customer shops, and an admin sends the order', async ({ page, browser }) => {
   const username = 'musteri-1'
   const password = 'e2e-parolasi-1'
   const menu = page.getByRole('banner')
@@ -59,6 +59,35 @@ test('a new customer shops from the first visit to logging out', async ({ page }
     await expect(page.getByRole('region', { name: 'Sipariş #1' })).toContainText('399,98 TL')
   })
 
+  await test.step('an admin sees who ordered and where it goes, and marks it as shipped', async () => {
+    const context = await browser.newContext()
+    const admin = await context.newPage()
+    const adminLogin = admin.frameLocator('iframe[title="Giriş formu"]')
+    await admin.goto('/')
+    await admin.getByRole('button', { name: 'Giriş yap' }).click()
+    await adminLogin.getByLabel('Kullanıcı adı').fill('admin') // the account in .env.example
+    await adminLogin.locator('#password').fill('admin1234')
+    await adminLogin.getByRole('button', { name: 'Giriş yap' }).click()
+    await admin.getByRole('link', { name: 'Yönetim' }).click()
+    await expect(admin.getByRole('row', { name: /#1 / })).toContainText(username)
+    const order = admin.getByRole('region', { name: 'Sipariş #1' })
+    for (const text of [username, 'Ayşe Yılmaz', '0555 000 00 00', 'Örnek Sokak No: 1 Daire: 2', 'Kadıköy / İstanbul']) {
+      await expect(order).toContainText(text)
+    }
+    await order.getByRole('radio', { name: 'Kargoya verildi' }).check()
+    await order.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByRole('row', { name: /#1 / })).toContainText('Kargoya verildi')
+    await context.close()
+  })
+
+  await test.step('the customer sees it after a reload, and no way to the admin page', async () => {
+    const current = page.getByRole('region', { name: 'Sipariş #1' }).locator('[aria-current="step"]')
+    await expect(current).toContainText('Sipariş alındı')
+    await page.reload()
+    await expect(current).toContainText('Kargoya verildi')
+    await expect(menu.getByRole('link', { name: 'Yönetim' })).toHaveCount(0)
+  })
+
   await test.step('no token is stored in the browser or written to a log', async () => {
     const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))
     expect(stored).not.toContain('eyJ') // every token begins with this
@@ -66,6 +95,9 @@ test('a new customer shops from the first visit to logging out', async ({ page }
     expect(written).toContain('listening on :8080')
     expect(written.includes('eyJ'), 'a token is in the logs').toBe(false)
     expect(written.includes(password), 'the password is in the logs').toBe(false)
+    for (const text of ['Yılmaz', '05550000000', '0555 000', 'Kadıköy', 'Örnek Sokak']) {
+      expect(written.includes(text), `${text} is in the logs`).toBe(false)
+    }
   })
 
   await test.step('logs out, also from Keycloak', async () => {

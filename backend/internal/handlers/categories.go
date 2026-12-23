@@ -56,5 +56,5 @@ func readCategoryName(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if !readJSON(w, r, &body) {
 		return "", false
 	}
-	return checkName(w, body.Name, store.MaxCategoryNameLength)
+	return checkText(w, "name", body.Name, store.MaxCategoryNameLength)
 }

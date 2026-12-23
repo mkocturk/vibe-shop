@@ -3,8 +3,10 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -16,9 +18,14 @@ import (
 	"vibe-shop/internal/store"
 )
 
+const (
+	deliveryJSON = `{"name":"Ayşe Yılmaz","phone":"05550000000","city":"İstanbul","district":"Kadıköy","address":"Örnek Sokak No: 1\nDaire: 2"}`
+	orderBody    = `{"delivery":` + deliveryJSON + `}`
+)
+
 // placeOrder orders the user's cart and returns the response.
 func placeOrder(userID int) *httptest.ResponseRecorder {
-	return sendAsUser(userID, http.MethodPost, "/api/orders", "")
+	return sendAsUser(userID, http.MethodPost, "/api/orders", orderBody)
 }
 
 // orderCart orders the user's cart, fails the test unless that works, and returns the order.
@@ -85,7 +92,7 @@ func TestOrderPOSTReturnsOrderAndEmptiesCart(t *testing.T) {
 	want := fmt.Sprintf(`{"id":%d,"created_at":"%s","items":[`+
 		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"},`+
 		`{"product_id":3,"name":"Defter","price":4500,"price_text":"45,00 TL","quantity":1,"subtotal":4500,"subtotal_text":"45,00 TL"}`+
-		`],"total":22480,"total_text":"224,80 TL"}`+"\n", order.ID, order.CreatedAt)
+		`],"total":22480,"total_text":"224,80 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":%s}`+"\n", order.ID, order.CreatedAt, deliveryJSON)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -416,5 +423,287 @@ func TestOrderPOSTOfTheSameProductsAtTheSameTime(t *testing.T) {
 	wg.Wait()
 	if got := stockOf(t, kalem.ID) + " " + stockOf(t, silgi.ID); got != "0 0" {
 		t.Errorf("stocks = %s, want 0 0", got)
+	}
+}
+
+// deliveryWith returns an order body in which one field of the delivery has another value; nil leaves the field out.
+func deliveryWith(t *testing.T, field string, value any) string {
+	t.Helper()
+	var body struct {
+		Delivery map[string]any `json:"delivery"`
+	}
+	if err := json.Unmarshal([]byte(orderBody), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Delivery[field] = value; value == nil {
+		delete(body.Delivery, field)
+	}
+	text, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
+func TestOrderPOSTWithWrongDeliveryChangesNothing(t *testing.T) {
+	const phoneMessage = "phone must be 10 to 15 digits, with an optional + in front"
+	length := func(field string, max int) string {
+		return fmt.Sprintf(`%s must be between 1 and %d characters, without \u0000`, field, max)
+	}
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 2}`)
+	cart := sendAsUser(id, http.MethodGet, "/api/cart", "").Body.String()
+
+	type test struct{ what, body, message string }
+	tests := []test{
+		{"no body", "", "invalid or too large JSON body"},
+		{"not JSON", "ad: Ayşe", "invalid or too large JSON body"},
+		{"no delivery", `{}`, length("name", 100)},
+		{"null delivery", `{"delivery": null}`, length("name", 100)},
+		{"phone as a number", deliveryWith(t, "phone", 5550000000), "invalid or too large JSON body"},
+		{"no phone", deliveryWith(t, "phone", nil), phoneMessage},
+	}
+	for field, max := range map[string]int{"name": 100, "city": 50, "district": 50, "address": 300} {
+		tests = append(tests,
+			test{"no " + field, deliveryWith(t, field, nil), length(field, max)},
+			test{"empty " + field, deliveryWith(t, field, ""), length(field, max)},
+			test{"spaces as " + field, deliveryWith(t, field, " \n "), length(field, max)},
+			test{"zero byte in " + field, deliveryWith(t, field, "a\x00b"), length(field, max)},
+			test{"too long " + field, deliveryWith(t, field, strings.Repeat("ş", max+1)), length(field, max)})
+	}
+	for _, phone := range []string{"", " ", "055500000", "1234567890123456", "0555-000-00-00", "++905550000000", "90+5550000000", "+", "telefon yok", "٠٥٥٥٠٠٠٠٠٠٠", "05550000000\x00"} {
+		tests = append(tests, test{fmt.Sprintf("phone %q", phone), deliveryWith(t, "phone", phone), phoneMessage})
+	}
+	for _, tt := range tests {
+		checkError(t, tt.what, sendAsUser(id, http.MethodPost, "/api/orders", tt.body), http.StatusBadRequest, tt.message)
+	}
+
+	if got := sendAsUser(id, http.MethodGet, "/api/cart", "").Body.String(); got != cart {
+		t.Errorf("cart = %q, want %q", got, cart)
+	}
+	if got := stockOf(t, 2); got != "100" {
+		t.Errorf("stock = %s, want 100", got)
+	}
+	// The delivery is checked before the cart.
+	checkError(t, "wrong delivery and empty cart", sendAsUser(newUser(t), http.MethodPost, "/api/orders", `{}`), http.StatusBadRequest, length("name", 100))
+}
+
+func TestOrderPOSTStoresTheDelivery(t *testing.T) {
+	id := newUser(t)
+	for _, tt := range []struct{ field, value, want string }{
+		{"name", " Ayşe Yılmaz\n", "Ayşe Yılmaz"},
+		{"name", strings.Repeat("ş", 100), strings.Repeat("ş", 100)},
+		{"city", strings.Repeat("ş", 50), strings.Repeat("ş", 50)},
+		{"district", strings.Repeat("ş", 50), strings.Repeat("ş", 50)},
+		{"address", strings.Repeat("ş", 300), strings.Repeat("ş", 300)},
+		{"address", " Örnek Sokak\nNo: 1 ", "Örnek Sokak\nNo: 1"},
+		{"phone", " 0555 000 00 00 ", "05550000000"},
+		{"phone", "+90 555 000 00 00", "+905550000000"},
+		{"phone", "0555000000", "0555000000"},
+		{"phone", "123456789012345", "123456789012345"},
+	} {
+		addItem(id, `{"product_id": 2, "quantity": 1}`)
+		rec := sendAsUser(id, http.MethodPost, "/api/orders", deliveryWith(t, tt.field, tt.value))
+		var order struct {
+			ID       int               `json:"id"`
+			Delivery map[string]string `json:"delivery"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &order); err != nil || rec.Code != http.StatusCreated {
+			t.Fatalf("%s %q: %d %q", tt.field, tt.value, rec.Code, rec.Body)
+		}
+		if got := order.Delivery[tt.field]; got != tt.want {
+			t.Errorf("%s %q: stored as %q, want %q", tt.field, tt.value, got, tt.want)
+		}
+		if got := getOrder(order.ID).Body.String(); got != rec.Body.String() {
+			t.Errorf("read again = %q, want %q", got, rec.Body)
+		}
+	}
+}
+
+func TestDeliveryIsNeverLogged(t *testing.T) {
+	out, err := os.Create(t.TempDir() + "/log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = out // where GORM would write
+	log.SetOutput(out)
+	t.Cleanup(func() { os.Stdout = stdout; log.SetOutput(os.Stderr) })
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	execSQL(t, "ALTER TABLE orders ADD CONSTRAINT test_reject_city CHECK (delivery_city <> 'Bursa') NOT VALID")
+	t.Cleanup(func() { execSQL(t, "ALTER TABLE orders DROP CONSTRAINT test_reject_city") })
+
+	if rec := sendAsUser(id, http.MethodPost, "/api/orders", deliveryWith(t, "city", "Bursa")); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("rejected by the database: status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	sendAsUser(id, http.MethodPost, "/api/orders", deliveryWith(t, "phone", "0555-000"))
+	orderCart(t, id)
+
+	logged, err := os.ReadFile(out.Name())
+	if err != nil || !strings.Contains(string(logged), "store: ") {
+		t.Errorf("log = %q, %v, want the database error", logged, err)
+	}
+	for _, secret := range []string{"Ayşe", "0555", "Bursa", "Kadıköy", "Örnek"} {
+		if strings.Contains(string(logged), secret) {
+			t.Errorf("log has %q: %q", secret, logged)
+		}
+	}
+}
+
+func TestOpenKeepsOrdersFromV12(t *testing.T) {
+	dsn := useNewDatabase(t, "from_v12")
+	for _, sql := range []string{
+		"CREATE TABLE users (id bigserial PRIMARY KEY, keycloak_id text NOT NULL UNIQUE)",
+		"CREATE TABLE orders (id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users (id), created_at timestamptz NOT NULL)",
+		`CREATE TABLE order_items (order_id bigint REFERENCES orders (id), product_id bigint, name text NOT NULL, price bigint NOT NULL,
+			quantity bigint NOT NULL, PRIMARY KEY (order_id, product_id))`,
+		"INSERT INTO users (keycloak_id) VALUES ('old-customer')",
+		"INSERT INTO orders (user_id, created_at) VALUES (1, '2026-12-01T10:00:00Z')",
+		"INSERT INTO order_items VALUES (1, 2, 'Kupa', 8990, 1)",
+	} {
+		execSQLIn(t, dsn, sql)
+	}
+	reopen(t, dsn)
+
+	rec := sendAs(tokenFor("old-customer"), http.MethodGet, "/api/orders", "")
+	want := `[{"id":1,"created_at":"2026-12-01T10:00:00Z","items":[` +
+		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":1,"subtotal":8990,"subtotal_text":"89,90 TL"}` +
+		`],"total":8990,"total_text":"89,90 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":null}]` + "\n"
+	if rec.Code != http.StatusOK || rec.Body.String() != want {
+		t.Errorf("orders = %d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, want)
+	}
+	if rec := putStatus("1", `{"status": "shipped"}`); rec.Code != http.StatusOK {
+		t.Errorf("ship an old order: %d %q, want %d", rec.Code, rec.Body, http.StatusOK)
+	}
+}
+
+// putStatus, as the admin, sends PUT /api/admin/orders/{id}/status and returns the response.
+func putStatus(id, body string) *httptest.ResponseRecorder {
+	return sendAs(adminToken(), http.MethodPut, "/api/admin/orders/"+id+"/status", body)
+}
+
+func TestStatusPUTSetsTheTimes(t *testing.T) {
+	const shipped, delivered = "2026-12-02T09:00:00Z", "2026-12-03T09:00:00Z"
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	order := orderCart(t, id)
+	number := fmt.Sprint(order.ID)
+
+	// The times are written as they are in SQL and JSON; "now" is the time of the request.
+	for _, tt := range []struct{ from, shippedAt, deliveredAt, to, wantShipped, wantDelivered string }{
+		{"received", "", "", "received", "", ""},
+		{"received", "", "", "shipped", "now", ""},
+		{"received", "", "", "delivered", "", "now"},
+		{"shipped", shipped, "", "received", "", ""},
+		{"shipped", shipped, "", "shipped", shipped, ""},
+		{"shipped", shipped, "", "delivered", shipped, "now"},
+		{"delivered", shipped, delivered, "received", "", ""},
+		{"delivered", shipped, delivered, "shipped", shipped, ""},
+		{"delivered", shipped, delivered, "delivered", shipped, delivered},
+		// Shipping was skipped.
+		{"delivered", "", delivered, "received", "", ""},
+		{"delivered", "", delivered, "shipped", "now", ""},
+		{"delivered", "", delivered, "delivered", "", delivered},
+	} {
+		what := fmt.Sprintf("%s (%s, %s) to %s", tt.from, tt.shippedAt, tt.deliveredAt, tt.to)
+		execSQL(t, fmt.Sprintf("UPDATE orders SET status = '%s', shipped_at = NULLIF('%s', '')::timestamptz, delivered_at = NULLIF('%s', '')::timestamptz WHERE id = %s",
+			tt.from, tt.shippedAt, tt.deliveredAt, number))
+
+		rec := putStatus(number, `{"status": "`+tt.to+`"}`)
+		var got struct {
+			Status      string  `json:"status"`
+			ShippedAt   *string `json:"shipped_at"`
+			DeliveredAt *string `json:"delivered_at"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %q", what, rec.Code, rec.Body)
+		}
+		if got.Status != tt.to {
+			t.Errorf("%s: status = %q", what, got.Status)
+		}
+		checkTime(t, what+": shipped_at", got.ShippedAt, tt.wantShipped)
+		checkTime(t, what+": delivered_at", got.DeliveredAt, tt.wantDelivered)
+
+		// The customer sees the same, and nothing else has changed.
+		var seen store.Order
+		body := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body
+		if err := json.Unmarshal(body.Bytes(), &seen); err != nil || seen.Status != tt.to {
+			t.Errorf("%s: the customer sees %q", what, body)
+		}
+		if seen.Total != order.Total || !seen.CreatedAt.Equal(order.CreatedAt) || *seen.Delivery != *order.Delivery || len(seen.Items) != 1 {
+			t.Errorf("%s: order = %+v, want %+v with only another status", what, seen, order)
+		}
+	}
+	if got := stockOf(t, 2); got != "99" {
+		t.Errorf("stock = %s, want 99", got)
+	}
+}
+
+// checkTime compares a time in JSON with want: "" for null, "now", or the time itself.
+func checkTime(t *testing.T, what string, got *string, want string) {
+	t.Helper()
+	text := ""
+	if got != nil {
+		text = *got
+	}
+	if want == "now" {
+		at, err := time.Parse("2006-01-02T15:04:05Z", text)
+		if err != nil || len(text) != len("2006-01-02T15:04:05Z") || time.Since(at).Abs() > time.Minute {
+			t.Errorf("%s = %q, want the current UTC time in whole seconds", what, text)
+		}
+	} else if text != want {
+		t.Errorf("%s = %q, want %q", what, text, want)
+	}
+}
+
+func TestStatusPUTChangesOnlyThatOrder(t *testing.T) {
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	first := orderCart(t, id)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	second := orderCart(t, id)
+	before := getOrder(second.ID).Body.String()
+
+	if rec := putStatus(fmt.Sprint(first.ID), `{"status": "delivered"}`); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if got := getOrder(second.ID).Body.String(); got != before {
+		t.Errorf("the other order = %q, want %q", got, before)
+	}
+}
+
+func TestStatusPUTErrors(t *testing.T) {
+	const wrong = "status must be received, shipped or delivered"
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	number := fmt.Sprint(orderCart(t, id).ID)
+	before := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body.String()
+
+	for _, tt := range []struct {
+		id, body string
+		want     int
+		message  string
+	}{
+		{number, "", http.StatusBadRequest, "invalid or too large JSON body"},
+		{number, `{"status": 2}`, http.StatusBadRequest, "invalid or too large JSON body"},
+		{number, `{}`, http.StatusBadRequest, wrong},
+		{number, `{"status": null}`, http.StatusBadRequest, wrong},
+		{number, `{"status": ""}`, http.StatusBadRequest, wrong},
+		{number, `{"status": "Shipped"}`, http.StatusBadRequest, wrong},
+		{number, `{"status": "paid"}`, http.StatusBadRequest, wrong},
+		{"abc", `{"status": "shipped"}`, http.StatusBadRequest, "invalid id in URL"},
+		{"999999", `{"status": "shipped"}`, http.StatusNotFound, "order not found"},
+		{"0", `{"status": "shipped"}`, http.StatusNotFound, "order not found"},
+	} {
+		checkError(t, tt.id+" "+tt.body, putStatus(tt.id, tt.body), tt.want, tt.message)
+	}
+	path := "/api/admin/orders/" + number + "/status"
+	checkError(t, "the customer", sendAsUser(id, http.MethodPut, path, `{"status": "shipped"}`), http.StatusForbidden, "only an admin can do this")
+	if rec := sendAs("", http.MethodPut, path, `{"status": "shipped"}`); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a token: status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if got := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body.String(); got != before {
+		t.Errorf("order = %q, want %q", got, before)
 	}
 }

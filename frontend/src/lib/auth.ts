@@ -3,7 +3,7 @@ import Keycloak from 'keycloak-js'
 export type AuthState =
   | { status: 'loading' }
   | { status: 'out' }
-  | { status: 'in'; username: string }
+  | { status: 'in'; username: string; isAdmin: boolean } // the API checks the role itself; this is only for what to show
   | { status: 'unavailable' }
 
 export type Auth = {
@@ -54,7 +54,8 @@ export function createAuth(): Auth {
         checkLoginIframe: false,
       })
       keycloak = next
-      setState(found ? { status: 'in', username: next.tokenParsed?.preferred_username ?? '' } : { status: 'out' })
+      const { preferred_username: username = '', realm_access } = next.tokenParsed ?? {}
+      setState(found ? { status: 'in', username, isAdmin: realm_access?.roles.includes('admin') ?? false } : { status: 'out' })
     } catch {
       setState({ status: 'unavailable' })
     }

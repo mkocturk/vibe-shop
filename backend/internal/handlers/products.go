@@ -118,7 +118,7 @@ func readProduct(w http.ResponseWriter, r *http.Request) (input productInput, ok
 	if !readJSON(w, r, &body) {
 		return input, false
 	}
-	if input.name, ok = checkName(w, body.Name, store.MaxNameLength); !ok {
+	if input.name, ok = checkText(w, "name", body.Name, store.MaxNameLength); !ok {
 		return input, false
 	}
 	if body.Price < 1 || body.Price > store.MaxPrice {

@@ -32,6 +32,7 @@ var (
 
 // keycloakClaims is what the API reads from a Keycloak token. Subject is the user's id in Keycloak.
 type keycloakClaims struct {
+	Username    string `json:"preferred_username"`
 	RealmAccess struct {
 		Roles []string `json:"roles"`
 	} `json:"realm_access"`

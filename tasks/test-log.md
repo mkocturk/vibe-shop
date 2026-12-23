@@ -1102,3 +1102,101 @@ Ayrı Compose projesi, Chromium ve Firefox:
 - Son siparişten dolma, API yanıtına `delivery` eklenerek denendi; gerçeği Görev 50'de.
 
 Görünüm `9.jpeg` ile karşılaştırıldı. Adet alanında görselden farklı olarak sitenin `-` ve `+` düğmeleri durur.
+
+## 2026-12-23 · Görev 50: teslimat bilgisi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test ve gövdesi değişen sipariş testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+Testlerde: her alan eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok aynı; veritabanı hatasında bile log'da teslimat bilgisi yok; V12 tablolarındaki sipariş `"delivery": null` ile açılıyor.
+
+Ayrı Compose projesi, gerçek Keycloak:
+
+| İstek | Yanıt |
+|---|---|
+| Gövdesiz sipariş; eksik ya da sınırı aşan alan | `400`, mesajda alanın adı |
+| 100, 50, 50 ve 300 karakterlik alanlar | `201` |
+| Başka müşterinin siparişi | `404` |
+
+Sitede (Chromium ve Firefox) ikinci siparişte form ilk siparişin bilgileriyle doldu. Log'larda ad, telefon, adres ve token yok.
+
+## 2026-12-23 · Görev 51: sipariş durumu (API)
+
+**Go testleri, `-race`:** hepsi geçti; 3 yeni test ve değişen V12 açılış testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+Testlerde üç durum arasındaki dokuz geçiş, kargo adımı atlanmışken de denendi. V12 tablolarındaki sipariş `received` ile açıldı ve kargoya verilebildi.
+
+Ayrı Compose projesi, gerçek Keycloak, sırayla:
+
+| Yazılan | Kargo tarihi | Teslim tarihi |
+|---|---|---|
+| `shipped` | konur | boş |
+| yeniden `shipped` | aynı kalır | boş |
+| `delivered` | aynı kalır | konur |
+| `shipped` | aynı kalır | silinir |
+| `received` | silinir | boş |
+| `delivered` (atlayarak) | boş | konur |
+
+`paid` `400`, müşteri `403`, token'sız `401`, olmayan sipariş `404`. Müşteri kendi siparişinde son durumu gördü. Log'larda teslimat bilgisi ve token yok.
+
+## 2026-12-23 · Görev 52: yönetici sipariş listesi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+- Yeni test veritabanları PostgreSQL'in 100 bağlantı sınırını doldurdu ve `TestManyRequestsAtTheSameTime` başarısız oldu: testler veritabanını yeniden açınca eski bağlantılar açık kalıyordu. `store.Open` artık öncekini kapatır.
+- `users` tablosunun sütunlarını denetleyen test, `username` ile güncellendi.
+
+`vibe-shop-cli` token'ında kullanıcı adı ve yönetici rolü var, Keycloak ayarı değişmedi.
+
+10.000 siparişten fazlası, her biri 3 kalemli, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 3,5 ms | 6,5 ms |
+| Son sayfa (834) | 4,6 ms | 7,8 ms |
+| `status=shipped` | 3,3 ms | 5,7 ms |
+| `status=shipped`, son sayfa (9) | 4,4 ms | 6,1 ms |
+
+İndeks eklenmedi.
+
+### V13 ara kontrol (API)
+V12 sürümünde iki sipariş ve dolu bir sepet oluşturuldu, aynı veri yeni sürümle açıldı: siparişler, sepet ve ürünler aynı; siparişler `received` ve teslimatsız. Müşterinin adı ilk isteğine kadar `null`, sonra `ayse`. `api.http`'deki 62 isteğin 62'si beklenen kodu verdi. Log'larda teslimat bilgisi, parola ve token yok.
+
+## 2026-12-23 · Görev 53: Siparişlerim'de durum ve teslimat (site)
+
+**Vitest:** 135 test geçti; 6 yeni test kod yazılmadan başarısızdı. Lint ve build temiz. `npm run e2e` geçti.
+
+Ayrı Compose projesi, gerçek API, Chromium ve Firefox: üç durum, kargo adımı atlanmış sipariş (adım dolu, tarihsiz) ve teslimat bilgisi olmayan sipariş (bölüm yok) doğru göründü. Ekran okuyucu her adımda `tamamlandı`, `şu anki durum` ya da `bekliyor` duyar. Konsolda hata yok.
+
+Görünüm `7.jpeg` ile karşılaştırıldı. İki bilerek bırakılan fark: etiket ile ürün adedi arasında boşluk var; ilçe ve il, `8.jpeg`'deki gibi adresin altında ayrı satırda.
+
+## 2026-12-23 · Görev 54: yönetim sayfası, siparişleri görme (site)
+
+**Vitest:** 152 test geçti; 17 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+`vibe-shop-web` token'ında `admin` rolü var, Keycloak ayarı değişmedi.
+
+Ayrı Compose projesi, 13 sipariş, Chromium ve Firefox: müşteri bağlantıyı görmedi, adreste bulunamadı sayfasını gördü. Yönetici siparişleri açtı, süzdü, gezdi, yeniledi, geri döndü. `sayfa=99` son sayfaya gitti, `durum=abc` hepsini gösterdi. Adı bilinmeyen eski müşteri `Müşteri 2`, eski sipariş `Teslimat bilgisi yok` diye göründü. 1280 pikselde yana kaydırma yok, konsolda hata yok.
+
+Görünüm `8.jpeg` ile karşılaştırıldı. Sayfa düğmeleri ana sayfadaki gibi tablonun altında ve ortada, son adımda kutu simgesi var.
+
+## 2026-12-23 · Görev 55: yönetim sayfası, durum değiştirme (site)
+
+**Vitest:** 157 test geçti; 5 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
+- `Kargoya verildi` süzgeci açıkken `Teslim edildi` kaydedildi: sipariş tablodan çıktı, ayrıntısı açık kaldı. Çift tıklama tek `PUT` gönderdi.
+- API kapalıyken kaydedilemedi: hata göründü, seçim kaldı. API açılınca aynı düğmeyle kaydedildi.
+- `İptal` seçimi geri aldı, seçim klavyeyle de değişti.
+- Müşteri yeni durumları kendi sayfasında gördü.
+- Log'da ad, telefon, adres ve token yok.
+
+İlk denemede Docker Hub'ın sertifikası doğrulanamadı ve imaj derlenmedi; bağlantı kendiliğinden düzeldi, deneme yeni imajla baştan yapıldı.
+
+## 2026-12-23 · Görev 56 ve V13 son kontrolü
+
+- **Uçtan uca:** art arda 3 kez geçti (42, 37, 36 sn). Müşteri formu doldurup sipariş verdi; yönetici sitede adını, telefonunu ve adresini gördü, kargoya verdi; müşteri yenileyince `Kargoya verildi` gördü. Log'da token, parola, ad, telefon ve adres yok.
+- **Go:** bütün testler `-race` ile geçti; `gofmt`, `go vet` ve build temiz.
+- **Arayüz:** 157 Vitest testi geçti; lint ve build temiz.
+- **Temiz kopya:** README'deki adımla (`docker compose up --build`, `.env` yok, yalnızca portlar farklı) açıldı. `api.http`'deki 62 isteğin hepsi beklenen yanıtı verdi.
+- **V12 verisi:** Görev 52'de gerçek V12 verisinin kopyasıyla denendi; API kodu o günden beri değişmedi, yeniden denenmedi. V12 tablolarıyla açılış testi (`TestOpenKeepsOrdersFromV12`) yine geçti.
+- Bitti listesinin her satırı bir testle eşleşti (`todo.md`).
