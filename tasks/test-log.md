@@ -1137,3 +1137,26 @@ Ayrı Compose projesi, gerçek Keycloak, sırayla:
 | `delivered` (atlayarak) | boş | konur |
 
 `paid` `400`, müşteri `403`, token'sız `401`, olmayan sipariş `404`. Müşteri kendi siparişinde son durumu gördü. Log'larda teslimat bilgisi ve token yok.
+
+## 2026-12-23 · Görev 52: yönetici sipariş listesi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+- Yeni test veritabanları PostgreSQL'in 100 bağlantı sınırını doldurdu ve `TestManyRequestsAtTheSameTime` başarısız oldu: testler veritabanını yeniden açınca eski bağlantılar açık kalıyordu. `store.Open` artık öncekini kapatır.
+- `users` tablosunun sütunlarını denetleyen test, `username` ile güncellendi.
+
+`vibe-shop-cli` token'ında kullanıcı adı ve yönetici rolü var, Keycloak ayarı değişmedi.
+
+10.000 siparişten fazlası, her biri 3 kalemli, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 3,5 ms | 6,5 ms |
+| Son sayfa (834) | 4,6 ms | 7,8 ms |
+| `status=shipped` | 3,3 ms | 5,7 ms |
+| `status=shipped`, son sayfa (9) | 4,4 ms | 6,1 ms |
+
+İndeks eklenmedi.
+
+### V13 ara kontrol (API)
+V12 sürümünde iki sipariş ve dolu bir sepet oluşturuldu, aynı veri yeni sürümle açıldı: siparişler, sepet ve ürünler aynı; siparişler `received` ve teslimatsız. Müşterinin adı ilk isteğine kadar `null`, sonra `ayse`. `api.http`'deki 62 isteğin 62'si beklenen kodu verdi. Log'larda teslimat bilgisi, parola ve token yok.

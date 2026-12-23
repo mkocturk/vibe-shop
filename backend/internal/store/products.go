@@ -115,6 +115,11 @@ func Open(dsn string) error {
 			return err
 		}
 	}
+	if db != nil { // only in tests, which open several databases: their idle connections would use up PostgreSQL's limit
+		if old, err := db.DB(); err == nil {
+			old.Close()
+		}
+	}
 	db = conn
 	return nil
 }

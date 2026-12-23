@@ -196,6 +196,22 @@ Authorization: Bearer {{user}}
 GET {{host}}/api/orders/{{order}}
 Authorization: Bearer {{user}}
 
+### Bütün siparişler, siparişi verenle birlikte, en yenisi üstte → 200, yalnızca yönetici
+GET {{host}}/api/admin/orders
+Authorization: Bearer {{admin}}
+
+### Yeni gelen siparişlerin ilk sayfası; bir sayfada 12 sipariş vardır → 200
+GET {{host}}/api/admin/orders?status=received&page=1
+Authorization: Bearer {{admin}}
+
+### Hata: olmayan durumla süzme → 400
+GET {{host}}/api/admin/orders?status=paid
+Authorization: Bearer {{admin}}
+
+### Hata: müşteri bütün siparişleri göremez → 403
+GET {{host}}/api/admin/orders
+Authorization: Bearer {{user}}
+
 ### Siparişi kargoya ver → 200, kargo tarihi konur
 PUT {{host}}/api/admin/orders/{{order}}/status
 Authorization: Bearer {{admin}}

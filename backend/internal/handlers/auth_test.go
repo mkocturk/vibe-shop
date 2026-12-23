@@ -146,10 +146,10 @@ func TestOldLoginPathsAreGone(t *testing.T) {
 	}
 }
 
-func TestUsersHoldOnlyTheKeycloakID(t *testing.T) {
+func TestUsersHoldOnlyTheKeycloakIDAndUsername(t *testing.T) {
 	got := queryText(t, `SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns
 		WHERE table_schema = 'public' AND table_name = 'users'`)
-	if want := "id,keycloak_id"; got != want {
+	if want := "id,keycloak_id,username"; got != want {
 		t.Errorf("columns = %q, want %q", got, want)
 	}
 }

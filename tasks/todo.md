@@ -18,7 +18,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Üç durum arasındaki dokuz geçişin hepsinde tarihler doğru; V12 tabloları `received` ile açılır.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, `health_test.go`, `orders_test.go`, `api.http`
   - Dene: curl ile ileri, geri, atlayarak; müşteri olarak `403`.
-- [ ] **Görev 52: yönetici sipariş listesi (API)** (51'den sonra)
+- [x] **Görev 52: yönetici sipariş listesi (API)** (51'den sonra)
   - `GET /api/admin/orders`: `status`, `page`, sayfada 12, en yeni başta. Kullanıcı adı token'dan yazılır ve güncellenir. İki yönetici yanıtında `customer`, müşteri yanıtlarında yok.
   - Dosyalar: `store/orders.go`, `store/users.go`, `handlers/orders.go`, `handlers/auth.go`, `handlers/keycloak.go`, `main.go`, testleri, `api.http`
   - Dene: gerçek Keycloak ile `ayse`; 13 sipariş; 10.000 siparişte ilk ve son sayfanın süresi.

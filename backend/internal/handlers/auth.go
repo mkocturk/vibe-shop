@@ -57,7 +57,7 @@ func readUser(w http.ResponseWriter, r *http.Request) (store.User, bool) {
 		http.Error(w, "log in first: the token is missing, invalid or expired", http.StatusUnauthorized)
 		return store.User{}, false
 	}
-	user, err := store.UserByKeycloakID(claims.Subject)
+	user, err := store.UserByKeycloakID(claims.Subject, claims.Username)
 	if err != nil {
 		respond(w, 0, nil, err)
 		return store.User{}, false

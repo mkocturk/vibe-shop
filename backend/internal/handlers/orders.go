@@ -70,6 +70,33 @@ func GetOrder(w http.ResponseWriter, r *http.Request, user store.User) {
 	respond(w, http.StatusOK, order, err)
 }
 
+// ListAllOrders returns one page of the orders of everyone, only those with the status in the URL if there is one.
+func ListAllOrders(w http.ResponseWriter, r *http.Request, _ store.User) {
+	query := r.URL.Query()
+	status := query.Get("status")
+	if query.Has("status") && !checkStatus(w, status) {
+		return
+	}
+	page, ok := readQueryNumber(w, r, "page")
+	if !ok {
+		return
+	}
+	if page == nil {
+		page = new(1)
+	}
+	list, err := store.AllOrders(status, *page)
+	respond(w, http.StatusOK, list, err)
+}
+
+// checkStatus writes a 400 response and returns false when no order can have this status.
+func checkStatus(w http.ResponseWriter, status string) bool {
+	if !store.IsStatus(status) {
+		http.Error(w, "status must be received, shipped or delivered", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 // SetOrderStatus gives the order whose id is in the URL another status. Any status may follow any other.
 func SetOrderStatus(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, ok := readPathID(w, r, "id")
@@ -82,8 +109,7 @@ func SetOrderStatus(w http.ResponseWriter, r *http.Request, _ store.User) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if !store.IsStatus(body.Status) {
-		http.Error(w, "status must be received, shipped or delivered", http.StatusBadRequest)
+	if !checkStatus(w, body.Status) {
 		return
 	}
 	order, err := store.SetOrderStatus(id, body.Status)
