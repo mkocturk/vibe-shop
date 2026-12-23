@@ -3,7 +3,7 @@
 ## V14 · Ürün, stok ve kategori yönetimi
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 57: stok süzgeci ve sayılar (API)**
+- [x] **Görev 57: stok süzgeci ve sayılar (API)**
   - `GET /api/products?stock=in|out` yalnızca yöneticiye; yöneticinin yanıtında `stock_counts`. Arama, kategori ve sayfayla birlikte doğru çalışır.
   - Müşteri `403`, token'sız `401`, yanlış değer `400`. Müşterinin yanıtı hiç değişmez.
   - Dosyalar: `store/products.go`, `handlers/products.go`, `products_test.go`, `api.http`

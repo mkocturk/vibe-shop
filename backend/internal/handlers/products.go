@@ -11,10 +11,20 @@ import (
 	"vibe-shop/internal/store"
 )
 
-// ListProducts returns one page of the products that match q and category_id, if the URL has them. An admin also gets the stock counts.
+// ListProducts returns one page of the products that match q and category_id, if the URL has them.
+// An admin also gets the stock of each and how many are in stock, and can ask for only those in stock or sold out.
 func ListProducts(w http.ResponseWriter, r *http.Request) {
-	user, ok := readOptionalUser(w, r)
+	readSender := readOptionalUser
+	if r.URL.Query().Has("stock") {
+		readSender = readAdmin
+	}
+	user, ok := readSender(w, r)
 	if !ok {
+		return
+	}
+	stock := r.URL.Query().Get("stock")
+	if r.URL.Query().Has("stock") && stock != store.InStock && stock != store.SoldOut {
+		http.Error(w, "stock must be in or out", http.StatusBadRequest)
 		return
 	}
 	page, ok := readQueryNumber(w, r, "page")
@@ -34,7 +44,7 @@ func ListProducts(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("q must be at most %d characters, without \\u0000", store.MaxSearchLength), http.StatusBadRequest)
 		return
 	}
-	list, err := store.Products(search, categoryID, *page)
+	list, err := store.Products(store.ProductQuery{Search: search, CategoryID: categoryID, Page: *page, CountStock: user.IsAdmin, Stock: stock})
 	if user.IsAdmin {
 		for i := range list.Items {
 			list.Items[i] = list.Items[i].WithStock()

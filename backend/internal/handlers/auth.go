@@ -24,13 +24,21 @@ func WithUser(next userHandler) http.HandlerFunc {
 
 // WithAdmin lets only an admin through to next. Customers get 403, and requests without a valid token 401.
 func WithAdmin(next userHandler) http.HandlerFunc {
-	return WithUser(func(w http.ResponseWriter, r *http.Request, user store.User) {
-		if !user.IsAdmin {
-			http.Error(w, "only an admin can do this", http.StatusForbidden)
-			return
+	return func(w http.ResponseWriter, r *http.Request) {
+		if user, ok := readAdmin(w, r); ok {
+			next(w, r, user)
 		}
-		next(w, r, user)
-	})
+	}
+}
+
+// readAdmin is readUser for requests that only an admin may send.
+func readAdmin(w http.ResponseWriter, r *http.Request) (store.User, bool) {
+	user, ok := readUser(w, r)
+	if ok && !user.IsAdmin {
+		http.Error(w, "only an admin can do this", http.StatusForbidden)
+		return store.User{}, false
+	}
+	return user, ok
 }
 
 // readOptionalUser is readUser for requests that anyone may send. Without an Authorization header,

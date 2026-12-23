@@ -1200,3 +1200,23 @@ Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
 - **Temiz kopya:** README'deki adımla (`docker compose up --build`, `.env` yok, yalnızca portlar farklı) açıldı. `api.http`'deki 62 isteğin hepsi beklenen yanıtı verdi.
 - **V12 verisi:** Görev 52'de gerçek V12 verisinin kopyasıyla denendi; API kodu o günden beri değişmedi, yeniden denenmedi. V12 tablolarıyla açılış testi (`TestOpenKeepsOrdersFromV12`) yine geçti.
 - Bitti listesinin her satırı bir testle eşleşti (`todo.md`).
+
+## 2026-12-24 · Görev 57: stok süzgeci ve sayılar (API)
+
+**Go testleri, `-race`:** hepsi geçti; 2 yeni test ve değişen yönetici listesi testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, gerçek Keycloak. Önce V13 imajıyla açılıp sipariş, sepet ve durum eklendi, sonra yeni API ile açıldı: ürünler, kategoriler, sepet ve siparişler aynı.
+
+| İstek | Yönetici | Müşteri | Bozuk ya da eksik token |
+|---|---|---|---|
+| `?stock=out`, `?stock=in&q=tisort` | `200`, `stock_counts` ile | `403` | `401` |
+| `?stock=0` | `400` | `403` | `401` |
+
+10.003 ürün, yönetici, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 2,5 ms | 12,9 ms |
+| Son sayfa (834) | 3,7 ms | 5,4 ms |
+| `stock=in`, son sayfa (667) | 3,8 ms | 4,5 ms |
+| `stock=out` ve arama | 15,6 ms | 19,6 ms |

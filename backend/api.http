@@ -47,6 +47,22 @@ GET {{host}}/api/products?q=tisort
 ### Seçili kategoride ara → 200
 GET {{host}}/api/products?q=tisort&category_id=1&page=1
 
+### Tükenen ürünler, yalnızca yönetici; stock_counts içinde toplam, stokta ve tükenen sayısı → 200
+GET {{host}}/api/products?stock=out
+Authorization: Bearer {{admin}}
+
+### Stokta olanlarda ara → 200
+GET {{host}}/api/products?stock=in&q=kupa
+Authorization: Bearer {{admin}}
+
+### Hata: müşteri stoka göre süzemez → 403
+GET {{host}}/api/products?stock=out
+Authorization: Bearer {{user}}
+
+### Hata: stock in ya da out değil → 400
+GET {{host}}/api/products?stock=0
+Authorization: Bearer {{admin}}
+
 ### Hata: sayfa 1'den küçük → 400
 GET {{host}}/api/products?page=0
 

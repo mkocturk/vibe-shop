@@ -213,8 +213,10 @@ func withStock(products []store.Product) []store.Product {
 }
 
 func TestProductReadsShowStockOnlyToAdmin(t *testing.T) {
+	forAdmin := pageOf(withStock(wantProducts))
+	forAdmin.StockCounts = &store.StockCounts{All: 3, In: 3, Out: 0}
 	for _, tt := range []struct{ name, token, list, one string }{
-		{"admin", adminToken(), publicJSON(t, pageOf(withStock(wantProducts))), publicJSON(t, wantProducts[1].WithStock())},
+		{"admin", adminToken(), publicJSON(t, forAdmin), publicJSON(t, wantProducts[1].WithStock())},
 		{"customer", tokenFor("a-customer"), publicJSON(t, pageOf(wantProducts)), publicJSON(t, wantProducts[1])},
 		{"no token", "", publicJSON(t, pageOf(wantProducts)), publicJSON(t, wantProducts[1])},
 	} {
