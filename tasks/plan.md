@@ -36,6 +36,11 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Sepetteki ürünler, sepet satırlarından önce ve numara sırasıyla kilitlenir. Ürün silme de önce ürünü sonra sepet satırlarını kilitler; sıra aynı olmazsa ikisi birbirini bekleyip kalırdı (deadlock). `FOR NO KEY UPDATE`, ürünü sepete eklemeyi bekletmez. Kilitten sonra sepete eklenen ürün sepetten çıkınca kilitlenir.
 - Stok yetmezse hata işlemin içinden döner, geri alma sepeti de geri koyar.
 - `GET /api/orders` iki sorgudur: kullanıcının siparişleri (`id DESC`), sonra hepsinin kalemleri tek seferde. Sipariş başına ayrı sorgu atılmaz. Boş liste `null` değil `[]` döner.
+- Durum ve iki tarih tek `UPDATE` ile yazılır, var olan tarih `COALESCE` ile korunur: aynı anda gelen iki değişiklikte tarihler durumla çelişmez, aynı durumu yeniden yazmak kendiliğinden etkisizdir.
+- `status` sütunu `NOT NULL DEFAULT 'received'`'dır; GORM sütunu eklerken eski siparişlere bunu yazar.
+- Teslimat, `orders`'ta boş olabilen beş sütundur ve kodda tek bir `*Delivery` alanıdır. GORM beşi de boşken alanı `nil` bırakır, yanıtta `null` olur.
+- Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.
+- Yönetici yanıtı ayrı bir türdür (`AdminOrder`: sipariş ve `customer`). Müşteri yanıtına yanlışlıkla müşteri bilgisi düşmez, ürün stokundaki gibi.
 
 ## Veritabanı
 - Veritabanına en çok 25 bağlantı açılır (`maxConnections`), PostgreSQL'in sınırı 100'dür. Fazla istek boş bağlantı bekler. İşlem (transaction) içinde yalnızca `tx` kullanılır: `db` ikinci bir bağlantı ister ve hepsi doluyken istekler birbirini bekleyip kalır.
@@ -51,6 +56,7 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Kullanıcı önce Keycloak kimliğiyle okunur, yoksa `ON CONFLICT DO NOTHING` ile eklenip yeniden okunur. Aynı anda gelen iki ilk isteği veritabanındaki benzersizlik kuralı ayırır.
 - GORM'un log'u kapalıdır: başarısız SQL'i değerleriyle yazar. `ParameterizedQueries` ayarı `Raw(...).Scan(...)` sorgularında işlemez.
 - Sunucu eski bir sütun (`cart_items.cart_id`, `users.password_hash`) bulursa açılmaz. Kontrol olmazsa GORM eski tabloya sütun ekler, sunucu açılır ama kullanıcı eklenemez.
+- Kullanıcı adı yalnızca token'daki değer farklıysa yazılır; her istekte `UPDATE` atılmaz. Token'da ad yoksa eskisi kalır. Sütun benzersiz değildir: Keycloak sıfırlanınca aynı ad başka bir kimlikle gelebilir.
 
 ## Keycloak
 - Ayar dosyası `--import-realm` ile yüklenir. Keycloak alan zaten varsa yüklemeyi atlar; dosyadaki değişiklik ancak sıfırlayınca uygulanır.
@@ -72,6 +78,11 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - `Siparişi ver`'e basmak adet alanından da çıkarır, bu da sepeti değiştirir. Basıldığı andaki sepet değiştiyse sipariş gönderilmez: müşteri önce yeni toplamı ya da hatayı görür.
 - Ürün fotoğrafları `design/1.jpeg`'den kırpılır.
 - Kontrol komutları: `npm test`, `npm run build` (içinde `tsc`), `npm run e2e`. Sürümler `package-lock.json` ile sabitlenir.
+- Formun içeriği `CartPage`'in kendisinde durur, sepet içeriğinde değil: sepet yeniden okunurken o parça sayfadan kalkabilir ve yazılanlar silinirdi.
+- Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
+- Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay, yönetici sayfasında dikey çizilir.
+- Liste siparişlerin tamamını getirir, ayrıntı için ikinci istek yoktur. Süzgeç ya da sayfa değişince yeni listenin ilk siparişi seçilir; kaydedince seçim yerinde kalır, ayrıntı `PUT` yanıtından, tablo listeyi yeniden okuyarak yenilenir.
+- Form alanları ve seçim düğmeleri tarayıcının kendi öğeleridir; yeni kütüphane gerekmez.
 
 ## Arayüzde giriş
 - `keycloak-js`, PKCE `S256`. Açılışta `check-sso`, gizli bir iframe'deki `silent-check-sso.html` ile yapılır: Keycloak oturumu açıksa sayfa yönlenmeden token gelir. Bu yüzden nginx kendi sayfamızı iframe'de açmayı yasaklamaz.
@@ -81,6 +92,7 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Giriş penceresi, `loginUrl()` adresini açan bir iframe'dir (`LoginDialog.tsx`). Keycloak bitince iframe'i `silent-check-sso.html`'e yollar, o da sayfaya haber verir; sayfa kodu kullanmaz, `refresh()` ile açılmış oturumdan kendi token'ını alır. Yalnızca o iframe'den ve kendi adresimizden gelen haber kabul edilir. Keycloak `X-Frame-Options: SAMEORIGIN` verdiği için bu, yalnızca aynı adresten sunulunca çalışır.
 - `keycloak-js`, kapalı bir Keycloak'ı 10 saniye bekler. Bu yüzden önce `/auth/realms/vibe-shop` istenir.
 - Keycloak sayfalarının görünümü `keycloak/theme/` içindedir: hazır `keycloak.v2` temasının üstüne tek bir CSS dosyası, sitenin yazı tipi (Inter) ve Türkçe metinler (`messages_tr.properties`, yalnızca müşterinin gördükleri). HTML şablonu kopyalanmaz, sürüm yükseltmek kolay kalır. Sitenin renkleri ya da buton boyu değişirse bu CSS de değişir.
+- Rol, `auth.ts`'te `realm_access.roles`'tan okunur, `isAdmin` olarak verilir. Yönetim sayfası, mağazanın üst menüsü olmayan ayrı bir düzendir.
 
 ## Docker
 - `web` servisi iki aşamalıdır: Node ile derleme, nginx ile sunma. Bilinmeyen adresler `index.html`'e düşer, `/api` `api:8080`'e gider.
@@ -88,32 +100,3 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.
-
-## V13: Sipariş durumu ve teslimat (yapılıyor)
-Sürüm bitince bu maddeler yukarıdaki başlıklara dağıtılır.
-
-**Sıra:** Sepetteki form API'den önce yapılır. Bugünkü `POST /api/orders` gövdeyi okumaz, bu yüzden form gövdeyi şimdiden gönderebilir; API gövdeyi zorunlu yapınca site hiç bozulmaz. İki görevin arasında yazılan adres saklanmaz, bu yüzden senin siten sürüm bitmeden güncellenmez.
-
-**API**
-- Durum ve iki tarih tek `UPDATE` ile yazılır, var olan tarih `COALESCE` ile korunur: aynı anda gelen iki değişiklikte tarihler durumla çelişmez, aynı durumu yeniden yazmak kendiliğinden etkisizdir.
-- `status` sütunu `NOT NULL DEFAULT 'received'`'dır; GORM sütunu eklerken eski siparişlere bunu yazar.
-- Teslimat, `orders`'ta boş olabilen beş sütundur ve kodda tek bir `*Delivery` alanıdır. GORM beşi de boşken alanı `nil` bırakır, yanıtta `null` olur.
-- Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.
-- Yönetici yanıtı ayrı bir türdür (`AdminOrder`: sipariş ve `customer`). Müşteri yanıtına yanlışlıkla müşteri bilgisi düşmez, ürün stokundaki gibi.
-- Kullanıcı adı yalnızca token'daki değer farklıysa yazılır; her istekte `UPDATE` atılmaz. Token'da ad yoksa eskisi kalır. Sütun benzersiz değildir: Keycloak sıfırlanınca aynı ad başka bir kimlikle gelebilir.
-
-**Site**
-- Formun içeriği `CartPage`'in kendisinde durur, sepet içeriğinde değil: sepet yeniden okunurken o parça sayfadan kalkabilir ve yazılanlar silinirdi.
-- Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
-- Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay, yönetici sayfasında dikey çizilir.
-- Rol, `auth.ts`'te `realm_access.roles`'tan okunur, `isAdmin` olarak verilir. Yönetim sayfası, mağazanın üst menüsü olmayan ayrı bir düzendir.
-- Liste siparişlerin tamamını getirir, ayrıntı için ikinci istek yoktur. Süzgeç ya da sayfa değişince yeni listenin ilk siparişi seçilir; kaydedince seçim yerinde kalır, ayrıntı `PUT` yanıtından, tablo listeyi yeniden okuyarak yenilenir.
-- Form alanları ve seçim düğmeleri tarayıcının kendi öğeleridir; yeni kütüphane gerekmez.
-
-**Riskler**
-| Risk | Ne yapılacak |
-|---|---|
-| `vibe-shop-cli` token'ında `preferred_username` olmayabilir, denenmedi | Görev 52 gerçek Keycloak ile bakarak başlar. Yoksa önce sana sorulur, çünkü Keycloak ayar dosyası ancak sıfırlayınca uygulanır |
-| `vibe-shop-web` token'ında `admin` rolü olmayabilir, denenmedi | Görev 54 buna bakarak başlar, yoksa aynı şekilde sorulur |
-| Ad, telefon ve adres log'a düşebilir | Go testinde ve uçtan uca testte log'da aranır |
-| Eski veritabanı açılmayabilir | V12 tablolarıyla açılış testi, ardından V12 verisinin kopyasıyla gerçek deneme |

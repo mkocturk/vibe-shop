@@ -1,7 +1,7 @@
 # Görevler
 
 ## V13 · Sipariş durumu ve teslimat
-Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
+Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
 - [x] **Görev 49: sepette teslimat formu (site)**
   - Beş alan, alanların altında Türkçe hatalar, ilk hatalı alana gitme. Form son siparişten dolar, müşterinin yazdığını silmez. Bilgiler `POST /api/orders` ile gönderilir.
@@ -37,12 +37,21 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Seçim, `Kaydet`, `İptal`. Kaydedince etiket, tarihler ve tablo yenilenir; süzgece uymayan sipariş tablodan çıkar, ayrıntısı kalır. Hata olursa seçim kaybolmaz.
   - Dosyalar: `src/pages/AdminOrders.tsx`, `src/components/StatusForm.tsx`, `src/lib/api.ts`, testleri
   - Dene: süzgeç açıkken kaydet, API kapalıyken kaydet, çift tıkla; müşteri sayfasında sonucu gör.
-- [ ] **Görev 56: uçtan uca test ve belgeler** (55'ten sonra)
+- [x] **Görev 56: uçtan uca test ve belgeler** (55'ten sonra)
   - `e2e/shop.spec.ts`: müşteri sipariş verir, yönetici adını ve adresini görüp kargoya verir, müşteri `Kargoya verildi` görür. Log'da ad, telefon, adres aranır.
   - `SPEC.md`: V13 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`, `plan.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
-**Son kontrol:** `SPEC.md`'deki V13 bitti listesinin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
+**Son kontrol:** aşağıdaki listenin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
+
+- [x] Go testleri: `SPEC.md`'deki tabloların V13 ile gelen her satırı; üç durum arasındaki her geçişte zamanlar; aynı durumu yeniden yazmak; 12 ve 13 siparişle sayfalar, `status` ile süzme; müşteri yanıtlarında `customer` yok.
+- [x] Go testleri: her teslimat alanı eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok değişmez; kullanıcı adı yazılır ve güncellenir; başkası teslimat bilgisini göremez; bilgiler log'a düşmez.
+- [x] V12 veritabanı veri kaybetmeden açılır, eski siparişler `received` ve teslimat bilgisiz görünür.
+- [x] Vitest, sepet: boş ve dolu gelen form, alan hataları, stok hatasında yazılanların kalması; telefonun iki türlü gösterimi.
+- [x] Vitest, müşteri: üç durumun etiketi ve çizgisi, tarihler, atlanan adım.
+- [x] Vitest, yönetici: bağlantı yalnızca yöneticide; müşteri ve giriş yapmamış kişi; tablo, süzme, sayfalar, adresten açılış; kaydetme, vazgeçme, kaydedilemeyince; yükleniyor, boş ve hata.
+- [x] Uçtan uca testte müşteri formu doldurup sipariş verir; yönetici siteye girip o siparişin kullanıcı adını ve adresini görür, kargoya verir; müşteri sayfayı yenileyince `Kargoya verildi` görür.
+- [x] `api.http`'ye yeni istekler eklenir, önceki istekler ve testler çalışmaya devam eder.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

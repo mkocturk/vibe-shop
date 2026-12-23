@@ -15,6 +15,8 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 2. `listening on :8080` yazısını görünce siteyi aç: <http://localhost:3000>
 3. `Giriş yap`'a, sonra `Hesap oluştur`'a bas ve alışverişe başla. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 
+Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Siparişleri yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: bütün siparişler, kime ve nereye gideceği oradadır, durumlarını da oradan değiştirirsin.
+
 İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, siteden yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır; `Giriş yap` o zamana kadar pasiftir, sayfayı yenile.
 
 | Ne yapmak istiyorsun | Komut |
@@ -24,6 +26,8 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 | Her şeyi sıfırlamak | `docker compose down -v` (**hesaplar dahil bütün veriler silinir**) |
 
 **V8'den önce de kullandıysan:** eski veritabanı yeni sürümle açılmaz. `git pull`'dan sonra bir kez `docker compose down -v` çalıştır (**bütün veriler silinir**), sonra `docker compose up --build`.
+
+**V10 ya da sonrasından geliyorsan** sıfırlamak gerekmez: eski siparişler `Sipariş alındı` olur, teslimat bilgileri boş kalır.
 
 **V8 ya da V9'dan geliyorsan:** Keycloak'ın eski verisinde web istemcisi yoktur, giriş penceresinde hata çıkar. Ya her şeyi sıfırla ya da hesapları silmeden ekle: `docker compose up -d --build` ile aç, yarım dakika bekle ve kök klasörde bir kez çalıştır (Linux ve macOS):
 
@@ -139,7 +143,7 @@ npx playwright install chromium   # yalnızca ilk seferde
 npm run e2e
 ```
 
-`npm run e2e` ayrı bir mağaza açar, tarayıcıda baştan sona alışveriş yapar ve açtığını siler. Yaklaşık bir dakika sürer.
+`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir ve açtığını siler. Yaklaşık bir dakika sürer.
 
 `make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make web`, `make check`, `make check-web`, `make e2e`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
 
@@ -164,6 +168,7 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `localhost:8081` açılmıyor, Keycloak kapanıyor | `.env`'deki `ADMIN_PASSWORD`'de `"`, `\` ya da `$` varsa çıkar, `docker compose up --build` çalıştır. |
 | `not enough stock` (`409`) | Sepetteki adet stoku geçiyor. Adeti azalt ya da yönetici stoku artırsın. |
 | `stock must be between 0 and 1000000` (`400`) | Ürün eklerken ya da değiştirirken `"stock"` göndermedin. |
+| Sipariş verirken `name`, `phone`, `city`, `district` ya da `address must be ...` (`400`) | `POST /api/orders` teslimat bilgisi ister. `api.http`'deki örneğe bak. |
 | `only an admin can do this` (`403`) | Müşteri token'ı kullanıyorsun. Yönetici olarak giriş yap. Yöneticilik yeni verildiyse yeni token al. |
 | Sitede `Giriş yap` pasif ya da "Giriş şu an yapılamıyor" | Keycloak henüz açılmadı ya da kapalı. Yarım dakika bekleyip sayfayı yenile. |
 | Giriş penceresinde `Client not found` | Keycloak verisi eski sürümden kalma. "V8 ya da V9'dan geliyorsan" adımını uygula. |

@@ -1191,3 +1191,12 @@ Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
 - Log'da ad, telefon, adres ve token yok.
 
 İlk denemede Docker Hub'ın sertifikası doğrulanamadı ve imaj derlenmedi; bağlantı kendiliğinden düzeldi, deneme yeni imajla baştan yapıldı.
+
+## 2026-12-23 · Görev 56 ve V13 son kontrolü
+
+- **Uçtan uca:** art arda 3 kez geçti (42, 37, 36 sn). Müşteri formu doldurup sipariş verdi; yönetici sitede adını, telefonunu ve adresini gördü, kargoya verdi; müşteri yenileyince `Kargoya verildi` gördü. Log'da token, parola, ad, telefon ve adres yok.
+- **Go:** bütün testler `-race` ile geçti; `gofmt`, `go vet` ve build temiz.
+- **Arayüz:** 157 Vitest testi geçti; lint ve build temiz.
+- **Temiz kopya:** README'deki adımla (`docker compose up --build`, `.env` yok, yalnızca portlar farklı) açıldı. `api.http`'deki 62 isteğin hepsi beklenen yanıtı verdi.
+- **V12 verisi:** Görev 52'de gerçek V12 verisinin kopyasıyla denendi; API kodu o günden beri değişmedi, yeniden denenmedi. V12 tablolarıyla açılış testi (`TestOpenKeepsOrdersFromV12`) yine geçti.
+- Bitti listesinin her satırı bir testle eşleşti (`todo.md`).
