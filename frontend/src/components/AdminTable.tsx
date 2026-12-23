@@ -59,15 +59,17 @@ export function AdminTable({
 }
 
 /** The buttons at the end of a row. name is what the row is about. */
-export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete?: () => void }) {
   return (
     <div className="flex items-center gap-2">
       <Button variant="outline" aria-label={`Düzenle: ${name}`} onClick={onEdit}>
         Düzenle
       </Button>
-      <Button variant="ghost" aria-label={`Sil: ${name}`} onClick={onDelete} className="text-destructive hover:text-destructive">
-        Sil
-      </Button>
+      {onDelete && (
+        <Button variant="ghost" aria-label={`Sil: ${name}`} onClick={onDelete} className="text-destructive hover:text-destructive">
+          Sil
+        </Button>
+      )}
     </div>
   )
 }

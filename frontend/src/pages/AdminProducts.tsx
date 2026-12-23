@@ -1,14 +1,27 @@
-import { useCallback, useRef } from 'react'
+import { Plus } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { AdminRow, AdminTable } from '@/components/AdminTable'
-import { LoadFailed, Loading } from '@/components/Messages'
+import { AdminRow, AdminTable, RowActions } from '@/components/AdminTable'
+import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
+import { ProductForm } from '@/components/ProductForm'
 import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { StockBadge } from '@/components/StockBadge'
 import { StockBoxes, type StockFilter } from '@/components/StockBoxes'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { numberIn } from '@/lib/address'
-import { listAdminProducts } from '@/lib/api'
+import {
+  createProduct,
+  getAdminProduct,
+  isCategoryGone,
+  isNotFound,
+  isStockChanged,
+  listAdminProducts,
+  listCategories,
+  updateProduct,
+  type AdminProduct,
+  type ProductInput,
+} from '@/lib/api'
 import { useAuth } from '@/lib/useAuth'
 import { useLastPage } from '@/lib/useLastPage'
 import { useLoad } from '@/lib/useLoad'
@@ -37,6 +50,36 @@ export function AdminProducts() {
   const list = products.state === 'ready' ? products.data : products.state === 'loading' ? products.previous : undefined
   const pastTheEnd = useLastPage(products.state === 'ready' ? products.data : undefined, page)
 
+  const categories = useLoad(listCategories)
+  const categoryList =
+    categories.state === 'ready' ? categories.data : categories.state === 'loading' ? categories.previous : undefined
+
+  // The form that is open. A new product has none yet; the key stays the same when it gets one, so that the form stays too.
+  const [opened, setOpened] = useState<{ key: number; product?: AdminProduct }>()
+
+  const openForm = (product?: AdminProduct) => setOpened((opened) => ({ key: (opened?.key ?? 0) + 1, product }))
+
+  async function save(key: number, product: AdminProduct | undefined, input: ProductInput) {
+    const finish = (now: AdminProduct, stockChanged = false) => {
+      setOpened((opened) => (opened?.key === key ? { key, product: now } : opened))
+      products.retry()
+      return { product: now, stockChanged }
+    }
+    try {
+      if (!product) return finish(await createProduct(auth, input))
+      try {
+        return finish(await updateProduct(auth, product.id, input, product.stock))
+      } catch (error) {
+        if (!isStockChanged(error)) throw error
+        return finish(await getAdminProduct(auth, product.id), true)
+      }
+    } catch (error) {
+      if (isCategoryGone(error)) categories.retry()
+      else if (isNotFound(error)) products.retry()
+      throw error
+    }
+  }
+
   const heading = useRef<HTMLHeadingElement>(null)
   function goToTop() {
     heading.current?.scrollIntoView()
@@ -63,40 +106,67 @@ export function AdminProducts() {
 
   return (
     <>
-      <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">
-        Ürünler
-      </h1>
-      <p className="mt-2 mb-6 text-muted-foreground">Ürünler, fiyatlar ve stok</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">
+            Ürünler
+          </h1>
+          <p className="mt-2 text-muted-foreground">Ürünler, fiyatlar ve stok</p>
+        </div>
+        <Button size="lg" onClick={() => openForm()}>
+          <Plus aria-hidden />
+          Yeni ürün
+        </Button>
+      </div>
       <StockBoxes counts={list?.stock_counts} current={stock} hrefOf={(stock) => hrefOf({ stock, search })} />
-      <AdminTable
-        tight
-        headings={['ID', 'Ad', 'Kategori', 'Fiyat', 'Stok', 'Durum']}
-        busy={products.state === 'loading'}
-        top={<SearchBox value={search} onSearch={(search) => navigate(hrefOf({ stock, search }), { replace: true })} />}
-        instead={instead}
-      >
-        {list?.items.map((product) => (
-          <AdminRow key={product.id} current={false}>
-            <td>{product.id}</td>
-            <td className="w-full min-w-24 whitespace-normal">
-              <span className="wrap-anywhere">{product.name}</span>
-            </td>
-            <td className={cn(!product.category && 'text-muted-foreground')}>
-              <span title={product.category?.name} className="block max-w-28 truncate">
-                {product.category?.name ?? 'Kategorisiz'}
-              </span>
-            </td>
-            <td>{product.price_text}</td>
-            <td className={cn(product.stock === 0 && 'text-destructive')}>{product.stock}</td>
-            <td>
-              <StockBadge inStock={product.in_stock} />
-            </td>
-          </AdminRow>
-        ))}
-      </AdminTable>
-      {!instead && list && list.page_count > 1 && (
-        <Pagination page={page} count={list.page_count} hrefOf={(page) => hrefOf({ stock, search, page })} onChoose={goToTop} />
-      )}
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_18rem]">
+        <div className="min-w-0">
+          <AdminTable
+            tight
+            headings={['ID', 'Ad', 'Kategori', 'Fiyat', 'Stok', 'Durum', 'İşlem']}
+            busy={products.state === 'loading'}
+            top={<SearchBox value={search} onSearch={(search) => navigate(hrefOf({ stock, search }), { replace: true })} />}
+            instead={instead}
+          >
+            {list?.items.map((product) => (
+              <AdminRow key={product.id} current={product.id === opened?.product?.id}>
+                <td>{product.id}</td>
+                <td className="w-full min-w-24 whitespace-normal">
+                  <span className="wrap-anywhere">{product.name}</span>
+                </td>
+                <td className={cn(!product.category && 'text-muted-foreground')}>
+                  <span title={product.category?.name} className="block max-w-28 truncate">
+                    {product.category?.name ?? 'Kategorisiz'}
+                  </span>
+                </td>
+                <td>{product.price_text}</td>
+                <td className={cn(product.stock === 0 && 'text-destructive')}>{product.stock}</td>
+                <td>
+                  <StockBadge inStock={product.in_stock} />
+                </td>
+                <td>
+                  <RowActions name={product.name} onEdit={() => openForm(product)} />
+                </td>
+              </AdminRow>
+            ))}
+          </AdminTable>
+          {!instead && list && list.page_count > 1 && (
+            <Pagination page={page} count={list.page_count} hrefOf={(page) => hrefOf({ stock, search, page })} onChoose={goToTop} />
+          )}
+        </div>
+        {opened ? (
+          <ProductForm
+            key={opened.key}
+            product={opened.product}
+            categories={categoryList}
+            categoriesFailed={categories.state === 'failed'}
+            onSave={(input) => save(opened.key, opened.product, input)}
+            onClose={() => setOpened(undefined)}
+          />
+        ) : (
+          <Empty>Düzenlemek için bir ürün seç</Empty>
+        )}
+      </div>
     </>
   )
 }

@@ -24,7 +24,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Üç kutu, arama, tablo, sayfalar; hepsi adresten açılır. Yükleniyor, üç boş durum ve hata.
   - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/StockBoxes.tsx`, `src/components/AdminLayout.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
   - Dene: 14 ürünle süz, ara, gez, yenile, geri git; `sayfa=99`, `stok=abc`; `10.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [ ] **Görev 61: ürün ekleme ve düzenleme (site)** (58 ve 60'tan sonra)
+- [x] **Görev 61: ürün ekleme ve düzenleme (site)** (58 ve 60'tan sonra)
   - Form, alan hataları, Türkçe fiyat, kategori seçimi, `Kaydedildi`, `İptal`. Stok bu arada değiştiyse uyarı ve yeni stok; yazılanlar kalır.
   - Dosyalar: `src/components/ProductForm.tsx`, `src/lib/price.ts`, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, testleri
   - Dene: form açıkken müşteri olarak sipariş ver, sonra kaydet; çift tık; API kapalıyken; kategoriler yüklenemezken; müşteri sayfasında sonucu gör.

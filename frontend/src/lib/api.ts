@@ -90,6 +90,13 @@ export function errorText(error: unknown) {
   return 'Bir şeyler ters gitti, tekrar dene'
 }
 
+/** The same for an admin, to whom a product is not something to buy. */
+export const adminErrorText = (error: unknown) =>
+  error instanceof ApiError && error.message === 'product not found' ? 'Bu ürün artık yok' : errorText(error)
+
+export const isCategoryGone = (error: unknown) => error instanceof ApiError && error.message === 'category not found'
+export const isStockChanged = (error: unknown) => error instanceof ApiError && error.message === 'stock has changed'
+
 /** With auth, the request is sent in the name of who is logged in. */
 async function request<T>(method: string, path: string, { auth, body }: { auth?: Auth; body?: unknown } = {}): Promise<T> {
   const headers = new Headers()
@@ -157,6 +164,15 @@ export function listAdminProducts(auth: Auth, { search, stock, page }: { search:
   if (page > 1) query.set('page', String(page))
   return request<AdminProductPage>('GET', query.size > 0 ? `/api/products?${query}` : '/api/products', { auth })
 }
+
+/** Without category_id, the category stays as it is. */
+export type ProductInput = { name: string; price: number; stock: number; category_id?: number | null }
+
+export const getAdminProduct = (auth: Auth, id: number) => request<AdminProduct>('GET', `/api/products/${id}`, { auth })
+export const createProduct = (auth: Auth, input: ProductInput) => request<AdminProduct>('POST', '/api/products', { auth, body: input })
+/** Fails with a 409 when the stock is not expectedStock any more, because of an order for example. */
+export const updateProduct = (auth: Auth, id: number, input: ProductInput, expectedStock: number) =>
+  request<AdminProduct>('PUT', `/api/products/${id}`, { auth, body: { ...input, expected_stock: expectedStock } })
 
 // Only an admin can change the categories.
 export const createCategory = (auth: Auth, name: string) => request<Category>('POST', '/api/categories', { auth, body: { name } })

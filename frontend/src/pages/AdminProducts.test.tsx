@@ -20,7 +20,7 @@ const list = (items: AdminProduct[], { page = 1, count = 1, stock = counts(items
 const rows = async () =>
   (await screen.findAllByRole('row')).slice(1).map((row) => within(row).getAllByRole('cell').slice(0, 6).map((cell) => cell.textContent))
 const names = async () => (await rows()).map(([, name]) => name)
-const box = (name: string) => within(screen.getByRole('navigation', { name: 'Stok' })).getByRole('link', { name: new RegExp(`^${name}`) })
+const box = (name: string) => within(screen.getByRole('navigation', { name: 'Stok durumu' })).getByRole('link', { name: new RegExp(`^${name}`) })
 const asked = (fetch: ReturnType<typeof fakeApi>) => fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/products'))
 
 /** The answers can still be changed afterwards. */
@@ -164,4 +164,208 @@ test('a customer does not find the page', async () => {
   open(PAGE, fakeAuth(ayse))
   expect(await screen.findByRole('heading', { name: 'Sayfa bulunamadı' })).toBeVisible()
   expect(asked(fetch)).toEqual([])
+})
+
+const kitchen = { id: 2, name: 'Mutfak' }
+const mug: AdminProduct = { id: 2, name: 'Kupa', price: 8990, price_text: '89,90 TL', in_stock: true, stock: 40, category: kitchen }
+const CATEGORIES = 'GET /api/categories'
+const categories = json([{ id: 1, name: 'Giyim', product_count: 1 }, { ...kitchen, product_count: 1 }])
+const SAVE = 'PUT /api/products/2'
+const ADD = 'POST /api/products'
+
+const button = (name: string) => screen.getByRole('button', { name })
+const field = (name: string) => screen.getByLabelText(name)
+const values = () => ['Ad', 'Kategori', 'Fiyat (TL)', 'Stok'].map((name) => (field(name) as HTMLInputElement).value)
+const sent = (fetch: ReturnType<typeof fakeApi>) =>
+  fetch.mock.calls
+    .filter(([, init]) => init?.method && init.method !== 'GET')
+    .map(([url, init]) => [init!.method, url, init!.body && JSON.parse(String(init!.body))])
+
+async function retype(name: string, value: string) {
+  await userEvent.clear(field(name))
+  if (value) await userEvent.type(field(name), value)
+}
+
+async function openForm(answers: Answers, name = 'Düzenle: Kupa') {
+  const fetch = openPage(Object.assign(answers, { [LIST]: answers[LIST] ?? list([mug]), [CATEGORIES]: answers[CATEGORIES] ?? categories }))
+  await screen.findByRole('table')
+  expect(screen.getByText('Düzenlemek için bir ürün seç')).toBeVisible()
+  await userEvent.click(button(name))
+  if (answers[CATEGORIES] === categories) await waitFor(() => expect(field('Kategori')).toBeEnabled())
+  return fetch
+}
+
+test('a product is changed, and the table, the counts and the form show it', async () => {
+  const saved: AdminProduct = { ...mug, name: 'Büyük kupa', price: 199990, price_text: '1.999,90 TL', stock: 0, in_stock: false, category: null }
+  const answers: Answers = { [SAVE]: json(saved) }
+  const fetch = await openForm(answers)
+  const form = within(screen.getByRole('region', { name: 'Ürünü düzenle' }))
+  expect(form.getByText('Kupa · ID 2')).toBeVisible()
+  expect(values()).toEqual(['Kupa', '2', '89,90', '40'])
+  await retype('Ad', ' Büyük kupa ')
+  await userEvent.selectOptions(field('Kategori'), 'Kategorisiz')
+  await retype('Fiyat (TL)', '1999,9')
+  await retype('Stok', '0')
+  answers[LIST] = list([saved], { stock: counts(1, 1) })
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  await waitFor(async () => expect(await rows()).toEqual([['2', 'Büyük kupa', 'Kategorisiz', '1.999,90 TL', '0', 'Tükendi']]))
+  expect(box('Tükenen')).toHaveTextContent('1')
+  expect(values()).toEqual(['Büyük kupa', '', '1.999,90', '0'])
+  expect(sent(fetch)).toEqual([
+    ['PUT', '/api/products/2', { name: 'Büyük kupa', price: 199990, stock: 0, category_id: null, expected_stock: 40 }],
+  ])
+
+  // The next change is checked against the stock that was just saved.
+  await retype('Stok', '5')
+  expect(screen.queryByText('Kaydedildi')).not.toBeInTheDocument()
+  await userEvent.click(button('Kaydet'))
+  await waitFor(() => expect(sent(fetch)).toHaveLength(2))
+  expect(sent(fetch)[1][2]).toMatchObject({ stock: 5, expected_stock: 0 })
+})
+
+test('a product is added once, also with a double click, and stays open', async () => {
+  let answer: (response: Response) => void = () => {}
+  const answers: Answers = { [ADD]: () => new Promise((resolve) => (answer = resolve)) }
+  const fetch = await openForm(answers, 'Yeni ürün')
+  expect(screen.getByRole('region', { name: 'Yeni ürün' })).toBeVisible()
+  expect(values()).toEqual(['', '', '', ''])
+  expect(field('Ad')).toHaveFocus()
+  await userEvent.type(field('Ad'), 'Kalem')
+  await userEvent.selectOptions(field('Kategori'), 'Giyim')
+  await userEvent.type(field('Fiyat (TL)'), '15')
+  await userEvent.type(field('Stok'), '40')
+  answers[LIST] = list([pen, mug])
+  await userEvent.dblClick(button('Kaydet'))
+  await waitFor(() => expect(sent(fetch)).toHaveLength(1))
+  await act(async () => answer(Response.json({ ...pen, category: { id: 1, name: 'Giyim' } }, { status: 201 })))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  await waitFor(async () => expect(await names()).toEqual(['Kalem', 'Kupa']))
+  expect(screen.getByRole('region', { name: 'Ürünü düzenle' })).toBeVisible()
+  expect(screen.getByText('Kalem · ID 12')).toBeVisible()
+  expect(sent(fetch)).toEqual([['POST', '/api/products', { name: 'Kalem', price: 1500, stock: 40, category_id: 1 }]])
+})
+
+test('every wrong field is said, the first one gets the focus, and nothing is sent', async () => {
+  const fetch = await openForm({}, 'Yeni ürün')
+  await userEvent.click(button('Kaydet'))
+  expect(field('Ad')).toHaveAccessibleDescription('Adı yaz')
+  expect(field('Fiyat (TL)')).toHaveAccessibleDescription('Fiyatı yaz')
+  expect(field('Stok')).toHaveAccessibleDescription('Stoku yaz')
+  expect(field('Ad')).toHaveFocus()
+  await userEvent.type(field('Ad'), 'Kalem')
+  expect(field('Ad')).toBeValid()
+  expect(field('Stok')).toBeInvalid()
+  await userEvent.type(field('Fiyat (TL)'), '19.99')
+  await userEvent.click(button('Kaydet'))
+  expect(field('Fiyat (TL)')).toHaveAccessibleDescription('Kuruşu virgülle yaz: 19,99')
+  expect(field('Fiyat (TL)')).toHaveFocus()
+  expect(sent(fetch)).toEqual([])
+})
+
+test.each([
+  ['Ad', 'ş'.repeat(101), 'En fazla 100 karakter olabilir'],
+  ['Stok', '1000001', 'Stok 0 ile 1.000.000 arasında tam sayı olmalı, örneğin 40'],
+  ['Stok', '-1', 'Stok 0 ile 1.000.000 arasında tam sayı olmalı, örneğin 40'],
+  ['Stok', '1,5', 'Stok 0 ile 1.000.000 arasında tam sayı olmalı, örneğin 40'],
+])('the limits of the API: %s', async (name, value, message) => {
+  const fetch = await openForm({})
+  await userEvent.clear(field(name))
+  await userEvent.click(field(name))
+  await userEvent.paste(value)
+  await userEvent.click(button('Kaydet'))
+  expect(field(name)).toHaveAccessibleDescription(message)
+  expect(sent(fetch)).toEqual([])
+})
+
+const ONE = 'GET /api/products/2'
+const changed = text('stock has changed', 409)
+const WARNING = 'Stok bu arada 35 oldu. Kontrol edip yeniden kaydet.'
+
+test('when the stock has changed meanwhile, what was typed stays and the new stock comes', async () => {
+  const answers: Answers = { [SAVE]: changed, [ONE]: json({ ...mug, stock: 35 }) }
+  const fetch = await openForm(answers)
+  await retype('Fiyat (TL)', '94,90')
+  answers[LIST] = list([{ ...mug, stock: 35 }])
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText(WARNING)).toBeVisible()
+  expect(values()).toEqual(['Kupa', '2', '94,90', '35'])
+  await waitFor(async () => expect((await rows())[0][4]).toBe('35'))
+  expect(screen.queryByText('Kaydedildi')).not.toBeInTheDocument()
+
+  answers[SAVE] = json({ ...mug, price: 9490, price_text: '94,90 TL', stock: 35 })
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(screen.queryByText(WARNING)).not.toBeInTheDocument()
+  expect(sent(fetch).map(([, , body]) => [body.price, body.stock, body.expected_stock])).toEqual([
+    [9490, 40, 40],
+    [9490, 35, 35],
+  ])
+})
+
+test('a stock that was typed stays when the stock has changed meanwhile', async () => {
+  const answers: Answers = { [SAVE]: changed, [ONE]: json({ ...mug, stock: 35 }) }
+  const fetch = await openForm(answers)
+  await retype('Stok', '60')
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText(WARNING)).toBeVisible()
+  expect(field('Stok')).toHaveValue('60')
+  answers[SAVE] = json({ ...mug, stock: 60 })
+  await userEvent.click(button('Kaydet'))
+  await screen.findByText('Kaydedildi')
+  expect(sent(fetch)[1][2]).toMatchObject({ stock: 60, expected_stock: 35 })
+})
+
+test('when the new stock cannot be read, saving can be tried again', async () => {
+  await openForm({ [SAVE]: changed, [ONE]: text('internal server error', 500) })
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bir şeyler ters gitti, tekrar dene')
+  expect(button('Kaydet')).toBeEnabled()
+})
+
+test('what was typed stays when it cannot be saved, and cancel takes it back', async () => {
+  await openForm({ [SAVE]: text('internal server error', 500) })
+  await retype('Ad', 'Bardak')
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bir şeyler ters gitti, tekrar dene')
+  expect(field('Ad')).toHaveValue('Bardak')
+  await userEvent.click(button('İptal'))
+  expect(values()).toEqual(['Kupa', '2', '89,90', '40'])
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  await userEvent.click(button('Yeni ürün'))
+  await userEvent.type(field('Ad'), 'Bardak')
+  await userEvent.click(button('İptal'))
+  expect(screen.getByText('Düzenlemek için bir ürün seç')).toBeVisible()
+})
+
+test('says when the product to save is gone, and loads the table again', async () => {
+  const answers: Answers = { [SAVE]: text('product not found', 404) }
+  await openForm(answers)
+  answers[LIST] = list([pen])
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bu ürün artık yok')
+  await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+})
+
+test('a category that is gone is said at the field', async () => {
+  const answers: Answers = { [SAVE]: text('category not found', 404) }
+  await openForm(answers)
+  await userEvent.selectOptions(field('Kategori'), 'Giyim')
+  answers[CATEGORIES] = json([{ ...kitchen, product_count: 1 }])
+  await userEvent.click(button('Kaydet'))
+  await waitFor(() => expect(field('Kategori')).toHaveAccessibleDescription('Bu kategori artık yok'))
+  await waitFor(() => expect(within(field('Kategori')).queryByRole('option', { name: 'Giyim' })).not.toBeInTheDocument())
+  expect(field('Kategori')).toHaveDisplayValue('Kategorisiz')
+})
+
+test('without the categories, the other fields can be saved and the category stays', async () => {
+  const fetch = await openForm({ [CATEGORIES]: text('internal server error', 500), [SAVE]: json({ ...mug, stock: 41 }) })
+  await waitFor(() => expect(screen.getByText('Kategoriler yüklenemedi, kategori değiştirilemez')).toBeVisible())
+  expect(field('Kategori')).toBeDisabled()
+  expect(field('Kategori')).toHaveDisplayValue('Mutfak')
+  await retype('Stok', '41')
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch)[0][2]).toEqual({ name: 'Kupa', price: 8990, stock: 41, expected_stock: 40 })
 })

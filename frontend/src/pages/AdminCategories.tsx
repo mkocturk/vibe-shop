@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react'
-import { useRef, useState, type SubmitEvent } from 'react'
+import { useRef, useState } from 'react'
 import { AdminRow, AdminTable, RowActions } from '@/components/AdminTable'
 import { DeleteDialog } from '@/components/DeleteDialog'
+import { EditPanel, type EditState } from '@/components/EditPanel'
 import { box, Field } from '@/components/Field'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Button } from '@/components/ui/button'
@@ -148,7 +149,7 @@ function CategoryForm({
   onClose: () => void
 }) {
   const [text, setText] = useState(category?.name ?? '')
-  const [state, setState] = useState<'typing' | 'saving' | 'saved'>('typing')
+  const [state, setState] = useState<EditState>('typing')
   const [nameProblem, setNameProblem] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const input = useRef<HTMLInputElement>(null)
@@ -165,9 +166,7 @@ function CategoryForm({
     input.current?.focus()
   }
 
-  async function submit(event: SubmitEvent) {
-    event.preventDefault()
-    if (state === 'saving') return
+  async function save() {
     const name = text.replaceAll('\0', '').trim()
     if (!name) return refuse('Adı yaz')
     if ([...name].length > MAX_NAME) return refuse(`En fazla ${MAX_NAME} karakter olabilir`)
@@ -184,48 +183,28 @@ function CategoryForm({
   }
 
   return (
-    <section aria-labelledby="form" className="min-w-0 rounded-lg border bg-card p-6 shadow-xs">
-      <h2 id="form" className="mb-5 text-lg font-semibold tracking-tight">
-        {category ? 'Kategoriyi düzenle' : 'Yeni kategori'}
-      </h2>
-      <form noValidate onSubmit={submit}>
-        <Field id="category-name" label="Ad" problem={nameProblem}>
-          {(props) => (
-            <input
-              {...props}
-              ref={input}
-              autoFocus
-              required
-              autoComplete="off"
-              readOnly={state === 'saving'}
-              value={text}
-              onChange={(event) => type(event.target.value)}
-              className={cn(box, 'h-10')}
-            />
-          )}
-        </Field>
-        {problem && (
-          <p role="alert" className="mt-4 text-sm text-destructive">
-            {problem}
-          </p>
+    <EditPanel
+      title={category ? 'Kategoriyi düzenle' : 'Yeni kategori'}
+      state={state}
+      problem={problem}
+      onSave={save}
+      onCancel={() => (category ? type(category.name) : onClose())}
+    >
+      <Field id="category-name" label="Ad" problem={nameProblem}>
+        {(props) => (
+          <input
+            {...props}
+            ref={input}
+            autoFocus
+            required
+            autoComplete="off"
+            readOnly={state === 'saving'}
+            value={text}
+            onChange={(event) => type(event.target.value)}
+            className={cn(box, 'h-10')}
+          />
         )}
-        <p role="status" className="mt-4 min-h-5 text-sm text-green-800">
-          {state === 'saved' && 'Kaydedildi'}
-        </p>
-        <div className="mt-2 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            size="lg"
-            disabled={state === 'saving'}
-            onClick={() => (category ? type(category.name) : onClose())}
-          >
-            İptal
-          </Button>
-          <Button type="submit" size="lg" disabled={state === 'saving'}>
-            Kaydet
-          </Button>
-        </div>
-      </form>
-    </section>
+      </Field>
+    </EditPanel>
   )
 }

@@ -32,7 +32,7 @@ export function StockBoxes({
   hrefOf: (filter: StockFilter) => string
 }) {
   return (
-    <nav aria-label="Stok" className="mb-6 grid gap-6 sm:grid-cols-3">
+    <nav aria-label="Stok durumu" className="mb-6 grid gap-6 sm:grid-cols-3">
       {boxes.map(({ filter, count, label, icon }) => (
         <Link
           key={count}

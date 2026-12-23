@@ -1251,3 +1251,17 @@ Görünüm `11.jpeg` ve `12.jpeg` ile karşılaştırıldı. Pencerenin arkası,
 Ayrı Compose projesi, 34 ürün, Chromium ve Firefox: kutularla süzme, arama, sayfalar, yenileme, geri gitme, `sayfa=99` (son sayfa açıldı), bulunamayan arama, kesilen istek ve `Tekrar dene`. 200 harflik ad 1280 pikselde sayfayı yana kaydırmadı. Müşteri `Sayfa bulunamadı` gördü.
 
 `10.jpeg` ile karşılaştırıldı. Sayfa düğmeleri, Siparişler sayfasındaki gibi tablonun altında ve ortadadır; tasarımda tablonun kutusu içindedir. Son sayfaya gitme kodu üç sayfada ortak oldu (`useLastPage`).
+
+## 2026-12-24 · Görev 61: ürün ekleme ve düzenleme (site)
+
+**Vitest:** 232 test geçti; ürünler sayfasının 14 yeni testi eski kodda başarısızdı. Fiyat okuma ayrıca 27 örnekle denendi. Lint ve build temiz.
+
+Testler yazılırken bulunan hata: formda ad sınırı 200 yazılmıştı, API'ninki 100. Düzeltildi.
+
+Ayrı Compose projesi, Chromium ve Firefox:
+- Çift tıklama tek ürün ekledi; `1.249,5` 1.249,50 TL oldu.
+- **Form açıkken müşteri 3 adet aldı** (10 → 7). `Kaydet` hiçbir şeyi değiştirmedi, uyarı ve yeni stok çıktı, yazılan fiyat kaldı. İkinci `Kaydet` 1.300,00 TL ve 7 stokla kaydetti.
+- İstek kesilince yazılanlar kaldı, `Enter` ile yeniden kaydedildi. Kategoriler yüklenemezken stok kaydedildi, kategori aynı kaldı.
+- Müşteri ürün sayfasında yeni fiyatı ve `Tükendi` yazısını gördü.
+
+`10.jpeg` ile karşılaştırıldı; `Stok` alanı spec'teki gibi `Fiyat (TL)`'nin altındadır.
