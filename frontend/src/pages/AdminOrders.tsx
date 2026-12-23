@@ -5,9 +5,10 @@ import { FilterLink } from '@/components/FilterLink'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
 import { StatusBadge } from '@/components/StatusBadge'
+import { StatusForm } from '@/components/StatusForm'
 import { StatusSteps } from '@/components/StatusSteps'
 import { numberIn } from '@/lib/address'
-import { countOf, listAllOrders, type AdminOrder, type OrderStatus } from '@/lib/api'
+import { countOf, listAllOrders, setOrderStatus, type AdminOrder, type OrderStatus } from '@/lib/api'
 import { dateText, statuses, statusNames } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
 import { useLoad } from '@/lib/useLoad'
@@ -56,6 +57,13 @@ export function AdminOrders() {
         ? (opened?.order ?? list?.items[0])
         : inThisList
 
+  async function save(order: AdminOrder, status: OrderStatus) {
+    const saved = await setOrderStatus(auth, order.id, status)
+    // It stays open, unless another one was opened meanwhile.
+    setOpened((opened) => (opened && opened.order.id !== order.id ? opened : { order: saved, listName }))
+    orders.retry()
+  }
+
   const heading = useRef<HTMLHeadingElement>(null)
   function goToTop() {
     heading.current?.scrollIntoView()
@@ -101,7 +109,7 @@ export function AdminOrders() {
               </>
             )}
           </div>
-          {shown && <Details order={shown} />}
+          {shown && <Details key={shown.id} order={shown} onSave={(status) => save(shown, status)} />}
         </div>
       )}
     </>
@@ -171,7 +179,7 @@ function Table({
   )
 }
 
-function Details({ order }: { order: AdminOrder }) {
+function Details({ order, onSave }: { order: AdminOrder; onSave: (status: OrderStatus) => Promise<void> }) {
   return (
     <section aria-labelledby="order" className="min-w-0 divide-y rounded-lg border bg-card px-6 shadow-xs *:py-6">
       <div>
@@ -198,6 +206,7 @@ function Details({ order }: { order: AdminOrder }) {
         <span>Toplam</span>
         <span>{order.total_text}</span>
       </p>
+      <StatusForm order={order} onSave={onSave} />
     </section>
   )
 }

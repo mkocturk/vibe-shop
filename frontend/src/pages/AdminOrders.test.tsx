@@ -184,3 +184,96 @@ test('someone who is not logged in is asked to, and a customer then finds nothin
   expect(await screen.findByRole('heading', { name: 'Sayfa bulunamadı' })).toBeVisible()
   await waitFor(() => expect(asked(fetch)).toEqual([]))
 })
+
+const SAVE = 'PUT /api/admin/orders/12/status'
+const deliveredNow = { ...shipped, status: 'delivered' as const, delivered_at: '2026-12-26T09:00:00Z' }
+const sent = (fetch: ReturnType<typeof fakeApi>) =>
+  fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url, init]) => [url, JSON.parse(String(init!.body))])
+const radio = (name: string) => screen.getByRole('radio', { name })
+const saveButton = () => screen.getByRole('button', { name: 'Kaydet' })
+
+test('a status is saved only with the button, and then the page shows it', async () => {
+  const answers = { [LIST]: list([shipped, old]), [SAVE]: json(deliveredNow), ...CART }
+  const fetch = fakeApi(answers)
+  open(PAGE, fakeAuth(admin))
+  const region = within(await details(12))
+  expect(radio('Kargoya verildi')).toBeChecked()
+  expect(saveButton()).toBeDisabled()
+
+  await userEvent.click(radio('Teslim edildi'))
+  expect(sent(fetch)).toEqual([])
+  answers[LIST] = list([deliveredNow, old])
+  await userEvent.click(saveButton())
+  expect(await region.findByText('26 Aralık 2026')).toBeVisible()
+  await waitFor(async () => expect((await rows())[0]).toContain('Teslim edildi'))
+  expect(sent(fetch)).toEqual([['/api/admin/orders/12/status', { status: 'delivered' }]])
+  expect(radio('Teslim edildi')).toBeChecked()
+  expect(saveButton()).toBeDisabled()
+})
+
+test('cancel takes the choice back', async () => {
+  const fetch = fakeApi({ [LIST]: list([shipped, old]), ...CART })
+  open(PAGE, fakeAuth(admin))
+  await details(12)
+  await userEvent.click(radio('Sipariş alındı'))
+  await userEvent.click(screen.getByRole('button', { name: 'İptal' }))
+  expect(radio('Kargoya verildi')).toBeChecked()
+  expect(saveButton()).toBeDisabled()
+
+  // A choice does not move on to another order either.
+  await userEvent.click(radio('Teslim edildi'))
+  await userEvent.click(screen.getByRole('button', { name: 'Sipariş #9' }))
+  expect(radio('Sipariş alındı')).toBeChecked()
+  expect(saveButton()).toBeDisabled()
+  expect(sent(fetch)).toEqual([])
+})
+
+test('an order that no longer has the chosen status leaves the table and stays open', async () => {
+  const other = order(10, 'mehmet', { status: 'shipped', shipped_at: '2026-12-24T09:00:00Z' })
+  const answers: Parameters<typeof fakeApi>[0] = { [LIST + '?status=shipped']: list([shipped, other]), [SAVE]: json(deliveredNow), ...CART }
+  fakeApi(answers)
+  open(PAGE + '?durum=kargoda', fakeAuth(admin))
+  await details(12)
+  await userEvent.click(radio('Teslim edildi'))
+  answers[LIST + '?status=shipped'] = list([other])
+  await userEvent.click(saveButton())
+  await waitFor(async () => expect(await rows()).toHaveLength(1))
+  expect(within(await details(12)).getByText('26 Aralık 2026')).toBeVisible()
+  expect(radio('Teslim edildi')).toBeChecked()
+})
+
+test('the choice stays when it cannot be saved', async () => {
+  const answers = { [LIST]: list([shipped, old]), [SAVE]: text('internal server error', 500), ...CART }
+  const fetch = fakeApi(answers)
+  open(PAGE, fakeAuth(admin))
+  await details(12)
+  await userEvent.click(radio('Teslim edildi'))
+  await userEvent.click(saveButton())
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bir şeyler ters gitti, tekrar dene')
+  expect(radio('Teslim edildi')).toBeChecked()
+  expect((await rows())[0]).toContain('Kargoya verildi')
+
+  answers[SAVE] = json(deliveredNow)
+  answers[LIST] = list([deliveredNow, old])
+  await userEvent.click(saveButton())
+  await waitFor(async () => expect((await rows())[0]).toContain('Teslim edildi'))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(sent(fetch)).toHaveLength(2)
+})
+
+test('a double click saves once, and an order opened meanwhile stays open', async () => {
+  let answer: (response: Response) => void = () => {}
+  const answers = { [LIST]: list([shipped, old]), [SAVE]: () => new Promise<Response>((resolve) => (answer = resolve)), ...CART }
+  const fetch = fakeApi(answers)
+  open(PAGE, fakeAuth(admin))
+  await details(12)
+  await userEvent.click(radio('Teslim edildi'))
+  await userEvent.dblClick(saveButton())
+  await waitFor(() => expect(sent(fetch)).toHaveLength(1))
+  await userEvent.click(screen.getByRole('button', { name: 'Sipariş #9' }))
+  answers[LIST] = list([deliveredNow, old])
+  await act(async () => answer(Response.json(deliveredNow)))
+  await waitFor(async () => expect((await rows())[0]).toContain('Teslim edildi'))
+  expect(await details(9)).toBeVisible()
+  expect(sent(fetch)).toHaveLength(1)
+})

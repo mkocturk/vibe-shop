@@ -134,3 +134,7 @@ export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStat
   if (page > 1) query.set('page', String(page))
   return request<AdminOrderPage>('GET', query.size > 0 ? `/api/admin/orders?${query}` : '/api/admin/orders', { auth })
 }
+
+/** Gives an order another status, and returns the order as it is then. For an admin. */
+export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
+  request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })

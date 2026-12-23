@@ -1178,3 +1178,16 @@ Görünüm `7.jpeg` ile karşılaştırıldı. İki bilerek bırakılan fark: et
 Ayrı Compose projesi, 13 sipariş, Chromium ve Firefox: müşteri bağlantıyı görmedi, adreste bulunamadı sayfasını gördü. Yönetici siparişleri açtı, süzdü, gezdi, yeniledi, geri döndü. `sayfa=99` son sayfaya gitti, `durum=abc` hepsini gösterdi. Adı bilinmeyen eski müşteri `Müşteri 2`, eski sipariş `Teslimat bilgisi yok` diye göründü. 1280 pikselde yana kaydırma yok, konsolda hata yok.
 
 Görünüm `8.jpeg` ile karşılaştırıldı. Sayfa düğmeleri ana sayfadaki gibi tablonun altında ve ortada, son adımda kutu simgesi var.
+
+## 2026-12-23 · Görev 55: yönetim sayfası, durum değiştirme (site)
+
+**Vitest:** 157 test geçti; 5 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
+- `Kargoya verildi` süzgeci açıkken `Teslim edildi` kaydedildi: sipariş tablodan çıktı, ayrıntısı açık kaldı. Çift tıklama tek `PUT` gönderdi.
+- API kapalıyken kaydedilemedi: hata göründü, seçim kaldı. API açılınca aynı düğmeyle kaydedildi.
+- `İptal` seçimi geri aldı, seçim klavyeyle de değişti.
+- Müşteri yeni durumları kendi sayfasında gördü.
+- Log'da ad, telefon, adres ve token yok.
+
+İlk denemede Docker Hub'ın sertifikası doğrulanamadı ve imaj derlenmedi; bağlantı kendiliğinden düzeldi, deneme yeni imajla baştan yapıldı.

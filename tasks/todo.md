@@ -33,7 +33,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - `Yönetim` bağlantısı yalnızca yöneticide; müşteriye bulunamadı sayfası, girişsize giriş penceresi. Tablo, durum süzgeci, sayfalar, adresten açılış, sağda ayrıntı.
   - Dosyalar: `src/lib/auth.ts`, `src/lib/api.ts`, `src/App.tsx`, `src/components/Header.tsx`, `src/components/AdminLayout.tsx`, `src/pages/AdminOrders.tsx`, `src/test/helpers.tsx`, testleri
   - Dene: 13 siparişle süz, gez, yenile, geri git; `sayfa=99`, `durum=abc`; `8.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [ ] **Görev 55: yönetim sayfası, durum değiştirme (site)** (54'ten sonra)
+- [x] **Görev 55: yönetim sayfası, durum değiştirme (site)** (54'ten sonra)
   - Seçim, `Kaydet`, `İptal`. Kaydedince etiket, tarihler ve tablo yenilenir; süzgece uymayan sipariş tablodan çıkar, ayrıntısı kalır. Hata olursa seçim kaybolmaz.
   - Dosyalar: `src/pages/AdminOrders.tsx`, `src/components/StatusForm.tsx`, `src/lib/api.ts`, testleri
   - Dene: süzgeç açıkken kaydet, API kapalıyken kaydet, çift tıkla; müşteri sayfasında sonucu gör.
