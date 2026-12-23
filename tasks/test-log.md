@@ -1278,4 +1278,4 @@ Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonunc
 - **Temiz kopya:** `npm ci`, lint, build, 237 Vitest testi; `gofmt`, `go vet`, build ve bütün Go testleri `-race` ile geçti.
 - **V13'ten yükseltme:** temiz kopya V13 koduyla açıldı, ürün, sepet ve sipariş eklendi, aynı veriyle V14'e geçildi. Ürünler, kategoriler, sepet ve siparişler aynı kaldı.
 - **`api.http`:** 68 isteğin 68'i beklenen kodu verdi.
-- **Gizlilik:** müşterinin ve token'sız isteğin yanıtında stok adedi ve `stock_counts` yok. API log'unda token, parola ve teslimat bilgisi yok.
+- **Gizlilik:** token'sız isteğin ve gerçek bir müşteri token'ının yanıtlarında (ürünler, tek ürün, arama, sepet, siparişler, kategoriler) stok adedi ve `stock_counts` yok; aynı arama yönetici yanıtında bunları buldu. `stock=in` token'sız `401`, müşteriye `403`. API log'unda token, parola ve teslimat bilgisi yok.
