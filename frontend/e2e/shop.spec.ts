@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { logs } from './compose.ts'
 
-test('a new customer shops, and an admin sends the order', async ({ page, browser }) => {
+test('a new customer shops, and an admin sends the order and changes the products', async ({ page, browser }) => {
   const username = 'musteri-1'
   const password = 'e2e-parolasi-1'
   const menu = page.getByRole('banner')
+  const context = await browser.newContext() // of the admin
+  const admin = await context.newPage()
   const loginForm = page.frameLocator('iframe[title="Giriş formu"]')
 
   await test.step('chooses a category, searches, adds two shirts without being logged in, and registers', async () => {
@@ -60,8 +62,6 @@ test('a new customer shops, and an admin sends the order', async ({ page, browse
   })
 
   await test.step('an admin sees who ordered and where it goes, and marks it as shipped', async () => {
-    const context = await browser.newContext()
-    const admin = await context.newPage()
     const adminLogin = admin.frameLocator('iframe[title="Giriş formu"]')
     await admin.goto('/')
     await admin.getByRole('button', { name: 'Giriş yap' }).click()
@@ -77,7 +77,6 @@ test('a new customer shops, and an admin sends the order', async ({ page, browse
     await order.getByRole('radio', { name: 'Kargoya verildi' }).check()
     await order.getByRole('button', { name: 'Kaydet' }).click()
     await expect(admin.getByRole('row', { name: /#1 / })).toContainText('Kargoya verildi')
-    await context.close()
   })
 
   await test.step('the customer sees it after a reload, and no way to the admin page', async () => {
@@ -86,6 +85,56 @@ test('a new customer shops, and an admin sends the order', async ({ page, browse
     await page.reload()
     await expect(current).toContainText('Kargoya verildi')
     await expect(menu.getByRole('link', { name: 'Yönetim' })).toHaveCount(0)
+  })
+
+  await test.step('the admin adds a category and a product in it', async () => {
+    await admin.getByRole('link', { name: 'Kategoriler' }).click()
+    await admin.getByRole('button', { name: 'Yeni kategori' }).click()
+    await admin.getByRole('textbox', { name: 'Ad' }).fill('Oyuncak')
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByRole('row', { name: /^Oyuncak 0/ })).toBeVisible()
+
+    await admin.getByRole('link', { name: 'Ürünler' }).click()
+    await admin.getByRole('button', { name: 'Yeni ürün' }).click()
+    await admin.getByRole('textbox', { name: 'Ad' }).fill('Araba')
+    await admin.getByRole('combobox', { name: 'Kategori' }).selectOption('Oyuncak')
+    await admin.getByRole('textbox', { name: 'Fiyat (TL)' }).fill('1.249,90')
+    await admin.getByRole('textbox', { name: 'Stok' }).fill('3')
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByText('Kaydedildi')).toBeVisible()
+    await expect(admin.getByRole('row', { name: /Araba Oyuncak 1\.249,90 TL 3 Stokta/ })).toBeVisible()
+  })
+
+  await test.step('the customer finds it in the new category and buys two', async () => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Oyuncak' }).click()
+    await page.getByRole('link', { name: 'Araba' }).click()
+    await page.getByRole('button', { name: 'Artır' }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Sepete ekle' }).click()
+    await expect(page.getByText('Sepete eklendi')).toBeVisible()
+    await menu.getByRole('link', { name: 'Sepet, 2 ürün' }).click()
+    await page.getByRole('button', { name: 'Siparişi ver' }).click() // the delivery details are those of the last order
+    await expect(page.getByRole('region', { name: 'Sipariş #2' })).toContainText('2.499,80 TL')
+  })
+
+  await test.step('the admin, whose form was open meanwhile, is told so before the stock changes', async () => {
+    await admin.getByRole('textbox', { name: 'Stok' }).fill('10')
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByText('Stok bu arada 1 oldu. Kontrol edip yeniden kaydet.')).toBeVisible()
+    await expect(admin.getByRole('row', { name: /Araba .* 1 Stokta/ })).toBeVisible()
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByRole('row', { name: /Araba .* 10 Stokta/ })).toBeVisible()
+  })
+
+  await test.step('the admin deletes the product, and the customer still has the order', async () => {
+    await admin.getByRole('button', { name: 'Sil: Araba' }).click()
+    await admin.getByRole('dialog', { name: 'Araba silinsin mi?' }).getByRole('button', { name: 'Sil' }).click()
+    await expect(admin.getByRole('row', { name: /Araba/ })).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Sipariş #2' })).toContainText('2.499,80 TL')
+    await page.goto('/?ara=araba')
+    await expect(page.getByText('"araba" için ürün bulunamadı')).toBeVisible()
+    await context.close()
   })
 
   await test.step('no token is stored in the browser or written to a log', async () => {
