@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"unicode"
+
+	"gorm.io/gorm"
 )
 
 // MaxCategoryNameLength is the most characters a category name can have.
@@ -76,4 +78,10 @@ func DeleteCategory(id int) error {
 		return ErrCategoryNotFound
 	}
 	return result.Error
+}
+
+func categoryExists(conn *gorm.DB, id int) (bool, error) {
+	var found int64
+	err := conn.Model(&Category{}).Where("id = ?", id).Count(&found).Error
+	return found > 0, err
 }

@@ -151,11 +151,35 @@ const PageSize = 12
 
 // ProductPage is one page of a product list. Total and PageCount are about the whole list.
 type ProductPage struct {
-	Items     []Product `json:"items"`
-	Total     int64     `json:"total"`
-	Page      int       `json:"page"`
-	PageCount int       `json:"page_count"`
+	Items       []Product    `json:"items"`
+	Total       int64        `json:"total"`
+	Page        int          `json:"page"`
+	PageCount   int          `json:"page_count"`
+	StockCounts *StockCounts `json:"stock_counts,omitempty"` // only for an admin
 }
+
+// StockCounts says how many products there are, and how many of them are in stock and sold out.
+type StockCounts struct {
+	All int64 `json:"all"`
+	In  int64 `json:"in"`
+	Out int64 `json:"out"`
+}
+
+// ProductQuery says which products to list. The zero value of each field but Page asks for nothing special.
+type ProductQuery struct {
+	Search     string // a part of the name
+	CategoryID *int
+	Page       int // from 1
+
+	CountStock bool   // fill in StockCounts, whatever Stock is
+	Stock      string // InStock or SoldOut, for only those; needs CountStock
+}
+
+// The values of ProductQuery.Stock.
+const (
+	InStock = "in"
+	SoldOut = "out"
+)
 
 // MaxSearchLength is the most characters a search can have.
 const MaxSearchLength = 100
@@ -166,34 +190,43 @@ func plain(sql string) string {
 	return "lower(translate(" + sql + ", 'ÇĞIİÖŞÜçğıöşüÂÎÛâîû', 'cgiiosucgiosuaiuaiu'))"
 }
 
-// Products returns the given page, from 1, of the products, the newest first. A page after the last one is empty.
-// Search is a part of the name; an empty one finds every product. Without a category, categoryID is nil.
+// Products returns one page of the products, the newest first. A page after the last one is empty.
 // It returns ErrCategoryNotFound if there is no such category.
-func Products(search string, categoryID *int, page int) (ProductPage, error) {
-	list := ProductPage{Items: []Product{}, Page: page}
+func Products(query ProductQuery) (ProductPage, error) {
+	list := ProductPage{Items: []Product{}, Page: query.Page}
 	products := db.Model(&Product{})
-	if categoryID != nil {
-		var found int64
-		if err := db.Model(&Category{}).Where("id = ?", *categoryID).Count(&found).Error; err != nil {
+	if query.CategoryID != nil {
+		if found, err := categoryExists(db, *query.CategoryID); err != nil {
 			return list, err
-		}
-		if found == 0 {
+		} else if !found {
 			return list, ErrCategoryNotFound
 		}
-		products = products.Where("category_id = ?", *categoryID)
+		products = products.Where("category_id = ?", *query.CategoryID)
 	}
-	if search != "" {
-		products = products.Where("strpos("+plain("name")+", "+plain("?")+") > 0", search) // not LIKE, where % and _ are special
+	if query.Search != "" {
+		products = products.Where("strpos("+plain("name")+", "+plain("?")+") > 0", query.Search) // not LIKE, where % and _ are special
 	}
-	products = products.Session(&gorm.Session{}) // both queries below start from here
-	if err := products.Count(&list.Total).Error; err != nil {
+	products = products.Session(&gorm.Session{}) // the queries below start from here
+	if query.CountStock {
+		counts := &StockCounts{}
+		if err := products.Select("count(*) AS all, count(*) FILTER (WHERE stock > 0) AS in, count(*) FILTER (WHERE stock = 0) AS out").Scan(counts).Error; err != nil {
+			return list, err
+		}
+		list.StockCounts, list.Total = counts, counts.All
+		switch query.Stock {
+		case InStock:
+			products, list.Total = products.Where("stock > 0").Session(&gorm.Session{}), counts.In
+		case SoldOut:
+			products, list.Total = products.Where("stock = 0").Session(&gorm.Session{}), counts.Out
+		}
+	} else if err := products.Count(&list.Total).Error; err != nil {
 		return list, err
 	}
 	list.PageCount = int((list.Total + PageSize - 1) / PageSize)
-	if page > list.PageCount { // also keeps the offset of a huge page number from overflowing
+	if query.Page > list.PageCount { // also keeps the offset of a huge page number from overflowing
 		return list, nil
 	}
-	err := products.Preload("Category").Order("id DESC").Limit(PageSize).Offset((page - 1) * PageSize).Find(&list.Items).Error
+	err := products.Preload("Category").Order("id DESC").Limit(PageSize).Offset((query.Page - 1) * PageSize).Find(&list.Items).Error
 	for i := range list.Items {
 		list.Items[i].fill()
 	}
@@ -235,21 +268,30 @@ type CategoryChange struct {
 	ID  *int // nil takes the product out of its category
 }
 
+// ErrStockChanged means that a product was sold or changed after its stock was read.
+var ErrStockChanged = errors.New("stock has changed")
+
 // UpdateProduct replaces the name, price and stock of a product, and its category if asked to.
-// It returns the product, or ErrProductNotFound or ErrCategoryNotFound.
-func UpdateProduct(id int, name string, price, stock int, category CategoryChange) (Product, error) {
+// With an expectedStock, it changes nothing unless that is the stock at this moment.
+// It returns the product, or ErrProductNotFound, ErrCategoryNotFound or ErrStockChanged.
+func UpdateProduct(id int, name string, price, stock int, category CategoryChange, expectedStock *int) (Product, error) {
 	values := map[string]any{"name": name, "price": price, "stock": stock}
 	if category.Set {
 		values["category_id"] = category.ID
 	}
 	var product Product
 	err := db.Transaction(func(tx *gorm.DB) error {
-		result := tx.Model(&Product{}).Where("id = ?", id).Updates(values)
+		row := tx.Model(&Product{}).Where("id = ?", id)
+		if expectedStock != nil {
+			// In the UPDATE itself: when an order holds the row, this waits for it and then looks at the new stock.
+			row = row.Where("stock = ?", *expectedStock)
+		}
+		result := row.Updates(values)
 		if result.Error != nil {
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			return ErrProductNotFound
+			return whyNotUpdated(tx, id, category)
 		}
 		var err error
 		product, _, err = productByID(tx, id)
@@ -259,6 +301,23 @@ func UpdateProduct(id int, name string, price, stock int, category CategoryChang
 		return Product{}, ErrCategoryNotFound
 	}
 	return product, err
+}
+
+// whyNotUpdated finds the reason after an UPDATE that found no row. What is missing comes before a changed stock.
+func whyNotUpdated(tx *gorm.DB, id int, category CategoryChange) error {
+	if _, found, err := productByID(tx, id); err != nil {
+		return err
+	} else if !found {
+		return ErrProductNotFound
+	}
+	if category.ID != nil {
+		if found, err := categoryExists(tx, *category.ID); err != nil {
+			return err
+		} else if !found {
+			return ErrCategoryNotFound
+		}
+	}
+	return ErrStockChanged
 }
 
 // DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.

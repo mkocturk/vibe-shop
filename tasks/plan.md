@@ -8,6 +8,8 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - `stock` sütununun `default:100`'ü yalnızca V9'dan önceki satırlar içindir: GORM sütunu eklerken eski satırlara bunu yazar. Ürün ekleme düz SQL'dir, çünkü GORM sıfır stoku `INSERT`'e koymaz, `Select` ile bile, ve veritabanı 100 yazar.
 - Stok, JSON'a hiç yazılmayan `Stock` alanındadır. Adet yalnızca yöneticiye, ayrı `StockForAdmin` alanıyla (`*int`, `omitempty`) gider; böylece yanlışlıkla müşteriye adet giden bir yol yoktur, yöneticiye `0` da görünür.
 - Gövdedeki stok `*int` ile okunur: eksik alan `0` sayılsaydı `400` yerine tükenmiş ürün eklenirdi.
+- `expected_stock`, `UPDATE ... WHERE id = ? AND stock = ?` ile kontrol edilir. Sipariş aynı anda satırı kilitlemişse `UPDATE` bekler ve koşula yeni stokla yeniden bakar; ayrı kilit gerekmez. Hiçbir satır değişmediyse nedeni sonradan okunur, API'nin hata sırasıyla.
+- `409` yeni stoku söylemez. Site ürünü yeniden okur: stok o arada bir daha değişmiş olabilir ve form ürünün son halini ister.
 - Ürün okurken `Authorization` başlığı yoksa istek token'sızdır; varsa, boş bile olsa, doğrulanır.
 
 ## Arama ve sayfalama
@@ -15,6 +17,8 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Eşleşme `strpos(...) > 0` iledir, `LIKE` değil: `%` ve `_` için kaçış gerekmez.
 - İndeks yoktur: 10.000 üründe en yavaş arama 35 ms sürdü (`test-log.md`, Görev 45).
 - `total` ayrı sorgudur: tek sorguda sayılsaydı son sayfadan sonrası satır döndürmez, toplam bilinmezdi. `page` sayfa sayısından büyükse ürün sorgusu atılmaz; çok büyük bir sayı `OFFSET`'i de taşırmaz.
+- Yöneticinin sayıları tek sorgudadır: `COUNT(*) FILTER (WHERE stock > 0)`. `total` de seçili süzgeçten bu sayılarla bulunur. Müşterinin sorgusu değişmez; `stock_counts` yalnızca yönetici isteğinde dolan ayrı bir alandır.
+- `stock` süzgecinin yetkisi değerinden önce kontrol edilir: token'sız `401`, müşteri `403`, sonra yanlış değer `400`.
 - Gezerken yeni ürün eklenirse bir ürün iki sayfada görünebilir; yenileyince düzelir.
 - Arayüzde tek doğru kaynak adrestir. Kutu (`SearchBox.tsx`) yalnızca henüz aranmamış yazıyı tutar; adres geri tuşuyla ya da bağlantıyla değişince kutu da değişir.
 - Kategoriler ve ürünler aynı anda istenir. Adresteki kategori yoksa ya da boşsa ürünler kategorisiz yeniden istenir.
@@ -82,6 +86,10 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
 - Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay, yönetici sayfasında dikey çizilir.
 - Liste siparişlerin tamamını getirir, ayrıntı için ikinci istek yoktur. Süzgeç ya da sayfa değişince yeni listenin ilk siparişi seçilir; kaydedince seçim yerinde kalır, ayrıntı `PUT` yanıtından, tablo listeyi yeniden okuyarak yenilenir.
+- Yönetim sayfalarının tablosu, formu, alanları ve silme penceresi ortaktır (`AdminTable`, `EditPanel`, `Field`, `DeleteDialog`).
+- Yönetim formu, yeni ürün numara alınca da aynı `key` ile kalır; böylece `Kaydedildi` yazısı ve odak kaybolmaz. Kaydederken başka ürün açıldıysa gelen yanıt onun yerine geçmez.
+- Yeni ürün en başa eklendiği için bulunulan sayfada görünmeyebilir; form açık kaldığından eklendiği yine bellidir.
+- Fiyat metin olarak işlenir (`src/lib/price.ts`): yazım kontrol edilir, noktalar ve virgül atılıp kuruş tam sayı okunur, ondalıklı sayı hiç oluşmaz. Şüpheli yazım reddedilir. Kutunun ilk değeri `price_text`'ten gelir.
 - Form alanları ve seçim düğmeleri tarayıcının kendi öğeleridir; yeni kütüphane gerekmez.
 
 ## Arayüzde giriş

@@ -15,6 +15,14 @@ export type Product = {
 /** One page of a product list. total and page_count are about the whole list. */
 export type ProductPage = { items: Product[]; total: number; page: number; page_count: number }
 
+/** A product as an admin sees it. */
+export type AdminProduct = Product & { stock: number }
+/** stock_counts is about the search, whatever the stock filter is. */
+export type AdminProductPage = Omit<ProductPage, 'items'> & {
+  items: AdminProduct[]
+  stock_counts: { all: number; in: number; out: number }
+}
+
 export type CartItem = {
   product_id: number
   name: string
@@ -66,7 +74,7 @@ export function outOfStockName(error: unknown) {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** What to tell the customer when a request fails. The only place that knows the API's English texts. */
+/** What to tell the person when a request fails. The only place that knows the API's English texts. */
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
     const outOfStock = outOfStockName(error)
@@ -76,9 +84,18 @@ export function errorText(error: unknown) {
     if (error.message === 'product is not in the cart') return 'Bu ürün artık sepetinde değil'
     // Also what a second try finds when the answer to the first one was lost.
     if (error.message === 'cart is empty') return 'Az önce sipariş verdiysen Siparişlerim sayfasındadır'
+    if (error.message === 'a category with this name already exists') return 'Bu adda bir kategori zaten var'
+    if (error.message === 'category not found') return 'Bu kategori artık yok'
   }
   return 'Bir şeyler ters gitti, tekrar dene'
 }
+
+/** The same for an admin, to whom a product is not something to buy. */
+export const adminErrorText = (error: unknown) =>
+  error instanceof ApiError && error.message === 'product not found' ? 'Bu ürün artık yok' : errorText(error)
+
+export const isCategoryGone = (error: unknown) => error instanceof ApiError && error.message === 'category not found'
+export const isStockChanged = (error: unknown) => error instanceof ApiError && error.message === 'stock has changed'
 
 /** With auth, the request is sent in the name of who is logged in. */
 async function request<T>(method: string, path: string, { auth, body }: { auth?: Auth; body?: unknown } = {}): Promise<T> {
@@ -96,7 +113,7 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new ApiError(response.status, (await response.text()).trim())
-  return response.json()
+  return response.status === 204 ? (undefined as T) : response.json() // 204 has no body
 }
 
 export type ProductQuery = { search: string; category?: number; page: number }
@@ -138,3 +155,31 @@ export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStat
 /** Gives an order another status, and returns the order as it is then. For an admin. */
 export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
   request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })
+
+/** One page of the products whose name has search in it, only those in stock or sold out if asked. For an admin. */
+export function listAdminProducts(auth: Auth, { search, stock, page }: { search: string; stock?: 'in' | 'out'; page: number }) {
+  const query = new URLSearchParams()
+  if (search) query.set('q', search)
+  if (stock) query.set('stock', stock)
+  if (page > 1) query.set('page', String(page))
+  return request<AdminProductPage>('GET', query.size > 0 ? `/api/products?${query}` : '/api/products', { auth })
+}
+
+/** Without category_id, the category stays as it is. */
+export type ProductInput = { name: string; price: number; stock: number; category_id?: number | null }
+
+export const getAdminProduct = (auth: Auth, id: number) => request<AdminProduct>('GET', `/api/products/${id}`, { auth })
+export const createProduct = (auth: Auth, input: ProductInput) => request<AdminProduct>('POST', '/api/products', { auth, body: input })
+/** Fails with a 409 when the stock is not expectedStock any more, because of an order for example. */
+export const updateProduct = (auth: Auth, id: number, input: ProductInput, expectedStock: number) =>
+  request<AdminProduct>('PUT', `/api/products/${id}`, { auth, body: { ...input, expected_stock: expectedStock } })
+
+/** Takes the product out of the carts too. The orders keep it. */
+export const deleteProduct = (auth: Auth, id: number) => request<void>('DELETE', `/api/products/${id}`, { auth })
+
+// Only an admin can change the categories.
+export const createCategory = (auth: Auth, name: string) => request<Category>('POST', '/api/categories', { auth, body: { name } })
+export const renameCategory = (auth: Auth, id: number, name: string) =>
+  request<Category>('PUT', `/api/categories/${id}`, { auth, body: { name } })
+/** Fails with a 409 when the category still has products. */
+export const deleteCategory = (auth: Auth, id: number) => request<void>('DELETE', `/api/categories/${id}`, { auth })

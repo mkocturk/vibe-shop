@@ -47,6 +47,22 @@ GET {{host}}/api/products?q=tisort
 ### Seçili kategoride ara → 200
 GET {{host}}/api/products?q=tisort&category_id=1&page=1
 
+### Tükenen ürünler, yalnızca yönetici; stock_counts içinde toplam, stokta ve tükenen sayısı → 200
+GET {{host}}/api/products?stock=out
+Authorization: Bearer {{admin}}
+
+### Stokta olanlarda ara → 200
+GET {{host}}/api/products?stock=in&q=kupa
+Authorization: Bearer {{admin}}
+
+### Hata: müşteri stoka göre süzemez → 403
+GET {{host}}/api/products?stock=out
+Authorization: Bearer {{user}}
+
+### Hata: stock in ya da out değil → 400
+GET {{host}}/api/products?stock=0
+Authorization: Bearer {{admin}}
+
 ### Hata: sayfa 1'den küçük → 400
 GET {{host}}/api/products?page=0
 
@@ -73,6 +89,20 @@ Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 {"name": "Kupa", "price": 9990, "stock": 100}
+
+### Yalnızca stok hâlâ 100 ise güncelle; değilse 409, hiçbir şey değişmez → 200
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990, "stock": 100, "expected_stock": 100}
+
+### Hata: stok bu arada değişmiş, 40 değil → 409
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990, "stock": 100, "expected_stock": 40}
 
 ### Bütün kategoriler → 200
 GET {{host}}/api/categories

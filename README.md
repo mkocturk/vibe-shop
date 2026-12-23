@@ -15,7 +15,7 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 2. `listening on :8080` yazısını görünce siteyi aç: <http://localhost:3000>
 3. `Giriş yap`'a, sonra `Hesap oluştur`'a bas ve alışverişe başla. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 
-Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Siparişleri yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: bütün siparişler, kime ve nereye gideceği oradadır, durumlarını da oradan değiştirirsin.
+Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Mağazayı yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: siparişlerin kime ve nereye gideceği oradadır, durumlarını oradan değiştirirsin. Ürünleri, fiyatları, stoku ve kategorileri de oradan eklersin, değiştirirsin ve silersin.
 
 İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, siteden yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır; `Giriş yap` o zamana kadar pasiftir, sayfayı yenile.
 
@@ -143,7 +143,7 @@ npx playwright install chromium   # yalnızca ilk seferde
 npm run e2e
 ```
 
-`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir ve açtığını siler. Yaklaşık bir dakika sürer.
+`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir, kategori ve ürün ekler, stoku değiştirir, ürünü siler; sonunda açtığını kaldırır. Yaklaşık bir dakika sürer.
 
 `make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make web`, `make check`, `make check-web`, `make e2e`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
 

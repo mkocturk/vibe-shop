@@ -7,7 +7,9 @@ import { RequireLogin } from '@/components/RequireLogin'
 import type { Auth } from '@/lib/auth'
 import { CartProvider } from '@/lib/cart'
 import { AuthContext, useAuth } from '@/lib/useAuth'
+import { AdminCategories } from '@/pages/AdminCategories'
 import { AdminOrders } from '@/pages/AdminOrders'
+import { AdminProducts } from '@/pages/AdminProducts'
 import { CartPage } from '@/pages/CartPage'
 import { NotFound } from '@/pages/NotFound'
 import { Orders } from '@/pages/Orders'
@@ -76,6 +78,8 @@ export default function App({ auth }: { auth: Auth }) {
           <Route path="/yonetim" element={<AdminArea />}>
             <Route index element={<Navigate to="siparisler" replace />} />
             <Route path="siparisler" element={<AdminOrders />} />
+            <Route path="urunler" element={<AdminProducts />} />
+            <Route path="kategoriler" element={<AdminCategories />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

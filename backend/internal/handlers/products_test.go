@@ -61,7 +61,7 @@ var wantProducts = []store.Product{
 
 // allProducts returns the products of the shop, the oldest first. The tests that use it have at most one page.
 func allProducts() ([]store.Product, error) {
-	list, err := store.Products("", nil, 1)
+	list, err := store.Products(store.ProductQuery{Page: 1})
 	slices.Reverse(list.Items)
 	return list.Items, err
 }
@@ -495,6 +495,103 @@ func TestProductPUTErrorsChangeNothing(t *testing.T) {
 	}
 	if got, err := allProducts(); err != nil || !sameProducts(got, wantProducts) {
 		t.Errorf("products = %v, %v, want %v", got, err, wantProducts)
+	}
+}
+
+func TestProductPUTWithExpectedStock(t *testing.T) {
+	pens := createCategory(t, "Kalemler")
+	removeAddedProducts(t)
+	product := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 40}`)
+	id := fmt.Sprint(product.ID)
+	buyer := newUser(t)
+	addItem(buyer, fmt.Sprintf(`{"product_id": %d, "quantity": 2}`, product.ID))
+	orderCart(t, buyer)
+
+	before := sendProduct(http.MethodGet, id).Body.String()
+	changed := fmt.Sprintf(`{"name": "Dolma Kalem", "price": 2500, "stock": 40, "category_id": %d, "expected_stock": 40}`, pens.ID)
+	checkError(t, "stock sold meanwhile", putProduct(id, changed), http.StatusConflict, "stock has changed")
+	if after := sendProduct(http.MethodGet, id).Body.String(); after != before {
+		t.Errorf("product after the refused change = %s, want %s", after, before)
+	}
+
+	changed = strings.Replace(changed, `"expected_stock": 40`, `"expected_stock": 38`, 1)
+	want := fmt.Sprintf(`{"id":%s,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":true,"category":{"id":%d,"name":"Kalemler"},"stock":40}`+"\n", id, pens.ID)
+	if rec := putProduct(id, changed); rec.Code != http.StatusOK || rec.Body.String() != want {
+		t.Errorf("the right stock: %d %q, want 200 %q", rec.Code, rec.Body, want)
+	}
+
+	// Zero is a stock like any other, and null is the same as no field.
+	for _, body := range []string{
+		`{"name": "Kalem", "price": 1500, "stock": 0, "expected_stock": 40}`,
+		`{"name": "Kalem", "price": 1500, "stock": 5, "expected_stock": 0}`,
+		`{"name": "Kalem", "price": 1500, "stock": 6, "expected_stock": null}`,
+	} {
+		if rec := putProduct(id, body); rec.Code != http.StatusOK {
+			t.Errorf("%s: %d %q, want 200", body, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestProductPUTWithExpectedStockErrors(t *testing.T) {
+	body := func(expected, category string) string {
+		return fmt.Sprintf(`{"name": "Kalem", "price": 1500, "stock": 40, "expected_stock": %s, "category_id": %s}`, expected, category)
+	}
+	for _, expected := range []string{"-1", "1000001"} {
+		checkError(t, expected, putProduct("2", body(expected, "null")), http.StatusBadRequest, "expected_stock must be between 0 and 1000000")
+	}
+	for _, expected := range []string{"1.5", `"100"`, "true"} {
+		checkError(t, expected, putProduct("2", body(expected, "null")), http.StatusBadRequest, "invalid or too large JSON body")
+	}
+	// 400 comes before 404, and 404 before 409.
+	checkError(t, "wrong value, missing product", putProduct("999999", body("-1", "null")), http.StatusBadRequest, "expected_stock must be between 0 and 1000000")
+	checkError(t, "missing product", putProduct("999999", body("7", "null")), http.StatusNotFound, "product not found")
+	checkError(t, "missing category", putProduct("2", body("7", "999999")), http.StatusNotFound, "category not found")
+	checkError(t, "other stock", putProduct("2", body("7", "2")), http.StatusConflict, "stock has changed")
+	checkProductsUnchanged(t)
+}
+
+// The admin saves another price again and again while customers buy. No sale may be lost.
+func TestProductPUTWithExpectedStockAtTheSameTimeAsOrders(t *testing.T) {
+	removeAddedProducts(t)
+	product := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 1000}`)
+	id := fmt.Sprint(product.ID)
+	users := make([]int, 20)
+	for i := range users {
+		users[i] = newUser(t)
+		addItem(users[i], fmt.Sprintf(`{"product_id": %d, "quantity": 3}`, product.ID))
+	}
+
+	var wg sync.WaitGroup
+	for _, userID := range users {
+		wg.Go(func() {
+			if rec := placeOrder(userID); rec.Code != http.StatusCreated {
+				t.Errorf("order: %d %q, want 201", rec.Code, rec.Body)
+			}
+		})
+	}
+	saved := make(chan bool, 5*20)
+	for i := range 5 {
+		wg.Go(func() {
+			for n := range 20 {
+				stock := stockOf(t, product.ID)
+				rec := putProduct(id, fmt.Sprintf(`{"name": "Kalem", "price": %d, "stock": %s, "expected_stock": %s}`, 1000+100*i+n, stock, stock))
+				if rec.Code != http.StatusOK && rec.Code != http.StatusConflict {
+					t.Errorf("save: %d %q, want 200 or 409", rec.Code, rec.Body)
+				}
+				saved <- rec.Code == http.StatusOK
+			}
+		})
+	}
+	wg.Wait()
+	close(saved)
+	count := 0
+	for ok := range saved {
+		if ok {
+			count++
+		}
+	}
+	if got := stockOf(t, product.ID); got != "940" || count == 0 {
+		t.Errorf("stock = %s after selling 60 of 1000 with %d saves meanwhile, want 940 and some saves", got, count)
 	}
 }
 

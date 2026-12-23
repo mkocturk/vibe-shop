@@ -2,16 +2,16 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat, V14 ürün, stok ve kategori ekranları.
 
 ## API
 | İstek | Kim | Yanıt |
 |---|---|---|
 | `GET /health` | herkes | `200`, düz metin `ok`; veritabanına bakmaz |
-| `GET /api/products` | herkes | `200`, ürünlerin bir sayfası; yöneticiye stok adetleriyle. İsteğe bağlı: `q`, `category_id`, `page` |
+| `GET /api/products` | herkes | `200`, ürünlerin bir sayfası; yöneticiye stok adetleri ve sayılarıyla. İsteğe bağlı: `q`, `category_id`, `page`; yönetici için `stock` |
 | `GET /api/products/{id}` | herkes | `200`, ürün; yöneticiye stok adediyle |
 | `POST /api/products`, gövde `{"name": "Kalem", "price": 1500, "stock": 40}` | yönetici | `201`, yeni ürün |
-| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu, `category_id` isteğe bağlı |
+| `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu, `category_id` ve `expected_stock` isteğe bağlı |
 | `DELETE /api/products/{id}` | yönetici | `204`, gövdesiz |
 | `GET /api/categories` | herkes | `200`, bütün kategoriler: `[{"id": 1, "name": "Giyim", "product_count": 3}]`; yoksa `[]` |
 | `POST /api/categories`, gövde `{"name": "Giyim"}` | yönetici | `201`, yeni kategori |
@@ -36,19 +36,21 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Adet 1-100 dışında ya da ekleyince sepetteki adet 100'ü geçiyor | `400` |
 | Ürün adı yok, baştaki ve sondaki boşluklar silinince 1-100 karakter değil ya da `\u0000` içeriyor | `400` |
 | Ürün fiyatı yok, tam sayı değil ya da 1-100.000.000 kuruş (1 milyon TL) dışında | `400` |
-| Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında | `400` |
+| Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında; `expected_stock` yazılmış ama bu kurala uymuyor | `400` |
+| Yönetici ürün listesinde `stock` için `in` ve `out` dışında bir değer yazıyor | `400` |
 | Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
 | Aramada `q` 100 karakterden uzun ya da `\u0000` içeriyor; `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
 | Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
 | Gövdede `status` yok ya da üç durumdan biri değil; sipariş listesinde `status` üç durumdan biri değil ya da `page` geçersiz | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
-| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
+| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye, ürünleri `stock` ile süzmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Kategori yok; ürüne yazılan ya da ürünleri istenen `category_id` yok | `404`, `category not found` |
 | Başkasının siparişi | `404`, hiç yokmuş gibi |
 | Yanlış metot | `405` |
 | Sepete eklerken ya da adeti değiştirirken sepetteki adet stoku geçecek; sipariş verilirken bir ürünün stoku yetmiyor | `409`, `not enough stock: Kupa`; adet söylenmez |
+| Ürün değiştirilirken stoku `expected_stock`'tan farklı | `409`, `stock has changed`; hiçbir alan değişmez |
 | Aynı adda kategori var | `409`, `a category with this name already exists` |
 | Silinecek kategoride ürün var | `409`, `category still has products` |
 | Veritabanına ulaşılamıyor (`/health` hariç) | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
@@ -61,7 +63,7 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 ### Giriş ve yetki
 - Kayıt, giriş ve parolalar Keycloak'tadır (`vibe-shop` alanı). API yalnızca Keycloak'ın verdiği token'ı doğrular; parola görmez, saklamaz.
 - Kayıt, Keycloak'ın formundan yalnızca kullanıcı adı ve parolayla yapılır; kayıt olan müşteridir. Ad 3-30 karakterdir; `a-z`, `0-9`, `-`, `_` içerir, büyük harf küçüğe çevrilir. Parola 8-72 karakterdir.
-- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir; ürün ve kategori ekranları gelene kadar açık kalır.
+- Token, Keycloak'ın token adresinden kullanıcı adı ve parolayla alınır, `Authorization: Bearer <token>` başlığıyla gönderilir ve 1 saat geçerlidir. Parolayla token alma yalnızca yerel geliştirme içindir; canlıya almaya kadar açık kalır.
 - Token ancak hepsi doğruysa geçerlidir: imza (`RS256`, Keycloak'ın açık anahtarıyla), bitiş zamanı, veren (bizim `vibe-shop` alanımız) ve hedef (bu API).
 - Yönetici, token'ında `admin` rolü olandır. Rolü alınan ya da hesabı kapatılan kişi, token'ının süresi dolana kadar (en çok 1 saat) eski yetkisiyle devam eder.
 - İlk yönetici, Keycloak ilk açılırken `ADMIN_USERNAME` ve `ADMIN_PASSWORD`'den oluşur, ayar yoksa `admin` / `admin1234`. Keycloak paneline de bununla girilir. Sonradan ayarı değiştirmek hesabı değiştirmez. Parolada `"`, `\` ve `$` kullanılmaz, Keycloak bunlarla açılmayabilir. Yeni yönetici panelden, `admin` rolü verilerek eklenir.
@@ -77,6 +79,7 @@ Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"
 
 - Aynı adla birden fazla ürün olabilir.
 - Stok 0-1.000.000 arası tam sayıdır, `0` tükendi demektir. `in_stock`, stok 0'dan büyükse `true`'dur. Adeti yalnızca yönetici görür; müşteriye ve token'sız isteğe hiçbir yerde, hata mesajında da söylenmez.
+- Değiştirirken `expected_stock` gönderilirse stok önce bununla karşılaştırılır. Kontrol ve kayıt tek işlemdir, aynı anda gelen sipariş araya giremez. Yazılmazsa stoka bakılmadan kaydedilir.
 - Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir.
 - Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla; Giyim, Mutfak ve Kırtasiye kategorilerinde. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
 
@@ -87,6 +90,8 @@ Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"
 - `total` ve `page_count`, aramaya ve kategoriye uyan bütün ürünlere göredir. Hiç ürün yoksa `items` `[]`, ikisi de `0`'dır. Son sayfadan büyük `page` hata değildir: `items` `[]`, `total` ve `page_count` doğrudur.
 - `q`, ürün adının herhangi bir yerinde aranır. Büyük-küçük harf ve Türkçe harf farkı yok sayılır: `tisort`, `TİŞÖRT` ve `şör`, Tişört'ü bulur. Yazı tek parça aranır; `%` ve `_` sıradan karakterdir. Baştaki ve sondaki boşluklar silinir, boşsa arama yapılmaz.
 - `category_id` verilirse yalnızca o kategoride aranır.
+- Yönetici `stock` ile süzebilir: `in` stokta olanlar, `out` tükenenler.
+- Yöneticiye sayılar da döner: `"stock_counts": {"all": 40, "in": 38, "out": 2}`. Bunlar aramaya ve kategoriye uyar, `stock` süzgecinden etkilenmez. Müşterinin ve token'sız isteğin yanıtında bu alan yoktur.
 
 ### Kategori
 - Bir ürünün en çok bir kategorisi olur. Kategori isteğe bağlıdır; kategorisiz ürün sitede yalnızca `Tümü`'nde görünür.
@@ -167,7 +172,7 @@ Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 - Sitede 0 ile başlayan 11 haneli telefon aralıklı gösterilir (`0555 000 00 00`), diğerleri saklandığı gibi. Sepetteki formda da böyledir.
 
 ## Web arayüzü
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici bütün siparişleri görür, durumlarını değiştirir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-9 numaralı tasarımlara uyar; 5 (ara giriş sayfası) kullanılmaz, 6 (yönetici paneli) henüz yapılmadı.
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici siparişleri, ürünleri, stoku ve kategorileri yönetir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-12 numaralı tasarımlara uyar; 5 (ara giriş sayfası) ve 6 (ilk yönetici paneli) kullanılmaz.
 
 | Adres | Kim | İçerik |
 |---|---|---|
@@ -177,6 +182,8 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle
 | `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, teslimat formu, `Siparişi ver` |
 | `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin durumu, kalemleri, toplamı ve teslimat bilgileri. Sipariş verince burası açılır, yeni sipariş seçilidir |
 | `/yonetim/siparisler?durum=kargoda&sayfa=2` | yönetici | Bütün siparişler, süzme, seçilenin ayrıntısı ve durumunu değiştirme. `/yonetim` da buraya gider |
+| `/yonetim/urunler?ara=kupa&stok=tukenen&sayfa=2` | yönetici | Ürünler ve stok: sayılar, arama, süzme, ekleme, değiştirme, silme |
+| `/yonetim/kategoriler` | yönetici | Kategoriler: ekleme, ad değiştirme, silme |
 
 - Üst menüde Ürünler, Siparişlerim ve sepetteki toplam adet vardır. Giriş yapana kullanıcı adı ve `Çıkış yap`, yapmayana `Giriş yap` görünür.
 - Ana sayfada `Ürünler` başlığının altında `Tümü` ve içinde ürün olan kategoriler düğme olarak durur; arama bunları gizlemez. Böyle bir kategori yoksa ya da kategoriler yüklenemezse düğmeler çıkmaz, ürünler yine görünür.
@@ -204,18 +211,45 @@ Görünüm `frontend/design/7.jpeg`'e uyar.
 - Sağdaki ayrıntıda, başlığın yanında (sığmazsa altında) üç adımlı çizgi durur: `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi`. Ulaşılan adımlar dolu, sonrakiler soluktur. Ekran okuyucu da hangi adımda olunduğunu söyler; durum yalnızca renkle anlatılmaz.
 - Ulaşılan adımın altında tarihi yazar (`24 Aralık 2026`), ilk adımınki sipariş tarihidir. Atlanan adım dolu ama tarihsiz görünür.
 - Toplamın altında `Teslimat bilgileri` durur: ad soyad, telefon, adres. Bilgisi olmayan eski siparişte bu bölüm yoktur.
-- Yöneticinin değişikliği, müşteri sayfayı yeniden açınca ya da yenileyince görünür.
+
+### Yönetim
+- Üst menüde `Yönetim` bağlantısı yalnızca yöneticiye görünür. Site yöneticiyi token'daki `admin` rolünden tanır; asıl kontrolü API yapar.
+- Giriş yapmamış kişiye giriş penceresi açılır. Müşteri bu adreslerde bulunamadı sayfasını görür.
+- Soldaki menüde `Siparişler`, `Ürünler`, `Kategoriler` ve `Mağazaya dön` vardır.
+- Müşteri, yöneticinin değişikliğini sayfayı yeniden açınca ya da yenileyince görür.
 
 ### Yönetim: Siparişler
-Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya dön` menüsü, ortada tablo, sağda seçilen sipariş.
+Görünüm `frontend/design/8.jpeg`'e uyar: ortada tablo, sağda seçilen sipariş.
 
-- Üst menüde `Yönetim` bağlantısı yalnızca yöneticiye görünür. Site yöneticiyi token'daki `admin` rolünden tanır; asıl kontrolü API yapar.
-- Giriş yapmamış kişiye giriş penceresi açılır. Müşteri bu adreste bulunamadı sayfasını görür.
 - Tabloda sipariş numarası, tarih, müşterinin kullanıcı adı, ürün adedi, tutar ve durum etiketi vardır; en yenisi üsttedir.
 - Tablonun üstünde `Tümü`, `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi` düğmeleri süzer. Altında ana sayfadaki sayfa düğmeleri durur. Seçimler adrestedir: `?durum=kargoda&sayfa=2` (`alindi`, `kargoda`, `teslim`); geçersiz durum `Tümü`, geçersiz sayfa ilk, son sayfadan büyük sayfa son sayfa sayılır.
 - Siparişe basınca sağda kullanıcı adı, dikey adım çizgisi, teslimat bilgileri, kalemler, toplam ve durum seçimi açılır. Bilgisi olmayan eski siparişte `Teslimat bilgisi yok` yazar. Sayfa açıldığında ilk sipariş seçilidir. Seçim ancak `Kaydet`'e basınca kaydedilir; durum değişmediyse `Kaydet` pasiftir, `İptal` seçimi geri alır.
 - Kaydedince etiket, tarihler ve tablo yenilenir. Sipariş artık seçili süzgece uymuyorsa tablodan çıkar, sağdaki ayrıntı açık kalır. Kaydedilemezse hata görünür, seçim kaybolmaz.
 - Yükleniyor, boş (`Henüz sipariş yok`, süzgeçte `Bu durumda sipariş yok`) ve hata durumları gösterilir.
+
+### Yönetim: Ürünler
+Görünüm `frontend/design/10.jpeg`'e uyar. Tasarımda unutulan `Stok` alanı `Fiyat (TL)`'nin altındadır.
+
+- Üstte `Toplam ürün`, `Stokta`, `Tükenen` kutuları sayıları gösterir; basınca tablo süzülür (`stokta`, `tukenen`), seçili kutu belli olur. Arama yapılırken sayılar aramaya göredir.
+- Tabloda numara, ad, kategori, fiyat, stok, durum, `Düzenle` ve `Sil` vardır; en yenisi üsttedir. Arama ve sayfa düğmeleri ana sayfadakiler gibi, geçersiz adres değerleri Siparişler'deki gibi çalışır.
+- `Düzenle` ve `Yeni ürün` sağdaki formu açar: `Ad`, `Kategori` (`Kategorisiz` de seçilir), `Fiyat (TL)`, `Stok`. İkisine de basılmadıysa `Düzenlemek için bir ürün seç` yazar.
+- Fiyat Türkçe yazılır: `1999,90`, `1.999,90`, `1999`. `19.99` kabul edilmez: `Kuruşu virgülle yaz: 19,99`.
+- `Kaydet`'e basınca eksik ya da yanlış alanın altında Türkçe hata yazar, ilk hatalı alana gidilir ve istek gönderilmez. Sınırlar API'ninkilerle aynıdır.
+- Kaydedince tablo ve sayılar yenilenir, `Kaydedildi` yazar, form o üründe açık kalır. Kaydedilemezse hata görünür, yazılanlar kaybolmaz. Çift tıklama tek ürün ekler. `İptal` yazılanları geri alır, yeni üründe formu kapatır.
+- Site düzenlerken hep `expected_stock` gönderir. Stok bu arada değiştiyse kayıt yapılmaz, stokun altında `Stok bu arada 35 oldu. Kontrol edip yeniden kaydet.` yazar. Yazılanlar kalır; stok alanına dokunulmadıysa yeni stok oraya yazılır. İkinci `Kaydet` yeni stoka göre kontrol edilir.
+- Kategoriler yüklenemezse `Kategoriler yüklenemedi, kategori değiştirilemez` yazar; öteki alanlar kaydedilir, kategori aynı kalır.
+- Boş durumlar: `Henüz ürün yok`, `Stokta ürün yok`, `Tükenen ürün yok`, `"xyz" için ürün bulunamadı`.
+
+### Yönetim: Kategoriler
+Görünüm `frontend/design/11.jpeg`'e uyar. Tabloda ad, ürün sayısı, `Düzenle` ve `Sil`; sağda yalnızca `Ad` alanı olan form vardır. Boş kategoriler de görünür, arama ve sayfa yoktur. Form ürünlerdeki gibi çalışır; aynı ad varsa alanın altında `Bu adda bir kategori zaten var` yazar. Hiç kategori yoksa `Henüz kategori yok` yazar.
+
+### Yönetim: silme
+Görünüm `frontend/design/12.jpeg`'deki pencereye uyar.
+
+- `Sil` bir onay penceresi açar: `Kupa silinsin mi?`, `Ürün sepetlerden de çıkar. Bu işlem geri alınamaz. Eski siparişler değişmez.`, `Vazgeç` ve `Sil`. Pencere açılınca `Vazgeç` seçilidir, `Esc` kapatır. Silinemezse hata pencerede yazar.
+- İçinde ürün olan kategoride pencere silmeye izin vermez: `Giyim silinemez`, `İçinde 3 ürün var. Önce ürünlerin kategorisini değiştir.` Ürün pencere açıkken eklendiyse de aynısı yazar.
+- Silinen kayıt formda açıksa form kapanır. Kayıt başka yerden silinmişse `Bu ürün artık yok` ya da `Bu kategori artık yok` yazar ve tablo yenilenir.
+- Sayfadaki son ürün silinince son sayfaya gidilir.
 
 ### Girişin görünümü
 - `Giriş yap`, Keycloak'ın giriş formunu sayfanın üstünde bir pencerede açar (authorization code + PKCE); kayıt da oradaki `Hesap oluştur`dadır. Kişi sayfadan ayrılmaz. Giriş isteyen sayfa pencereyi kendiliğinden açar, girişten sonra yerinde görünür. Formu Keycloak sunar, parola bizim API'ye ve koda gelmez.
@@ -234,11 +268,12 @@ Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya d�
 - Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
 ## Şimdilik yok
-- Yönetim: ürün, stok ve kategori ekranları (sonraki sürüm, V14). O zamana kadar `api.http` kullanılır.
-- Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf, fotoğraf yükleme.
+- Fotoğraf yükleme (sonraki sürüm, V15). O zamana kadar yeni ürünler gri kutuyla görünür.
+- Yönetimde birden fazla ürünü birlikte değiştirme, tabloyu sıralama ve kategoriye göre süzme, kaydedilmemiş form için uyarı, silineni geri getirme.
+- Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf.
 - Ödeme ve `Ödendi` durumu, kargo ücreti ve takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
-- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi, stoka göre listeleme.
-- Sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, müşterinin siparişlerini süzmesi ya da sayfalaması, siparişlerde kullanıcı adıyla arama.
+- Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi.
+- Müşteri için sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, müşterinin siparişlerini süzmesi ya da sayfalaması, siparişlerde kullanıcı adıyla arama.
 - Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı.
 - E-posta, parola sıfırlama, Google ile giriş (eklenirse pencerede açılamaz, yönlendirme ister), token iptali, art arda yanlış giriş denemesini sınırlama.
 - Sipariş iptali, durumu kimin değiştirdiğinin ve eski tarihlerin saklanması.

@@ -1200,3 +1200,82 @@ Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
 - **Temiz kopya:** README'deki adımla (`docker compose up --build`, `.env` yok, yalnızca portlar farklı) açıldı. `api.http`'deki 62 isteğin hepsi beklenen yanıtı verdi.
 - **V12 verisi:** Görev 52'de gerçek V12 verisinin kopyasıyla denendi; API kodu o günden beri değişmedi, yeniden denenmedi. V12 tablolarıyla açılış testi (`TestOpenKeepsOrdersFromV12`) yine geçti.
 - Bitti listesinin her satırı bir testle eşleşti (`todo.md`).
+
+## 2026-12-24 · Görev 57: stok süzgeci ve sayılar (API)
+
+**Go testleri, `-race`:** hepsi geçti; 2 yeni test ve değişen yönetici listesi testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+Ayrı Compose projesi, gerçek Keycloak. Önce V13 imajıyla açılıp sipariş, sepet ve durum eklendi, sonra yeni API ile açıldı: ürünler, kategoriler, sepet ve siparişler aynı.
+
+| İstek | Yönetici | Müşteri | Bozuk ya da eksik token |
+|---|---|---|---|
+| `?stock=out`, `?stock=in&q=tisort` | `200`, `stock_counts` ile | `403` | `401` |
+| `?stock=0` | `400` | `403` | `401` |
+
+10.003 ürün, yönetici, her istek 30 kez, HTTP dahil:
+
+| İstek | Ortanca | En uzun |
+|---|---|---|
+| İlk sayfa | 2,5 ms | 12,9 ms |
+| Son sayfa (834) | 3,7 ms | 5,4 ms |
+| `stock=in`, son sayfa (667) | 3,8 ms | 4,5 ms |
+| `stock=out` ve arama | 15,6 ms | 19,6 ms |
+
+## 2026-12-24 · Görev 58: stok bu arada değiştiyse kaydetmeme (API)
+
+**Go testleri, `-race`:** hepsi geçti; 3 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+Aynı anda 20 sipariş (60 adet) ve 100 kayıt gönderen test, kontrol yokken stoku 1000'den 940'a değil 997'ye indirdi: 57 satış kayboldu. Kontrolle her seferinde 940.
+
+Ayrı Compose projesi, gerçek Keycloak: ürün 100 stokla okundu, müşteri 2 adet aldı, `expected_stock` 100 ile kayıt `409` aldı ve ürün aynı kaldı; 98 ile kaydedildi. Alan olmadan bugünkü gibi çalıştı. Müşteri `403`.
+
+### V14 ara kontrol (API)
+Bütün Go testleri `-race` ile geçti, `api.http`'deki 68 isteğin 68'i beklenen kodu verdi.
+
+## 2026-12-24 · Görev 59: Kategoriler sayfası (site)
+
+**Vitest:** 175 test geçti; 18 yeni testin 17'si eski kodda başarısızdı (18'incisi müşterinin sayfayı bulamadığını korur). Lint ve build temiz.
+
+Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
+- Ekleme, ad değiştirme, silme. Çift tıklama tek kategori ekledi. `OYUNCAK` yazımı `Oyuncak` varken reddedildi, imleç kutuya döndü.
+- Dolu kategoride pencere nedenini söyledi. Pencere açıkken kategoriye ürün eklenince silinmedi ve yeni sayı yazdı; kategori başka yerden silinince `Bu kategori artık yok` çıktı.
+- Klavye: pencere `Vazgeç` seçili açıldı, `Esc` kapattı ve basılan düğmeye döndü.
+- Sepetteki teslimat formu aynı göründü, beş alanın hatası yine altında çıktı.
+
+Görünüm `11.jpeg` ve `12.jpeg` ile karşılaştırıldı. Pencerenin arkası, giriş penceresindeki gibi açık ve bulanıktır; tasarımda koyudur.
+
+## 2026-12-24 · Görev 60: Ürünler sayfası, görme (site)
+
+**Vitest:** 191 test geçti; 16 yeni testin 15'i eski kodda başarısızdı (16'ncısı müşterinin sayfayı bulamadığını korur). Lint ve build temiz.
+
+Ayrı Compose projesi, 34 ürün, Chromium ve Firefox: kutularla süzme, arama, sayfalar, yenileme, geri gitme, `sayfa=99` (son sayfa açıldı), bulunamayan arama, kesilen istek ve `Tekrar dene`. 200 harflik ad 1280 pikselde sayfayı yana kaydırmadı. Müşteri `Sayfa bulunamadı` gördü.
+
+`10.jpeg` ile karşılaştırıldı. Sayfa düğmeleri, Siparişler sayfasındaki gibi tablonun altında ve ortadadır; tasarımda tablonun kutusu içindedir. Son sayfaya gitme kodu üç sayfada ortak oldu (`useLastPage`).
+
+## 2026-12-24 · Görev 61: ürün ekleme ve düzenleme (site)
+
+**Vitest:** 232 test geçti; ürünler sayfasının 14 yeni testi eski kodda başarısızdı. Fiyat okuma ayrıca 27 örnekle denendi. Lint ve build temiz.
+
+Testler yazılırken bulunan hata: formda ad sınırı 200 yazılmıştı, API'ninki 100. Düzeltildi.
+
+Ayrı Compose projesi, Chromium ve Firefox:
+- Çift tıklama tek ürün ekledi; `1.249,5` 1.249,50 TL oldu.
+- **Form açıkken müşteri 3 adet aldı** (10 → 7). `Kaydet` hiçbir şeyi değiştirmedi, uyarı ve yeni stok çıktı, yazılan fiyat kaldı. İkinci `Kaydet` 1.300,00 TL ve 7 stokla kaydetti.
+- İstek kesilince yazılanlar kaldı, `Enter` ile yeniden kaydedildi. Kategoriler yüklenemezken stok kaydedildi, kategori aynı kaldı.
+- Müşteri ürün sayfasında yeni fiyatı ve `Tükendi` yazısını gördü.
+
+`10.jpeg` ile karşılaştırıldı; `Stok` alanı spec'teki gibi `Fiyat (TL)`'nin altındadır.
+
+## 2026-12-24 · Görev 62: ürün silme (site)
+
+**Vitest:** 237 test geçti; 5 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonuncusu silindi. Birinci sayfa açıldı, ürünün açık formu kapandı, müşterinin sepetinden çıktı, eski siparişinde kaldı. Başka yerden silinen üründe `Bu ürün artık yok` yazdı. İstek kesilince pencere açık kaldı, ikinci deneme sildi. 1280 pikselde sayfa yana kaymadı.
+
+## 2026-12-24 · Görev 63 ve V14 son kontrol
+
+- **Uçtan uca test** yeni adımlarla art arda 3 kez geçti (41-46 sn). Yönetici kategori ve ürün ekler, müşteri satın alır, formu açık kalan yönetici stok uyarısını görüp stoku değiştirir, sonra ürünü siler; müşterinin siparişi kalır.
+- **Temiz kopya:** `npm ci`, lint, build, 237 Vitest testi; `gofmt`, `go vet`, build ve bütün Go testleri `-race` ile geçti.
+- **V13'ten yükseltme:** temiz kopya V13 koduyla açıldı, ürün, sepet ve sipariş eklendi, aynı veriyle V14'e geçildi. Ürünler, kategoriler, sepet ve siparişler aynı kaldı.
+- **`api.http`:** 68 isteğin 68'i beklenen kodu verdi.
+- **Gizlilik:** token'sız isteğin ve gerçek bir müşteri token'ının yanıtlarında (ürünler, tek ürün, arama, sepet, siparişler, kategoriler) stok adedi ve `stock_counts` yok; aynı arama yönetici yanıtında bunları buldu. `stock=in` token'sız `401`, müşteriye `403`. API log'unda token, parola ve teslimat bilgisi yok.

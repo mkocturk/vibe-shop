@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { AdminRow, AdminTable } from '@/components/AdminTable'
 import { DeliveryDetails } from '@/components/DeliveryDetails'
 import { FilterLink } from '@/components/FilterLink'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
@@ -11,8 +12,8 @@ import { numberIn } from '@/lib/address'
 import { countOf, listAllOrders, setOrderStatus, type AdminOrder, type OrderStatus } from '@/lib/api'
 import { dateText, statuses, statusNames } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
+import { useLastPage } from '@/lib/useLastPage'
 import { useLoad } from '@/lib/useLoad'
-import { cn } from '@/lib/utils'
 
 /** What the statuses are called in the address. */
 const slugs: Record<OrderStatus, string> = { received: 'alindi', shipped: 'kargoda', delivered: 'teslim' }
@@ -28,20 +29,14 @@ const customerName = ({ customer }: AdminOrder) => customer.username ?? `Müşte
 
 export function AdminOrders() {
   const { auth } = useAuth()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const status = statuses.find((status) => slugs[status] === params.get('durum'))
   const page = numberIn(params.get('sayfa')) ?? 1
   const orders = useLoad(useCallback(() => listAllOrders(auth, { status, page }), [auth, status, page]))
 
   const list = orders.state === 'ready' ? orders.data : orders.state === 'loading' ? orders.previous : undefined
-  const pastTheEnd = orders.state === 'ready' && orders.data.page_count > 0 && page > orders.data.page_count
+  const pastTheEnd = useLastPage(orders.state === 'ready' ? orders.data : undefined, page)
   const loading = (orders.state === 'loading' && !list) || pastTheEnd
-
-  useEffect(() => {
-    if (!pastTheEnd) return
-    const last = list!.page_count
-    setParams((params) => ({ ...Object.fromEntries(params), sayfa: String(last) }), { replace: true })
-  }, [pastTheEnd, list, setParams])
 
   // The order that was opened, and the list it was opened in: another list starts with its first order.
   const listName = hrefOf(status, page)
@@ -128,54 +123,37 @@ function Table({
   onOpen: (order: AdminOrder) => void
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card shadow-xs">
-      <table aria-busy={busy} className="w-full text-sm whitespace-nowrap transition-opacity aria-busy:opacity-50">
-        <thead className="border-b bg-neutral-50 text-left text-muted-foreground">
-          <tr>
-            {['Sipariş', 'Tarih', 'Müşteri', 'Ürün', 'Tutar', 'Durum'].map((name) => (
-              <th key={name} className="px-3 py-3 font-medium first:pl-5 last:pr-5">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {orders.map((order) => {
-            const current = order.id === shown?.id
-            return (
-              // The whole row can be clicked. For the keyboard and screen readers it is the button in it, whose click comes here too.
-              <tr
-                key={order.id}
-                onClick={() => onOpen(order)}
-                className={cn('cursor-pointer hover:bg-muted *:px-3 *:py-4 *:first:pl-5 *:last:pr-5', current && 'bg-muted')}
+    <AdminTable headings={['Sipariş', 'Tarih', 'Müşteri', 'Ürün', 'Tutar', 'Durum']} busy={busy}>
+      {orders.map((order) => {
+        const current = order.id === shown?.id
+        return (
+          // The whole row can be clicked. For the keyboard and screen readers it is the button in it, whose click comes here too.
+          <AdminRow key={order.id} current={current} onClick={() => onOpen(order)}>
+            <td>
+              <button
+                type="button"
+                aria-label={`Sipariş #${order.id}`}
+                aria-current={current || undefined}
+                className="cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <td>
-                  <button
-                    type="button"
-                    aria-label={`Sipariş #${order.id}`}
-                    aria-current={current || undefined}
-                    className="cursor-pointer rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    #{order.id}
-                  </button>
-                </td>
-                <td>{dateText(order.created_at)}</td>
-                <td>
-                  <span title={customerName(order)} className="block max-w-32 truncate">
-                    {customerName(order)}
-                  </span>
-                </td>
-                <td>{countOf(order.items)}</td>
-                <td>{order.total_text}</td>
-                <td>
-                  <StatusBadge status={order.status} />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+                #{order.id}
+              </button>
+            </td>
+            <td>{dateText(order.created_at)}</td>
+            <td>
+              <span title={customerName(order)} className="block max-w-32 truncate">
+                {customerName(order)}
+              </span>
+            </td>
+            <td>{countOf(order.items)}</td>
+            <td>{order.total_text}</td>
+            <td>
+              <StatusBadge status={order.status} />
+            </td>
+          </AdminRow>
+        )
+      })}
+    </AdminTable>
   )
 }
 

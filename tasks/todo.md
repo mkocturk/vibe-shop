@@ -1,57 +1,50 @@
 # Görevler
 
-## V13 · Sipariş durumu ve teslimat
+## V14 · Ürün, stok ve kategori yönetimi
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [x] **Görev 49: sepette teslimat formu (site)**
-  - Beş alan, alanların altında Türkçe hatalar, ilk hatalı alana gitme. Form son siparişten dolar, müşterinin yazdığını silmez. Bilgiler `POST /api/orders` ile gönderilir.
-  - Hata alınca ve sepet yeniden okununca yazılanlar kalır.
-  - Dosyalar: `src/lib/delivery.ts`, `src/components/DeliveryForm.tsx`, `src/pages/CartPage.tsx`, `src/lib/api.ts`, `src/lib/cart.tsx`, testleri, `e2e/shop.spec.ts` (form doldurulur)
-  - Dene: boş ve yanlış alanlar, stok hatası, adet değiştirip hemen `Siparişi ver`; `9.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [x] **Görev 50: teslimat bilgisi (API)** (49'dan sonra)
-  - `POST /api/orders` `delivery` ister, saklar; bütün sipariş yanıtlarında döner. Eski siparişte `null`.
-  - Hatalı istekte sepet ve stok değişmez; bilgiler başkasına görünmez, log'a düşmez.
-  - Dosyalar: `store/orders.go`, `handlers/orders.go`, `handlers/helpers.go`, testleri, `api.http`
-  - Dene: curl ile her alan eksik, sınırda, sınırı aşmış; sitede ikinci siparişte form dolu gelir.
-- [x] **Görev 51: sipariş durumu (API)** (50'den sonra)
-  - Bütün sipariş yanıtlarında `status`, `shipped_at`, `delivered_at`; `PUT /api/admin/orders/{id}/status`.
-  - Üç durum arasındaki dokuz geçişin hepsinde tarihler doğru; V12 tabloları `received` ile açılır.
-  - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, `health_test.go`, `orders_test.go`, `api.http`
-  - Dene: curl ile ileri, geri, atlayarak; müşteri olarak `403`.
-- [x] **Görev 52: yönetici sipariş listesi (API)** (51'den sonra)
-  - `GET /api/admin/orders`: `status`, `page`, sayfada 12, en yeni başta. Kullanıcı adı token'dan yazılır ve güncellenir. İki yönetici yanıtında `customer`, müşteri yanıtlarında yok.
-  - Dosyalar: `store/orders.go`, `store/users.go`, `handlers/orders.go`, `handlers/auth.go`, `handlers/keycloak.go`, `main.go`, testleri, `api.http`
-  - Dene: gerçek Keycloak ile `ayse`; 13 sipariş; 10.000 siparişte ilk ve son sayfanın süresi.
+- [x] **Görev 57: stok süzgeci ve sayılar (API)**
+  - `GET /api/products?stock=in|out` yalnızca yöneticiye; yöneticinin yanıtında `stock_counts`. Arama, kategori ve sayfayla birlikte doğru çalışır.
+  - Müşteri `403`, token'sız `401`, yanlış değer `400`. Müşterinin yanıtı hiç değişmez.
+  - Dosyalar: `store/products.go`, `handlers/products.go`, `products_test.go`, `api.http`
+  - Dene: curl ile üç kimlik; 10.000 ürünle süre.
+- [x] **Görev 58: stok bu arada değiştiyse kaydetmeme (API)**
+  - `PUT /api/products/{id}` isteğe bağlı `expected_stock` alır; tutmazsa `409`, hiçbir alan değişmez. Alan yoksa bugünkü gibi.
+  - Aynı anda gelen siparişlerle stok hiç bozulmaz. Hata sırası: `400`, `404`, `409`.
+  - Dosyalar: `store/products.go`, `handlers/products.go`, `handlers/helpers.go`, `products_test.go`, `api.http`
+  - Dene: curl ile oku, sipariş ver, eski stokla kaydet.
 
-**Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek, V12 verisinin kopyasıyla açılış.
+**Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek.
 
-- [x] **Görev 53: Siparişlerim'de durum ve teslimat (site)** (51'den sonra)
-  - Durum etiketi, tarihli üç adımlı çizgi (atlanan adım tarihsiz), toplamın altında teslimat bilgileri; ekran okuyucu durumu söyler.
-  - Dosyalar: `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/DeliveryDetails.tsx`, `src/pages/Orders.tsx`, `src/lib/api.ts`, `Orders.test.tsx`
-  - Dene: üç durum, atlanan adım, teslimatsız eski sipariş; `7.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [x] **Görev 54: yönetim sayfası, siparişleri görme (site)** (52 ve 53'ten sonra)
-  - `Yönetim` bağlantısı yalnızca yöneticide; müşteriye bulunamadı sayfası, girişsize giriş penceresi. Tablo, durum süzgeci, sayfalar, adresten açılış, sağda ayrıntı.
-  - Dosyalar: `src/lib/auth.ts`, `src/lib/api.ts`, `src/App.tsx`, `src/components/Header.tsx`, `src/components/AdminLayout.tsx`, `src/pages/AdminOrders.tsx`, `src/test/helpers.tsx`, testleri
-  - Dene: 13 siparişle süz, gez, yenile, geri git; `sayfa=99`, `durum=abc`; `8.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [x] **Görev 55: yönetim sayfası, durum değiştirme (site)** (54'ten sonra)
-  - Seçim, `Kaydet`, `İptal`. Kaydedince etiket, tarihler ve tablo yenilenir; süzgece uymayan sipariş tablodan çıkar, ayrıntısı kalır. Hata olursa seçim kaybolmaz.
-  - Dosyalar: `src/pages/AdminOrders.tsx`, `src/components/StatusForm.tsx`, `src/lib/api.ts`, testleri
-  - Dene: süzgeç açıkken kaydet, API kapalıyken kaydet, çift tıkla; müşteri sayfasında sonucu gör.
-- [x] **Görev 56: uçtan uca test ve belgeler** (55'ten sonra)
-  - `e2e/shop.spec.ts`: müşteri sipariş verir, yönetici adını ve adresini görüp kargoya verir, müşteri `Kargoya verildi` görür. Log'da ad, telefon, adres aranır.
-  - `SPEC.md`: V13 bölümü üstteki bölümlere işlenir; bitti listesi önce buraya taşınır. `README.md`, `plan.md` güncellenir.
+- [x] **Görev 59: Kategoriler sayfası (site)**
+  - Menüde üç sayfa. Tablo, ekleme, ad değiştirme, silme penceresi; dolu kategoride pencere nedenini söyler. Aynı ad hatası alanın altında.
+  - Dosyalar: `src/pages/AdminCategories.tsx`, `src/components/Field.tsx`, `src/components/DeleteDialog.tsx`, `src/components/AdminLayout.tsx`, `src/components/DeliveryForm.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
+  - Dene: çift tık, `Esc`, klavye; açık penceredeyken başka yerden silme; sepetteki teslimat formu aynı kalır; `11.jpeg` ve `12.jpeg` ile karşılaştır; Chromium ve Firefox.
+- [x] **Görev 60: Ürünler sayfası, görme (site)** (57 ve 59'dan sonra)
+  - Üç kutu, arama, tablo, sayfalar; hepsi adresten açılır. Yükleniyor, üç boş durum ve hata.
+  - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/StockBoxes.tsx`, `src/components/AdminLayout.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
+  - Dene: 14 ürünle süz, ara, gez, yenile, geri git; `sayfa=99`, `stok=abc`; `10.jpeg` ile karşılaştır; Chromium ve Firefox.
+- [x] **Görev 61: ürün ekleme ve düzenleme (site)** (58 ve 60'tan sonra)
+  - Form, alan hataları, Türkçe fiyat, kategori seçimi, `Kaydedildi`, `İptal`. Stok bu arada değiştiyse uyarı ve yeni stok; yazılanlar kalır.
+  - Dosyalar: `src/components/ProductForm.tsx`, `src/lib/price.ts`, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, testleri
+  - Dene: form açıkken müşteri olarak sipariş ver, sonra kaydet; çift tık; API kapalıyken; kategoriler yüklenemezken; müşteri sayfasında sonucu gör.
+- [x] **Görev 62: ürün silme (site)** (59 ve 61'den sonra)
+  - Onay penceresi, açık formun kapanması, artık olmayan ürün, sayfadaki son ürün.
+  - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/DeleteDialog.tsx`, testleri
+  - Dene: müşterinin sepetindeki ürünü sil, sepete ve eski siparişe bak; 13. ürünü ikinci sayfadan sil.
+- [x] **Görev 63: uçtan uca test ve belgeler** (62'den sonra)
+  - `e2e/shop.spec.ts`: yönetici kategori ve ürün ekler, müşteri satın alır, yönetici stoku değiştirir ve ürünü siler.
+  - `SPEC.md`: V14 bölümü üstteki bölümlere işlenir; "Ne zaman biter" listesi aşağıdadır. `README.md`, `plan.md`, gerekirse `CLAUDE.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:** aşağıdaki listenin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
 
-- [x] Go testleri: `SPEC.md`'deki tabloların V13 ile gelen her satırı; üç durum arasındaki her geçişte zamanlar; aynı durumu yeniden yazmak; 12 ve 13 siparişle sayfalar, `status` ile süzme; müşteri yanıtlarında `customer` yok.
-- [x] Go testleri: her teslimat alanı eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok değişmez; kullanıcı adı yazılır ve güncellenir; başkası teslimat bilgisini göremez; bilgiler log'a düşmez.
-- [x] V12 veritabanı veri kaybetmeden açılır, eski siparişler `received` ve teslimat bilgisiz görünür.
-- [x] Vitest, sepet: boş ve dolu gelen form, alan hataları, stok hatasında yazılanların kalması; telefonun iki türlü gösterimi.
-- [x] Vitest, müşteri: üç durumun etiketi ve çizgisi, tarihler, atlanan adım.
-- [x] Vitest, yönetici: bağlantı yalnızca yöneticide; müşteri ve giriş yapmamış kişi; tablo, süzme, sayfalar, adresten açılış; kaydetme, vazgeçme, kaydedilemeyince; yükleniyor, boş ve hata.
-- [x] Uçtan uca testte müşteri formu doldurup sipariş verir; yönetici siteye girip o siparişin kullanıcı adını ve adresini görür, kargoya verir; müşteri sayfayı yenileyince `Kargoya verildi` görür.
-- [x] `api.http`'ye yeni istekler eklenir, önceki istekler ve testler çalışmaya devam eder.
+- [x] Uçtan uca test kategori ve ürün eklemeyi, satın almayı, stok değiştirmeyi ve silmeyi baştan sona dener.
+- [x] Düzenleme açıkken sipariş verilince stok bozulmaz: API testinde aynı anda, tarayıcıda elle.
+- [x] Müşteri ve token'sız istek hiçbir yanıtta stok adedi ya da `stock_counts` görmez.
+- [x] V13 veritabanı sıfırlamadan açılır, veriler aynı kalır.
+- [x] `api.http`'deki eski istekler aynı yanıtı verir, yenileri eklenir.
+- [x] `SPEC.md`'deki V14 metinlerinin ve hata durumlarının her biri Vitest ile denenir.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)
@@ -65,3 +58,4 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 - [x] Görev 30-38: web arayüzü (V10)
 - [x] Görev 39-43: kategoriler (V11)
 - [x] Görev 44-48: arama ve sayfalama (V12)
+- [x] Görev 49-56: sipariş durumu ve teslimat (V13)

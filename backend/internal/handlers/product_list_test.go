@@ -116,6 +116,75 @@ func TestProductListShowsStockOnlyToAdmin(t *testing.T) {
 	}
 }
 
+// getAdminList asks for products as the admin; query is what comes after the ?.
+func getAdminList(query string) *httptest.ResponseRecorder {
+	return sendAs(adminToken(), http.MethodGet, "/api/products?"+query, "")
+}
+
+func TestProductListByStock(t *testing.T) {
+	pens := createCategory(t, "Kalemler")
+	removeAddedProducts(t)
+	soldOut := addProducts(t, 13, &pens)
+	inStock := createProduct(t, fmt.Sprintf(`{"name": "Dolma Kalem", "price": 1500, "stock": 1, "category_id": %d}`, pens.ID)).ID
+
+	category := fmt.Sprintf("category_id=%d", pens.ID)
+	for _, tt := range []struct {
+		query        string
+		first        int // the number of the first product, or 0 for an empty page
+		items        int
+		total, pages int
+		all, in, out int
+		page         int
+	}{
+		{category, inStock, 12, 14, 2, 14, 1, 13, 1},
+		{category + "&stock=in", inStock, 1, 1, 1, 14, 1, 13, 1},
+		{category + "&stock=out", soldOut[12], 12, 13, 2, 14, 1, 13, 1},
+		{category + "&stock=out&page=2", soldOut[0], 1, 13, 2, 14, 1, 13, 2},
+		{category + "&stock=in&page=2", 0, 0, 1, 1, 14, 1, 13, 2},
+		{category + "&stock=out&q=kalem+13", soldOut[12], 1, 1, 1, 1, 0, 1, 1},
+		{category + "&stock=in&q=kalem+13", 0, 0, 0, 0, 1, 0, 1, 1},
+		{category + "&stock=in&q=dolma", inStock, 1, 1, 1, 1, 1, 0, 1},
+		{category + "&q=yok", 0, 0, 0, 0, 0, 0, 0, 1},
+		{"stock=in", inStock, 4, 4, 1, 17, 4, 13, 1}, // with the samples
+	} {
+		rec := getAdminList(tt.query)
+		var list listJSON
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &list) != nil {
+			t.Errorf("?%s: %d %.200s, want 200 with a page", tt.query, rec.Code, rec.Body)
+			continue
+		}
+		if len(list.Items) != tt.items || list.Total != tt.total || list.PageCount != tt.pages || list.Page != tt.page {
+			t.Errorf("?%s: %d items, %+v", tt.query, len(list.Items), list)
+		}
+		if tt.items > 0 && len(list.Items) > 0 && list.Items[0].ID != tt.first {
+			t.Errorf("?%s: starts with %d, want %d", tt.query, list.Items[0].ID, tt.first)
+		}
+		if want := fmt.Sprintf(`"stock_counts":{"all":%d,"in":%d,"out":%d}}`, tt.all, tt.in, tt.out); !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("?%s: %.200s has no %s", tt.query, rec.Body, want)
+		}
+	}
+}
+
+func TestProductListByStockIsOnlyForAdmin(t *testing.T) {
+	// The user is checked before everything else, also before a wrong value.
+	for _, query := range []string{"stock=in", "stock=out", "stock=abc", "stock=", "stock=in&page=0", "stock=in&category_id=999999"} {
+		if rec := getList(query); rec.Code != http.StatusUnauthorized {
+			t.Errorf("?%s without a token: %d %s, want 401", query, rec.Code, rec.Body)
+		}
+		checkError(t, query+" as a customer", sendAs(tokenFor("a-customer"), http.MethodGet, "/api/products?"+query, ""), http.StatusForbidden, "only an admin can do this")
+	}
+	for _, query := range []string{"stock=abc", "stock=", "stock=IN", "stock=abc&category_id=999999"} {
+		checkError(t, query, getAdminList(query), http.StatusBadRequest, "stock must be in or out")
+	}
+	checkError(t, "missing category", getAdminList("stock=in&category_id=999999"), http.StatusNotFound, "category not found")
+
+	for _, token := range []string{"", tokenFor("a-customer")} {
+		if rec := sendAs(token, http.MethodGet, "/api/products", ""); strings.Contains(rec.Body.String(), "stock_counts") || strings.Contains(rec.Body.String(), `"stock"`) {
+			t.Errorf("not an admin, but got %s", rec.Body)
+		}
+	}
+}
+
 func TestCategoriesCountTheirProducts(t *testing.T) {
 	pens, empty := createCategory(t, "Kalemler"), createCategory(t, "Boş")
 	removeAddedProducts(t)
