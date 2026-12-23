@@ -1,17 +1,34 @@
 import { ArrowLeft, Trash2, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { DeliveryForm } from '@/components/DeliveryForm'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { QuantityPicker } from '@/components/QuantityPicker'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { countOf, errorText, outOfStockName, type Cart, type CartItem } from '@/lib/api'
+import { countOf, errorText, listOrders, outOfStockName, type Cart, type CartItem, type Delivery } from '@/lib/api'
+import { checkDelivery, emptyDelivery, phoneText } from '@/lib/delivery'
+import { useAuth } from '@/lib/useAuth'
 import { useCart } from '@/lib/useCart'
+import { useLoad } from '@/lib/useLoad'
 
 type Problem = { text: string; outOfStock?: string }
 
+/** The delivery details in the form: those of the last order, under what the customer has typed. */
+function useDelivery() {
+  const { auth } = useAuth()
+  const [typed, setTyped] = useState<Partial<Delivery>>({})
+  const orders = useLoad(useCallback(() => listOrders(auth), [auth]))
+  const last = orders.state === 'ready' ? orders.data.find((order) => order.delivery)?.delivery : undefined
+  return {
+    delivery: { ...emptyDelivery, ...last, ...(last && { phone: phoneText(last.phone) }), ...typed },
+    type: (change: Partial<Delivery>) => setTyped((typed) => ({ ...typed, ...change })),
+  }
+}
+
 export function CartPage() {
   const { cart, failed, reload } = useCart()
+  const form = useDelivery() // here, since the contents go away when the cart cannot be read
   // Prices or stock may have changed since the cart was read. When it is not read yet, that is already under way.
   const readBefore = useRef(cart !== undefined)
   useEffect(() => {
@@ -24,7 +41,7 @@ export function CartPage() {
       {failed ? (
         <LoadFailed onRetry={reload} />
       ) : cart ? (
-        <Contents cart={cart} />
+        <Contents cart={cart} {...form} />
       ) : (
         <Loading boxes={['h-72']} />
       )}
@@ -32,12 +49,16 @@ export function CartPage() {
   )
 }
 
-function Contents({ cart }: { cart: Cart }) {
+function Contents({ cart, delivery, type }: { cart: Cart } & ReturnType<typeof useDelivery>) {
   const { order, reload, removeItem, setQuantity } = useCart()
   const navigate = useNavigate()
   const [problem, setProblem] = useState<Problem>()
   const [running, setRunning] = useState(0)
   const pressed = useRef<{ cart: Cart; problem?: Problem }>(undefined)
+  const form = useRef<HTMLElement>(null)
+  const [checked, setChecked] = useState(false) // mistakes are shown from the first try to order on
+  const { delivery: toSend, problems } = checkDelivery(delivery)
+  const wrongField = Object.keys(problems)[0]
 
   /** Returns whether the change was made. If not, the page says why. */
   async function change(request: () => Promise<void>) {
@@ -62,7 +83,12 @@ function Contents({ cart }: { cart: Cart }) {
     const before = pressed.current
     pressed.current = undefined
     if (before && (before.cart !== cart || before.problem !== problem)) return
-    if (await change(order)) navigate('/siparisler')
+    if (wrongField) {
+      setChecked(true)
+      form.current?.querySelector<HTMLElement>(`[name="${wrongField}"]`)?.focus()
+      return
+    }
+    if (await change(() => order(toSend))) navigate('/siparisler')
   }
 
   return (
@@ -104,6 +130,7 @@ function Contents({ cart }: { cart: Cart }) {
                 </tbody>
               </table>
             </div>
+            <DeliveryForm ref={form} value={delivery} problems={checked ? problems : {}} onChange={type} />
             <Link
               to="/"
               className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"

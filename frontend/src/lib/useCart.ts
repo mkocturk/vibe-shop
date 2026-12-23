@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Cart } from '@/lib/api'
+import type { Cart, Delivery } from '@/lib/api'
 
 type CartContextValue = {
   /** Undefined until it is read, and while nobody is logged in. */
@@ -11,7 +11,7 @@ type CartContextValue = {
   addItem: (productId: number, quantity: number) => Promise<void>
   setQuantity: (productId: number, quantity: number) => Promise<void>
   removeItem: (productId: number) => Promise<void>
-  order: () => Promise<void>
+  order: (delivery: Delivery) => Promise<void>
 }
 
 export const CartContext = createContext<CartContextValue | null>(null)

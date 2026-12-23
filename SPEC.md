@@ -168,3 +168,121 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, sipariş verir ve e
 - Canlıya alma, CI.
 
 **Canlıya almadan önce:** HTTPS, yanlış giriş denemelerini sınırlama, kendi yönetici parolan, Keycloak'ın canlı ortam ayarı, parolayla token almanın kapatılması.
+
+## V13: Sipariş durumu ve teslimat (yapılıyor)
+Müşteri sipariş verirken teslimat bilgilerini yazar ve siparişinin nerede olduğunu görür. Yönetici bütün siparişleri, kime ve nereye gideceğini sitede görür, durumlarını oradan değiştirir.
+
+### Durum
+| `status` | Sitede |
+|---|---|
+| `received` | Sipariş alındı |
+| `shipped` | Kargoya verildi |
+| `delivered` | Teslim edildi |
+
+- Yeni sipariş `received` ile başlar. V13'ten önceki siparişler de `received` olur; veritabanını sıfırlamak gerekmez.
+- Durumu yalnızca yönetici değiştirir; ileri, geri ya da adım atlayarak. Siparişin kalemleri, fiyatları ve stok bundan etkilenmez.
+- Kargo ve teslim zamanı, durum yazıldığı anda sunucu tarafından konur:
+  - `shipped` yazılınca kargo zamanı konur, teslim zamanı silinir. Kargo zamanı zaten varsa korunur.
+  - `delivered` yazılınca teslim zamanı konur, kargo zamanı değişmez. Kargo adımı atlandıysa kargo zamanı boş kalır.
+  - `received` yazılınca ikisi de silinir.
+- Aynı durumu yeniden yazmak hata değildir, zamanları değiştirmez.
+
+### Teslimat bilgisi
+| Alan | Anlamı | Kural |
+|---|---|---|
+| `name` | Teslim alacak kişinin adı soyadı | 1-100 karakter |
+| `phone` | Telefon | Boşluklar silinince, başta isteğe bağlı `+` ve 10-15 rakam; boşluksuz saklanır |
+| `city` | İl | 1-50 karakter |
+| `district` | İlçe | 1-50 karakter |
+| `address` | Açık adres | 1-300 karakter, birden fazla satır olabilir |
+
+- Beş alan da zorunludur. Baştaki ve sondaki boşluklar silinir, `\u0000` kabul edilmez. İl ve ilçenin gerçekten var olduğuna bakılmaz.
+- Bilgiler siparişle saklanır ve sonradan değiştirilemez. Yeni tablo yoktur. V13'ten önceki siparişlerde `delivery` `null`'dur.
+- Teslimat bilgilerini yalnızca siparişin sahibi ve yönetici görür. Log'a yazılmazlar.
+- Sitede 0 ile başlayan 11 haneli telefon aralıklı gösterilir (`0555 000 00 00`), diğerleri saklandığı gibi. Sepetteki formda da böyledir.
+
+### Kullanıcı adı
+- API, kullanıcı adını Keycloak'ın token'ından okuyup kullanıcının satırına yazar; token'daki ad değişmişse günceller. Veritabanında artık kullanıcı adı da durur; parola yine durmaz.
+- V13'ten önce gelmiş müşterinin adı, giriş yaptıktan sonraki ilk isteğinde dolar. O zamana kadar `username` `null`'dur, sitede `Müşteri 7` yazar.
+
+### API
+**`POST /api/orders` artık gövde ister**, gövdesiz istek `400` alır:
+
+```json
+{
+  "delivery": {
+    "name": "Ayşe Yılmaz", "phone": "05550000000",
+    "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"
+  }
+}
+```
+
+Bütün sipariş yanıtlarına aynı `delivery` ve şu üç alan eklenir, diğer alanlar değişmez:
+
+`"status": "shipped", "shipped_at": "2026-12-24T09:00:00Z", "delivered_at": null`
+
+İki yeni route:
+
+| İstek | Kim | Yanıt |
+|---|---|---|
+| `GET /api/admin/orders` | yönetici | `200`, bütün siparişlerin bir sayfası, en yenisi üstte. İsteğe bağlı: `status`, `page` |
+| `PUT /api/admin/orders/{id}/status`, gövde `{"status": "shipped"}` | yönetici | `200`, siparişin son hali |
+
+- Liste ürünlerdeki biçimdedir: `{"items": [...], "total": 40, "page": 1, "page_count": 4}`, sayfada 12 sipariş. Son sayfadan büyük `page` hata değildir.
+- Bu iki yanıtta siparişi veren de vardır: `"customer": {"id": 7, "username": "ayse"}`. Diğer sipariş yanıtlarında yoktur.
+- `GET /api/orders` ve `GET /api/orders/{id}` kimlere açıksa öyle kalır.
+
+| Durum | Yanıt |
+|---|---|
+| Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
+| Gövdede `status` yok ya da üç durumdan biri değil; listede `status` üç durumdan biri değil | `400` |
+| `page` ya da URL'deki numara geçersiz | `400` |
+| Token yok ya da geçersiz | `401` |
+| Müşteri listeyi istiyor ya da durum değiştirmeye çalışıyor | `403` |
+| Sipariş yok | `404` |
+
+### Sepet sayfası
+Görünüm `frontend/design/9.jpeg`'e uyar.
+
+- Ürün tablosunun altında `Teslimat bilgileri` formu durur: `Ad soyad`, `Telefon`, `İl`, `İlçe`, `Açık adres`. Sepet boşsa form yoktur.
+- Form, müşterinin teslimat bilgisi olan son siparişiyle dolu gelir ve değiştirilebilir. İlk siparişte ya da eski siparişler yüklenemezse boştur. Müşteri yazmaya başladıysa gelen bilgi yazdığını silmez.
+- `Siparişi ver`'e basınca eksik ya da yanlış alanın altında Türkçe hata yazar, ilk hatalı alana gidilir ve istek gönderilmez. Stok hatasında ya da başka bir hatada yazılanlar kaybolmaz.
+- Yazılanlar tarayıcıda saklanmaz, sayfa yenilenince form yeniden son siparişten dolar.
+
+### Siparişlerim sayfası
+Görünüm `frontend/design/7.jpeg`'e uyar.
+
+- Soldaki listede her siparişte, tutarın altında durum etiketi vardır: `Sipariş alındı` gri, `Kargoya verildi` mavi, `Teslim edildi` yeşil.
+- Sağdaki ayrıntıda, başlığın yanında (sığmazsa altında) üç adımlı çizgi durur: `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi`. Ulaşılan adımlar dolu, sonrakiler soluktur. Ekran okuyucu da hangi adımda olunduğunu söyler; durum yalnızca renkle anlatılmaz.
+- Ulaşılan adımın altında tarihi yazar (`24 Aralık 2026`), ilk adımınki sipariş tarihidir. Atlanan adım dolu ama tarihsiz görünür.
+- Toplamın altında `Teslimat bilgileri` durur: ad soyad, telefon, adres. Bilgisi olmayan eski siparişte bu bölüm yoktur.
+- Yöneticinin değişikliği, müşteri sayfayı yeniden açınca ya da yenileyince görünür.
+
+### Yönetim: Siparişler sayfası
+Adresi `/yonetim/siparisler`'dir; `/yonetim` da buraya gider. Görünüm `frontend/design/8.jpeg`'e uyar: solda `Siparişler` ve `Mağazaya dön` menüsü, ortada tablo, sağda seçilen sipariş.
+
+- Üst menüde `Yönetim` bağlantısı yalnızca yöneticiye görünür. Site yöneticiyi token'daki `admin` rolünden tanır; asıl kontrolü API yapar.
+- Giriş yapmamış kişiye giriş penceresi açılır. Müşteri bu adreste bulunamadı sayfasını görür.
+- Tabloda sipariş numarası, tarih, müşterinin kullanıcı adı, ürün adedi, tutar ve durum etiketi vardır; en yenisi üsttedir.
+- Tablonun üstünde `Tümü`, `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi` düğmeleri süzer. Altında ana sayfadaki sayfa düğmeleri durur. Seçimler adrestedir: `?durum=kargoda&sayfa=2` (`alindi`, `kargoda`, `teslim`); geçersiz durum `Tümü`, geçersiz sayfa ilk, son sayfadan büyük sayfa son sayfa sayılır.
+- Siparişe basınca sağda kullanıcı adı, dikey adım çizgisi, teslimat bilgileri, kalemler, toplam ve durum seçimi açılır. Bilgisi olmayan eski siparişte `Teslimat bilgisi yok` yazar. Sayfa açıldığında ilk sipariş seçilidir. Seçim ancak `Kaydet`'e basınca kaydedilir; durum değişmediyse `Kaydet` pasiftir, `İptal` seçimi geri alır.
+- Kaydedince etiket, tarihler ve tablo yenilenir. Sipariş artık seçili süzgece uymuyorsa tablodan çıkar, sağdaki ayrıntı açık kalır. Kaydedilemezse hata görünür, seçim kaybolmaz.
+- Yükleniyor, boş (`Henüz sipariş yok`, süzgeçte `Bu durumda sipariş yok`) ve hata durumları gösterilir.
+
+### Bitti sayılması için
+- [ ] Go testleri: yukarıdaki tabloların her satırı; üç durum arasındaki her geçişte zamanlar; aynı durumu yeniden yazmak; 12 ve 13 siparişle sayfalar, `status` ile süzme; müşteri yanıtlarında `customer` yok.
+- [ ] Go testleri: her teslimat alanı eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok değişmez; kullanıcı adı yazılır ve güncellenir; başkası teslimat bilgisini göremez; bilgiler log'a düşmez.
+- [ ] V12 veritabanı veri kaybetmeden açılır, eski siparişler `received` ve teslimat bilgisiz görünür.
+- [ ] Vitest, sepet: boş ve dolu gelen form, alan hataları, stok hatasında yazılanların kalması; telefonun iki türlü gösterimi.
+- [ ] Vitest, müşteri: üç durumun etiketi ve çizgisi, tarihler, atlanan adım.
+- [ ] Vitest, yönetici: bağlantı yalnızca yöneticide; müşteri ve giriş yapmamış kişi; tablo, süzme, sayfalar, adresten açılış; kaydetme, vazgeçme, kaydedilemeyince; yükleniyor, boş ve hata.
+- [ ] Uçtan uca testte müşteri formu doldurup sipariş verir; yönetici siteye girip o siparişin kullanıcı adını ve adresini görür, kargoya verir; müşteri sayfayı yenileyince `Kargoya verildi` görür.
+- [ ] `api.http`'ye yeni istekler eklenir, önceki istekler ve testler çalışmaya devam eder.
+
+### V13'te yok
+- Sipariş iptali ve stokun geri gelmesi, `Ödendi` durumu ve ödeme.
+- Kayıtlı adresler, adres doğrulama, il ve ilçe listesi, sipariş verildikten sonra adres değiştirme, ayrı fatura adresi.
+- Kargo takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi.
+- Durumu kimin değiştirdiğinin ve eski tarihlerin saklanması.
+- Ürün, stok ve kategori ekranları: hemen sonraki sürüm (V14).
+- Siparişlerde kullanıcı adıyla arama, müşterinin siparişlerini süzmesi ya da sayfalaması.

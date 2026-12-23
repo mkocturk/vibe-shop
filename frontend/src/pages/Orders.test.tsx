@@ -56,8 +56,10 @@ test('says that it is loading, and offers to try again after a failure', async (
 })
 
 test('after ordering, the new order is open', async () => {
-  fakeApi({ [ORDERS]: json([newer, older]), [CART]: json(newer), 'POST /api/orders': json(newer, 201) })
+  const delivery = { name: 'Ayşe Yılmaz', phone: '05550000000', city: 'İstanbul', district: 'Kadıköy', address: 'Örnek Sokak No: 1' }
+  fakeApi({ [ORDERS]: json([{ ...newer, delivery }, older]), [CART]: json(newer), 'POST /api/orders': json(newer, 201) })
   open('/sepet', fakeAuth(ayse))
+  await screen.findByDisplayValue('Ayşe Yılmaz')
   await userEvent.click(await screen.findByRole('button', { name: 'Siparişi ver' }))
   expect(await screen.findByRole('heading', { name: 'Sipariş #12' })).toBeVisible()
 })

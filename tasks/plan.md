@@ -88,3 +88,32 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Vite da 3000 portunu kullanır. Böylece Keycloak'ta tek dönüş adresi yeter; `web` konteyneri ile aynı anda açılmaz.
 - `vibe-shop-web` istemcisinin dönüş adresi `WEB_PORT` ile ayar dosyasına ilk açılışta yerleşir. Port sonradan değişirse adres panelden de değiştirilir.
 - API hedefi (`vibe-shop-api`) yeni istemciye de eklenir; yoksa API token'ı reddeder.
+
+## V13: Sipariş durumu ve teslimat (yapılıyor)
+Sürüm bitince bu maddeler yukarıdaki başlıklara dağıtılır.
+
+**Sıra:** Sepetteki form API'den önce yapılır. Bugünkü `POST /api/orders` gövdeyi okumaz, bu yüzden form gövdeyi şimdiden gönderebilir; API gövdeyi zorunlu yapınca site hiç bozulmaz. İki görevin arasında yazılan adres saklanmaz, bu yüzden senin siten sürüm bitmeden güncellenmez.
+
+**API**
+- Durum ve iki tarih tek `UPDATE` ile, `CASE` ve `COALESCE` kullanarak yazılır: aynı anda gelen iki değişiklikte tarihler durumla çelişmez, aynı durumu yeniden yazmak kendiliğinden etkisizdir.
+- `status` sütunu `NOT NULL DEFAULT 'received'`'dır; GORM sütunu eklerken eski siparişlere bunu yazar.
+- Teslimat, `orders`'ta boş olabilen beş sütundur ve kodda tek bir `*Delivery` alanıdır. GORM beşi de boşken alanı `nil` bırakır, yanıtta `null` olur.
+- Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.
+- Yönetici yanıtı ayrı bir türdür (`AdminOrder`: sipariş ve `customer`). Müşteri yanıtına yanlışlıkla müşteri bilgisi düşmez, ürün stokundaki gibi.
+- Kullanıcı adı yalnızca token'daki değer farklıysa yazılır; her istekte `UPDATE` atılmaz. Token'da ad yoksa eskisi kalır. Sütun benzersiz değildir: Keycloak sıfırlanınca aynı ad başka bir kimlikle gelebilir.
+
+**Site**
+- Formun içeriği `CartPage`'in kendisinde durur, sepet içeriğinde değil: sepet yeniden okunurken o parça sayfadan kalkabilir ve yazılanlar silinirdi.
+- Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
+- Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay, yönetici sayfasında dikey çizilir.
+- Rol, `auth.ts`'te `realm_access.roles`'tan okunur, `isAdmin` olarak verilir. Yönetim sayfası, mağazanın üst menüsü olmayan ayrı bir düzendir.
+- Liste siparişlerin tamamını getirir, ayrıntı için ikinci istek yoktur. Süzgeç ya da sayfa değişince yeni listenin ilk siparişi seçilir; kaydedince seçim yerinde kalır, ayrıntı `PUT` yanıtından, tablo listeyi yeniden okuyarak yenilenir.
+- Form alanları ve seçim düğmeleri tarayıcının kendi öğeleridir; yeni kütüphane gerekmez.
+
+**Riskler**
+| Risk | Ne yapılacak |
+|---|---|
+| `vibe-shop-cli` token'ında `preferred_username` olmayabilir, denenmedi | Görev 52 gerçek Keycloak ile bakarak başlar. Yoksa önce sana sorulur, çünkü Keycloak ayar dosyası ancak sıfırlayınca uygulanır |
+| `vibe-shop-web` token'ında `admin` rolü olmayabilir, denenmedi | Görev 54 buna bakarak başlar, yoksa aynı şekilde sorulur |
+| Ad, telefon ve adres log'a düşebilir | Go testinde ve uçtan uca testte log'da aranır |
+| Eski veritabanı açılmayabilir | V12 tablolarıyla açılış testi, ardından V12 verisinin kopyasıyla gerçek deneme |
