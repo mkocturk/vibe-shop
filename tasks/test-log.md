@@ -1243,3 +1243,11 @@ Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
 - Sepetteki teslimat formu aynı göründü, beş alanın hatası yine altında çıktı.
 
 Görünüm `11.jpeg` ve `12.jpeg` ile karşılaştırıldı. Pencerenin arkası, giriş penceresindeki gibi açık ve bulanıktır; tasarımda koyudur.
+
+## 2026-12-24 · Görev 60: Ürünler sayfası, görme (site)
+
+**Vitest:** 191 test geçti; 16 yeni testin 15'i eski kodda başarısızdı (16'ncısı müşterinin sayfayı bulamadığını korur). Lint ve build temiz.
+
+Ayrı Compose projesi, 34 ürün, Chromium ve Firefox: kutularla süzme, arama, sayfalar, yenileme, geri gitme, `sayfa=99` (son sayfa açıldı), bulunamayan arama, kesilen istek ve `Tekrar dene`. 200 harflik ad 1280 pikselde sayfayı yana kaydırmadı. Müşteri `Sayfa bulunamadı` gördü.
+
+`10.jpeg` ile karşılaştırıldı. Sayfa düğmeleri, Siparişler sayfasındaki gibi tablonun altında ve ortadadır; tasarımda tablonun kutusu içindedir. Son sayfaya gitme kodu üç sayfada ortak oldu (`useLastPage`).

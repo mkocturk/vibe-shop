@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { AdminRow, AdminTable } from '@/components/AdminTable'
 import { DeliveryDetails } from '@/components/DeliveryDetails'
@@ -12,6 +12,7 @@ import { numberIn } from '@/lib/address'
 import { countOf, listAllOrders, setOrderStatus, type AdminOrder, type OrderStatus } from '@/lib/api'
 import { dateText, statuses, statusNames } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
+import { useLastPage } from '@/lib/useLastPage'
 import { useLoad } from '@/lib/useLoad'
 
 /** What the statuses are called in the address. */
@@ -28,20 +29,14 @@ const customerName = ({ customer }: AdminOrder) => customer.username ?? `Müşte
 
 export function AdminOrders() {
   const { auth } = useAuth()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const status = statuses.find((status) => slugs[status] === params.get('durum'))
   const page = numberIn(params.get('sayfa')) ?? 1
   const orders = useLoad(useCallback(() => listAllOrders(auth, { status, page }), [auth, status, page]))
 
   const list = orders.state === 'ready' ? orders.data : orders.state === 'loading' ? orders.previous : undefined
-  const pastTheEnd = orders.state === 'ready' && orders.data.page_count > 0 && page > orders.data.page_count
+  const pastTheEnd = useLastPage(orders.state === 'ready' ? orders.data : undefined, page)
   const loading = (orders.state === 'loading' && !list) || pastTheEnd
-
-  useEffect(() => {
-    if (!pastTheEnd) return
-    const last = list!.page_count
-    setParams((params) => ({ ...Object.fromEntries(params), sayfa: String(last) }), { replace: true })
-  }, [pastTheEnd, list, setParams])
 
   // The order that was opened, and the list it was opened in: another list starts with its first order.
   const listName = hrefOf(status, page)

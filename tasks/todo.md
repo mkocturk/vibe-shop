@@ -20,7 +20,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Menüde üç sayfa. Tablo, ekleme, ad değiştirme, silme penceresi; dolu kategoride pencere nedenini söyler. Aynı ad hatası alanın altında.
   - Dosyalar: `src/pages/AdminCategories.tsx`, `src/components/Field.tsx`, `src/components/DeleteDialog.tsx`, `src/components/AdminLayout.tsx`, `src/components/DeliveryForm.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
   - Dene: çift tık, `Esc`, klavye; açık penceredeyken başka yerden silme; sepetteki teslimat formu aynı kalır; `11.jpeg` ve `12.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [ ] **Görev 60: Ürünler sayfası, görme (site)** (57 ve 59'dan sonra)
+- [x] **Görev 60: Ürünler sayfası, görme (site)** (57 ve 59'dan sonra)
   - Üç kutu, arama, tablo, sayfalar; hepsi adresten açılır. Yükleniyor, üç boş durum ve hata.
   - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/StockBoxes.tsx`, `src/components/AdminLayout.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
   - Dene: 14 ürünle süz, ara, gez, yenile, geri git; `sayfa=99`, `stok=abc`; `10.jpeg` ile karşılaştır; Chromium ve Firefox.

@@ -15,6 +15,14 @@ export type Product = {
 /** One page of a product list. total and page_count are about the whole list. */
 export type ProductPage = { items: Product[]; total: number; page: number; page_count: number }
 
+/** A product as an admin sees it. */
+export type AdminProduct = Product & { stock: number }
+/** stock_counts is about the search, whatever the stock filter is. */
+export type AdminProductPage = Omit<ProductPage, 'items'> & {
+  items: AdminProduct[]
+  stock_counts: { all: number; in: number; out: number }
+}
+
 export type CartItem = {
   product_id: number
   name: string
@@ -140,6 +148,15 @@ export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStat
 /** Gives an order another status, and returns the order as it is then. For an admin. */
 export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
   request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })
+
+/** One page of the products whose name has search in it, only those in stock or sold out if asked. For an admin. */
+export function listAdminProducts(auth: Auth, { search, stock, page }: { search: string; stock?: 'in' | 'out'; page: number }) {
+  const query = new URLSearchParams()
+  if (search) query.set('q', search)
+  if (stock) query.set('stock', stock)
+  if (page > 1) query.set('page', String(page))
+  return request<AdminProductPage>('GET', query.size > 0 ? `/api/products?${query}` : '/api/products', { auth })
+}
 
 // Only an admin can change the categories.
 export const createCategory = (auth: Auth, name: string) => request<Category>('POST', '/api/categories', { auth, body: { name } })

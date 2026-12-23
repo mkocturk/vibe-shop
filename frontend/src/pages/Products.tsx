@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import kupa from '@/assets/kupa.webp'
 import tisort from '@/assets/tisort.webp'
@@ -10,6 +10,7 @@ import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { buttonVariants } from '@/components/ui/button'
 import { numberIn } from '@/lib/address'
 import { isNotFound, listCategories, listProducts, type ProductQuery } from '@/lib/api'
+import { useLastPage } from '@/lib/useLastPage'
 import { useLoad } from '@/lib/useLoad'
 import { cn } from '@/lib/utils'
 
@@ -30,7 +31,7 @@ function useProducts({ search, category, page }: ProductQuery) {
 }
 
 export function Products() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const navigate = useNavigate()
   const categories = useLoad(listCategories)
   const withProducts = categories.state === 'ready' ? categories.data.filter((category) => category.product_count > 0) : []
@@ -44,14 +45,8 @@ export function Products() {
   const products = useProducts({ search, category, page })
 
   const list = products.state === 'ready' ? products.data : products.state === 'loading' ? products.previous : undefined
-  const pastTheEnd = products.state === 'ready' && products.data.page_count > 0 && page > products.data.page_count
+  const pastTheEnd = useLastPage(products.state === 'ready' ? products.data : undefined, page)
   const loading = categories.state === 'loading' || (products.state !== 'failed' && !list) || pastTheEnd
-
-  useEffect(() => {
-    if (!pastTheEnd) return
-    const last = list!.page_count
-    setParams((params) => ({ ...Object.fromEntries(params), sayfa: String(last) }), { replace: true })
-  }, [pastTheEnd, list, setParams])
 
   /** The address with these changes. Everything but a new page starts from the first page. */
   function hrefWith(changes: Record<string, string | undefined>) {
