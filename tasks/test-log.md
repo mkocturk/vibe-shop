@@ -1231,3 +1231,15 @@ Ayrı Compose projesi, gerçek Keycloak: ürün 100 stokla okundu, müşteri 2 a
 
 ### V14 ara kontrol (API)
 Bütün Go testleri `-race` ile geçti, `api.http`'deki 68 isteğin 68'i beklenen kodu verdi.
+
+## 2026-12-24 · Görev 59: Kategoriler sayfası (site)
+
+**Vitest:** 175 test geçti; 18 yeni testin 17'si eski kodda başarısızdı (18'incisi müşterinin sayfayı bulamadığını korur). Lint ve build temiz.
+
+Ayrı Compose projesi, gerçek API ve Keycloak, Chromium ve Firefox:
+- Ekleme, ad değiştirme, silme. Çift tıklama tek kategori ekledi. `OYUNCAK` yazımı `Oyuncak` varken reddedildi, imleç kutuya döndü.
+- Dolu kategoride pencere nedenini söyledi. Pencere açıkken kategoriye ürün eklenince silinmedi ve yeni sayı yazdı; kategori başka yerden silinince `Bu kategori artık yok` çıktı.
+- Klavye: pencere `Vazgeç` seçili açıldı, `Esc` kapattı ve basılan düğmeye döndü.
+- Sepetteki teslimat formu aynı göründü, beş alanın hatası yine altında çıktı.
+
+Görünüm `11.jpeg` ve `12.jpeg` ile karşılaştırıldı. Pencerenin arkası, giriş penceresindeki gibi açık ve bulanıktır; tasarımda koyudur.

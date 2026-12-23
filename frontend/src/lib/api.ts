@@ -66,7 +66,7 @@ export function outOfStockName(error: unknown) {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** What to tell the customer when a request fails. The only place that knows the API's English texts. */
+/** What to tell the person when a request fails. The only place that knows the API's English texts. */
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
     const outOfStock = outOfStockName(error)
@@ -76,6 +76,8 @@ export function errorText(error: unknown) {
     if (error.message === 'product is not in the cart') return 'Bu ürün artık sepetinde değil'
     // Also what a second try finds when the answer to the first one was lost.
     if (error.message === 'cart is empty') return 'Az önce sipariş verdiysen Siparişlerim sayfasındadır'
+    if (error.message === 'a category with this name already exists') return 'Bu adda bir kategori zaten var'
+    if (error.message === 'category not found') return 'Bu kategori artık yok'
   }
   return 'Bir şeyler ters gitti, tekrar dene'
 }
@@ -96,7 +98,7 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new ApiError(response.status, (await response.text()).trim())
-  return response.json()
+  return response.status === 204 ? (undefined as T) : response.json() // 204 has no body
 }
 
 export type ProductQuery = { search: string; category?: number; page: number }
@@ -138,3 +140,10 @@ export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStat
 /** Gives an order another status, and returns the order as it is then. For an admin. */
 export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
   request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })
+
+// Only an admin can change the categories.
+export const createCategory = (auth: Auth, name: string) => request<Category>('POST', '/api/categories', { auth, body: { name } })
+export const renameCategory = (auth: Auth, id: number, name: string) =>
+  request<Category>('PUT', `/api/categories/${id}`, { auth, body: { name } })
+/** Fails with a 409 when the category still has products. */
+export const deleteCategory = (auth: Auth, id: number) => request<void>('DELETE', `/api/categories/${id}`, { auth })

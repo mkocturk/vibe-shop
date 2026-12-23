@@ -16,7 +16,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek.
 
-- [ ] **Görev 59: Kategoriler sayfası (site)**
+- [x] **Görev 59: Kategoriler sayfası (site)**
   - Menüde üç sayfa. Tablo, ekleme, ad değiştirme, silme penceresi; dolu kategoride pencere nedenini söyler. Aynı ad hatası alanın altında.
   - Dosyalar: `src/pages/AdminCategories.tsx`, `src/components/Field.tsx`, `src/components/DeleteDialog.tsx`, `src/components/AdminLayout.tsx`, `src/components/DeliveryForm.tsx`, `src/lib/api.ts`, `src/App.tsx`, testleri
   - Dene: çift tık, `Esc`, klavye; açık penceredeyken başka yerden silme; sepetteki teslimat formu aynı kalır; `11.jpeg` ve `12.jpeg` ile karşılaştır; Chromium ve Firefox.
