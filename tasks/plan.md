@@ -95,7 +95,7 @@ Sürüm bitince bu maddeler yukarıdaki başlıklara dağıtılır.
 **Sıra:** Sepetteki form API'den önce yapılır. Bugünkü `POST /api/orders` gövdeyi okumaz, bu yüzden form gövdeyi şimdiden gönderebilir; API gövdeyi zorunlu yapınca site hiç bozulmaz. İki görevin arasında yazılan adres saklanmaz, bu yüzden senin siten sürüm bitmeden güncellenmez.
 
 **API**
-- Durum ve iki tarih tek `UPDATE` ile, `CASE` ve `COALESCE` kullanarak yazılır: aynı anda gelen iki değişiklikte tarihler durumla çelişmez, aynı durumu yeniden yazmak kendiliğinden etkisizdir.
+- Durum ve iki tarih tek `UPDATE` ile yazılır, var olan tarih `COALESCE` ile korunur: aynı anda gelen iki değişiklikte tarihler durumla çelişmez, aynı durumu yeniden yazmak kendiliğinden etkisizdir.
 - `status` sütunu `NOT NULL DEFAULT 'received'`'dır; GORM sütunu eklerken eski siparişlere bunu yazar.
 - Teslimat, `orders`'ta boş olabilen beş sütundur ve kodda tek bir `*Delivery` alanıdır. GORM beşi de boşken alanı `nil` bırakır, yanıtta `null` olur.
 - Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.

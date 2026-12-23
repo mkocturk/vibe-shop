@@ -13,7 +13,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Hatalı istekte sepet ve stok değişmez; bilgiler başkasına görünmez, log'a düşmez.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `handlers/helpers.go`, testleri, `api.http`
   - Dene: curl ile her alan eksik, sınırda, sınırı aşmış; sitede ikinci siparişte form dolu gelir.
-- [ ] **Görev 51: sipariş durumu (API)** (50'den sonra)
+- [x] **Görev 51: sipariş durumu (API)** (50'den sonra)
   - Bütün sipariş yanıtlarında `status`, `shipped_at`, `delivered_at`; `PUT /api/admin/orders/{id}/status`.
   - Üç durum arasındaki dokuz geçişin hepsinde tarihler doğru; V12 tabloları `received` ile açılır.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `main.go`, `health_test.go`, `orders_test.go`, `api.http`

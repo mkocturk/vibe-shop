@@ -14,6 +14,23 @@ var (
 	ErrOrderNotFound = errors.New("order not found")
 )
 
+// StatusReceived is the status of a new order.
+const StatusReceived = "received"
+
+// statusTimes holds every status an order can have, and what setting it does to the two times.
+// A time that is already there is kept, so setting the same status again changes nothing.
+var statusTimes = map[string]string{
+	StatusReceived: "shipped_at = NULL, delivered_at = NULL",
+	"shipped":      "shipped_at = COALESCE(shipped_at, @now), delivered_at = NULL",
+	"delivered":    "delivered_at = COALESCE(delivered_at, @now)",
+}
+
+// IsStatus reports whether an order can have this status.
+func IsStatus(status string) bool {
+	_, ok := statusTimes[status]
+	return ok
+}
+
 // The most characters the texts of a Delivery can have.
 const (
 	MaxDeliveryNameLength = 100
@@ -41,6 +58,10 @@ type Order struct {
 
 	TotalText string `json:"total_text" gorm:"-"`
 
+	Status      string     `json:"status" gorm:"not null;default:received"` // the default is for orders from before V13
+	ShippedAt   *time.Time `json:"shipped_at"`                              // nil until it is shipped, and when that was skipped
+	DeliveredAt *time.Time `json:"delivered_at"`
+
 	Delivery *Delivery `json:"delivery" gorm:"embedded;embeddedPrefix:delivery_"` // nil for orders from before V13
 }
 
@@ -57,9 +78,12 @@ type orderItemRow struct {
 
 func (orderItemRow) TableName() string { return "order_items" }
 
+// now is the time as orders keep it, in whole seconds.
+func now() time.Time { return time.Now().UTC().Truncate(time.Second) }
+
 // CreateOrder turns the user's cart into an order and empties the cart. Either both happen or neither does.
 func CreateOrder(userID int, delivery Delivery) (Order, error) {
-	order := Order{UserID: userID, CreatedAt: time.Now().UTC().Truncate(time.Second), Delivery: &delivery}
+	order := Order{UserID: userID, CreatedAt: now(), Status: StatusReceived, Delivery: &delivery}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// The lock makes a second order by the same user wait, and then find the cart empty.
 		if err := tx.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Error; err != nil {
@@ -168,6 +192,17 @@ func OrderByID(id int) (Order, error) {
 	return orders[0], nil
 }
 
+// SetOrderStatus gives the order another status, see IsStatus, and returns the order or ErrOrderNotFound.
+// The status and its times change in one statement, so two changes at the same time never leave them different.
+func SetOrderStatus(id int, status string) (Order, error) {
+	err := db.Exec("UPDATE orders SET status = @status, "+statusTimes[status]+" WHERE id = @id",
+		map[string]any{"status": status, "now": now(), "id": id}).Error
+	if err != nil {
+		return Order{}, err
+	}
+	return OrderByID(id)
+}
+
 // OrdersOf returns the user's orders, newest first. Without orders the list is empty, not nil.
 func OrdersOf(userID int) ([]Order, error) {
 	orders := []Order{}
@@ -200,6 +235,11 @@ func fillItems(orders []Order) error {
 	for i := range orders {
 		order := &orders[i]
 		order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
+		for _, at := range []*time.Time{order.ShippedAt, order.DeliveredAt} {
+			if at != nil {
+				*at = at.UTC()
+			}
+		}
 		order.Items = items[order.ID]
 		order.Total = fillAmounts(order.Items)
 		order.TotalText = formatTL(order.Total)

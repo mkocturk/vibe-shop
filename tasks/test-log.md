@@ -1118,3 +1118,22 @@ Ayrı Compose projesi, gerçek Keycloak:
 | Başka müşterinin siparişi | `404` |
 
 Sitede (Chromium ve Firefox) ikinci siparişte form ilk siparişin bilgileriyle doldu. Log'larda ad, telefon, adres ve token yok.
+
+## 2026-12-23 · Görev 51: sipariş durumu (API)
+
+**Go testleri, `-race`:** hepsi geçti; 3 yeni test ve değişen V12 açılış testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+Testlerde üç durum arasındaki dokuz geçiş, kargo adımı atlanmışken de denendi. V12 tablolarındaki sipariş `received` ile açıldı ve kargoya verilebildi.
+
+Ayrı Compose projesi, gerçek Keycloak, sırayla:
+
+| Yazılan | Kargo tarihi | Teslim tarihi |
+|---|---|---|
+| `shipped` | konur | boş |
+| yeniden `shipped` | aynı kalır | boş |
+| `delivered` | aynı kalır | konur |
+| `shipped` | aynı kalır | silinir |
+| `received` | silinir | boş |
+| `delivered` (atlayarak) | boş | konur |
+
+`paid` `400`, müşteri `403`, token'sız `401`, olmayan sipariş `404`. Müşteri kendi siparişinde son durumu gördü. Log'larda teslimat bilgisi ve token yok.

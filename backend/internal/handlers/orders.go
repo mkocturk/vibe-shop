@@ -69,3 +69,23 @@ func GetOrder(w http.ResponseWriter, r *http.Request, user store.User) {
 	}
 	respond(w, http.StatusOK, order, err)
 }
+
+// SetOrderStatus gives the order whose id is in the URL another status. Any status may follow any other.
+func SetOrderStatus(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if !store.IsStatus(body.Status) {
+		http.Error(w, "status must be received, shipped or delivered", http.StatusBadRequest)
+		return
+	}
+	order, err := store.SetOrderStatus(id, body.Status)
+	respond(w, http.StatusOK, order, err)
+}

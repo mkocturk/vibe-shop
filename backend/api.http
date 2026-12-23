@@ -196,6 +196,48 @@ Authorization: Bearer {{user}}
 GET {{host}}/api/orders/{{order}}
 Authorization: Bearer {{user}}
 
+### Siparişi kargoya ver → 200, kargo tarihi konur
+PUT {{host}}/api/admin/orders/{{order}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "shipped"}
+
+### Siparişi teslim edildi yap → 200
+PUT {{host}}/api/admin/orders/{{order}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "delivered"}
+
+### Durumu geri al → 200, iki tarih de silinir
+PUT {{host}}/api/admin/orders/{{order}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "received"}
+
+### Hata: olmayan durum → 400
+PUT {{host}}/api/admin/orders/{{order}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "paid"}
+
+### Hata: müşteri durum değiştiremez → 403
+PUT {{host}}/api/admin/orders/{{order}}/status
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"status": "shipped"}
+
+### Hata: olmayan siparişin durumu → 404
+PUT {{host}}/api/admin/orders/999999/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "shipped"}
+
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}

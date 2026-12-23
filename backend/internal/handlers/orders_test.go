@@ -92,7 +92,7 @@ func TestOrderPOSTReturnsOrderAndEmptiesCart(t *testing.T) {
 	want := fmt.Sprintf(`{"id":%d,"created_at":"%s","items":[`+
 		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"},`+
 		`{"product_id":3,"name":"Defter","price":4500,"price_text":"45,00 TL","quantity":1,"subtotal":4500,"subtotal_text":"45,00 TL"}`+
-		`],"total":22480,"total_text":"224,80 TL","delivery":%s}`+"\n", order.ID, order.CreatedAt, deliveryJSON)
+		`],"total":22480,"total_text":"224,80 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":%s}`+"\n", order.ID, order.CreatedAt, deliveryJSON)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -569,8 +569,141 @@ func TestOpenKeepsOrdersFromV12(t *testing.T) {
 	rec := sendAs(tokenFor("old-customer"), http.MethodGet, "/api/orders", "")
 	want := `[{"id":1,"created_at":"2026-12-01T10:00:00Z","items":[` +
 		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":1,"subtotal":8990,"subtotal_text":"89,90 TL"}` +
-		`],"total":8990,"total_text":"89,90 TL","delivery":null}]` + "\n"
+		`],"total":8990,"total_text":"89,90 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":null}]` + "\n"
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("orders = %d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, want)
+	}
+	if rec := putStatus("1", `{"status": "shipped"}`); rec.Code != http.StatusOK {
+		t.Errorf("ship an old order: %d %q, want %d", rec.Code, rec.Body, http.StatusOK)
+	}
+}
+
+// putStatus, as the admin, sends PUT /api/admin/orders/{id}/status and returns the response.
+func putStatus(id, body string) *httptest.ResponseRecorder {
+	return sendAs(adminToken(), http.MethodPut, "/api/admin/orders/"+id+"/status", body)
+}
+
+func TestStatusPUTSetsTheTimes(t *testing.T) {
+	const shipped, delivered = "2026-12-02T09:00:00Z", "2026-12-03T09:00:00Z"
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	order := orderCart(t, id)
+	number := fmt.Sprint(order.ID)
+
+	// The times are written as they are in SQL and JSON; "now" is the time of the request.
+	for _, tt := range []struct{ from, shippedAt, deliveredAt, to, wantShipped, wantDelivered string }{
+		{"received", "", "", "received", "", ""},
+		{"received", "", "", "shipped", "now", ""},
+		{"received", "", "", "delivered", "", "now"},
+		{"shipped", shipped, "", "received", "", ""},
+		{"shipped", shipped, "", "shipped", shipped, ""},
+		{"shipped", shipped, "", "delivered", shipped, "now"},
+		{"delivered", shipped, delivered, "received", "", ""},
+		{"delivered", shipped, delivered, "shipped", shipped, ""},
+		{"delivered", shipped, delivered, "delivered", shipped, delivered},
+		// Shipping was skipped.
+		{"delivered", "", delivered, "received", "", ""},
+		{"delivered", "", delivered, "shipped", "now", ""},
+		{"delivered", "", delivered, "delivered", "", delivered},
+	} {
+		what := fmt.Sprintf("%s (%s, %s) to %s", tt.from, tt.shippedAt, tt.deliveredAt, tt.to)
+		execSQL(t, fmt.Sprintf("UPDATE orders SET status = '%s', shipped_at = NULLIF('%s', '')::timestamptz, delivered_at = NULLIF('%s', '')::timestamptz WHERE id = %s",
+			tt.from, tt.shippedAt, tt.deliveredAt, number))
+
+		rec := putStatus(number, `{"status": "`+tt.to+`"}`)
+		var got struct {
+			Status      string  `json:"status"`
+			ShippedAt   *string `json:"shipped_at"`
+			DeliveredAt *string `json:"delivered_at"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %q", what, rec.Code, rec.Body)
+		}
+		if got.Status != tt.to {
+			t.Errorf("%s: status = %q", what, got.Status)
+		}
+		checkTime(t, what+": shipped_at", got.ShippedAt, tt.wantShipped)
+		checkTime(t, what+": delivered_at", got.DeliveredAt, tt.wantDelivered)
+
+		// The customer sees the same, and nothing else has changed.
+		var seen store.Order
+		body := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body
+		if err := json.Unmarshal(body.Bytes(), &seen); err != nil || seen.Status != tt.to {
+			t.Errorf("%s: the customer sees %q", what, body)
+		}
+		if seen.Total != order.Total || !seen.CreatedAt.Equal(order.CreatedAt) || *seen.Delivery != *order.Delivery || len(seen.Items) != 1 {
+			t.Errorf("%s: order = %+v, want %+v with only another status", what, seen, order)
+		}
+	}
+	if got := stockOf(t, 2); got != "99" {
+		t.Errorf("stock = %s, want 99", got)
+	}
+}
+
+// checkTime compares a time in JSON with want: "" for null, "now", or the time itself.
+func checkTime(t *testing.T, what string, got *string, want string) {
+	t.Helper()
+	text := ""
+	if got != nil {
+		text = *got
+	}
+	if want == "now" {
+		at, err := time.Parse("2006-01-02T15:04:05Z", text)
+		if err != nil || len(text) != len("2006-01-02T15:04:05Z") || time.Since(at).Abs() > time.Minute {
+			t.Errorf("%s = %q, want the current UTC time in whole seconds", what, text)
+		}
+	} else if text != want {
+		t.Errorf("%s = %q, want %q", what, text, want)
+	}
+}
+
+func TestStatusPUTChangesOnlyThatOrder(t *testing.T) {
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	first := orderCart(t, id)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	second := orderCart(t, id)
+	before := getOrder(second.ID).Body.String()
+
+	if rec := putStatus(fmt.Sprint(first.ID), `{"status": "delivered"}`); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
+	}
+	if got := getOrder(second.ID).Body.String(); got != before {
+		t.Errorf("the other order = %q, want %q", got, before)
+	}
+}
+
+func TestStatusPUTErrors(t *testing.T) {
+	const wrong = "status must be received, shipped or delivered"
+	id := newUser(t)
+	addItem(id, `{"product_id": 2, "quantity": 1}`)
+	number := fmt.Sprint(orderCart(t, id).ID)
+	before := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body.String()
+
+	for _, tt := range []struct {
+		id, body string
+		want     int
+		message  string
+	}{
+		{number, "", http.StatusBadRequest, "invalid or too large JSON body"},
+		{number, `{"status": 2}`, http.StatusBadRequest, "invalid or too large JSON body"},
+		{number, `{}`, http.StatusBadRequest, wrong},
+		{number, `{"status": null}`, http.StatusBadRequest, wrong},
+		{number, `{"status": ""}`, http.StatusBadRequest, wrong},
+		{number, `{"status": "Shipped"}`, http.StatusBadRequest, wrong},
+		{number, `{"status": "paid"}`, http.StatusBadRequest, wrong},
+		{"abc", `{"status": "shipped"}`, http.StatusBadRequest, "invalid id in URL"},
+		{"999999", `{"status": "shipped"}`, http.StatusNotFound, "order not found"},
+		{"0", `{"status": "shipped"}`, http.StatusNotFound, "order not found"},
+	} {
+		checkError(t, tt.id+" "+tt.body, putStatus(tt.id, tt.body), tt.want, tt.message)
+	}
+	path := "/api/admin/orders/" + number + "/status"
+	checkError(t, "the customer", sendAsUser(id, http.MethodPut, path, `{"status": "shipped"}`), http.StatusForbidden, "only an admin can do this")
+	if rec := sendAs("", http.MethodPut, path, `{"status": "shipped"}`); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a token: status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if got := sendAsUser(id, http.MethodGet, "/api/orders/"+number, "").Body.String(); got != before {
+		t.Errorf("order = %q, want %q", got, before)
 	}
 }
