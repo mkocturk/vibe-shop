@@ -80,7 +80,7 @@ func TestAdminCanShop(t *testing.T) {
 	if rec := sendAs(adminToken(), http.MethodPost, "/api/cart/items", `{"product_id": 2, "quantity": 1}`); rec.Code != http.StatusOK {
 		t.Fatalf("add: status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	if rec := sendAs(adminToken(), http.MethodPost, "/api/orders", ""); rec.Code != http.StatusCreated {
+	if rec := sendAs(adminToken(), http.MethodPost, "/api/orders", orderBody); rec.Code != http.StatusCreated {
 		t.Errorf("order: status = %d, want %d, body %q", rec.Code, http.StatusCreated, rec.Body)
 	}
 }

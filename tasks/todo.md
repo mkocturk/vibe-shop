@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her göre
   - Hata alınca ve sepet yeniden okununca yazılanlar kalır.
   - Dosyalar: `src/lib/delivery.ts`, `src/components/DeliveryForm.tsx`, `src/pages/CartPage.tsx`, `src/lib/api.ts`, `src/lib/cart.tsx`, testleri, `e2e/shop.spec.ts` (form doldurulur)
   - Dene: boş ve yanlış alanlar, stok hatası, adet değiştirip hemen `Siparişi ver`; `9.jpeg` ile karşılaştır; Chromium ve Firefox.
-- [ ] **Görev 50: teslimat bilgisi (API)** (49'dan sonra)
+- [x] **Görev 50: teslimat bilgisi (API)** (49'dan sonra)
   - `POST /api/orders` `delivery` ister, saklar; bütün sipariş yanıtlarında döner. Eski siparişte `null`.
   - Hatalı istekte sepet ve stok değişmez; bilgiler başkasına görünmez, log'a düşmez.
   - Dosyalar: `store/orders.go`, `handlers/orders.go`, `handlers/helpers.go`, testleri, `api.http`

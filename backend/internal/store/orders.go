@@ -14,7 +14,23 @@ var (
 	ErrOrderNotFound = errors.New("order not found")
 )
 
-// Order is one row of the orders table. Only the id, the user and the time are stored; the amounts are filled in from its items.
+// The most characters the texts of a Delivery can have.
+const (
+	MaxDeliveryNameLength = 100
+	MaxPlaceLength        = 50 // for the city and the district
+	MaxAddressLength      = 300
+)
+
+// Delivery says who gets an order, and where.
+type Delivery struct {
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	City     string `json:"city"`
+	District string `json:"district"`
+	Address  string `json:"address"`
+}
+
+// Order is one row of the orders table. The amounts are not stored; they are filled in from its items.
 type Order struct {
 	ID        int        `json:"id" gorm:"primaryKey"`
 	UserID    int        `json:"-" gorm:"not null;index"`
@@ -24,6 +40,8 @@ type Order struct {
 	Total     int        `json:"total" gorm:"-"`
 
 	TotalText string `json:"total_text" gorm:"-"`
+
+	Delivery *Delivery `json:"delivery" gorm:"embedded;embeddedPrefix:delivery_"` // nil for orders from before V13
 }
 
 // orderItemRow is one row of the order_items table. Name and price are copies, and there is
@@ -40,8 +58,8 @@ type orderItemRow struct {
 func (orderItemRow) TableName() string { return "order_items" }
 
 // CreateOrder turns the user's cart into an order and empties the cart. Either both happen or neither does.
-func CreateOrder(userID int) (Order, error) {
-	order := Order{UserID: userID, CreatedAt: time.Now().UTC().Truncate(time.Second)}
+func CreateOrder(userID int, delivery Delivery) (Order, error) {
+	order := Order{UserID: userID, CreatedAt: time.Now().UTC().Truncate(time.Second), Delivery: &delivery}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// The lock makes a second order by the same user wait, and then find the cart empty.
 		if err := tx.Exec("SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Error; err != nil {

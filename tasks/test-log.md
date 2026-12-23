@@ -1102,3 +1102,19 @@ Ayrı Compose projesi, Chromium ve Firefox:
 - Son siparişten dolma, API yanıtına `delivery` eklenerek denendi; gerçeği Görev 50'de.
 
 Görünüm `9.jpeg` ile karşılaştırıldı. Adet alanında görselden farklı olarak sitenin `-` ve `+` düğmeleri durur.
+
+## 2026-12-23 · Görev 50: teslimat bilgisi (API)
+
+**Go testleri, `-race`:** hepsi geçti; 4 yeni test ve gövdesi değişen sipariş testi kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz. `npm run e2e` geçti.
+
+Testlerde: her alan eksik, boş, sınırda ve sınırı aşmış; hatalı istekte sepet ve stok aynı; veritabanı hatasında bile log'da teslimat bilgisi yok; V12 tablolarındaki sipariş `"delivery": null` ile açılıyor.
+
+Ayrı Compose projesi, gerçek Keycloak:
+
+| İstek | Yanıt |
+|---|---|
+| Gövdesiz sipariş; eksik ya da sınırı aşan alan | `400`, mesajda alanın adı |
+| 100, 50, 50 ve 300 karakterlik alanlar | `201` |
+| Başka müşterinin siparişi | `404` |
+
+Sitede (Chromium ve Firefox) ikinci siparişte form ilk siparişin bilgileriyle doldu. Log'larda ad, telefon, adres ve token yok.

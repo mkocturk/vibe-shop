@@ -2,14 +2,53 @@ package handlers
 
 import (
 	"net/http"
+	"regexp"
+	"strings"
 
 	"vibe-shop/internal/store"
 )
 
-// CreateOrder turns the user's cart into an order and empties the cart.
+// CreateOrder turns the user's cart into an order for the delivery in the body, and empties the cart.
 func CreateOrder(w http.ResponseWriter, r *http.Request, user store.User) {
-	order, err := store.CreateOrder(user.ID)
+	delivery, ok := readDelivery(w, r)
+	if !ok {
+		return
+	}
+	order, err := store.CreateOrder(user.ID, delivery)
 	respond(w, http.StatusCreated, order, err)
+}
+
+var phonePattern = regexp.MustCompile(`^\+?[0-9]{10,15}$`)
+
+// readDelivery reads the delivery details from the body. It writes a 400 response and returns false when they are invalid.
+func readDelivery(w http.ResponseWriter, r *http.Request) (delivery store.Delivery, ok bool) {
+	var body struct {
+		Delivery store.Delivery `json:"delivery"`
+	}
+	if !readJSON(w, r, &body) {
+		return delivery, false
+	}
+	delivery = body.Delivery
+	for _, field := range []struct {
+		name      string
+		text      *string
+		maxLength int
+	}{
+		{"name", &delivery.Name, store.MaxDeliveryNameLength},
+		{"city", &delivery.City, store.MaxPlaceLength},
+		{"district", &delivery.District, store.MaxPlaceLength},
+		{"address", &delivery.Address, store.MaxAddressLength},
+	} {
+		if *field.text, ok = checkText(w, field.name, *field.text, field.maxLength); !ok {
+			return delivery, false
+		}
+	}
+	delivery.Phone = strings.Join(strings.Fields(delivery.Phone), "")
+	if !phonePattern.MatchString(delivery.Phone) {
+		http.Error(w, "phone must be 10 to 15 digits, with an optional + in front", http.StatusBadRequest)
+		return delivery, false
+	}
+	return delivery, true
 }
 
 // ListOrders returns the user's own orders, newest first. An admin too sees only their own here.

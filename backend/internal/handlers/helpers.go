@@ -48,15 +48,15 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// checkName returns the name without the spaces around it.
-func checkName(w http.ResponseWriter, name string, maxLength int) (string, bool) {
-	name = strings.TrimSpace(name)
+// checkText returns the text of the named field without the spaces around it.
+func checkText(w http.ResponseWriter, field, text string, maxLength int) (string, bool) {
+	text = strings.TrimSpace(text)
 	// PostgreSQL cannot store a zero byte in text.
-	if name == "" || utf8.RuneCountInString(name) > maxLength || strings.Contains(name, "\x00") {
-		http.Error(w, fmt.Sprintf("name must be between 1 and %d characters, without \\u0000", maxLength), http.StatusBadRequest)
+	if text == "" || utf8.RuneCountInString(text) > maxLength || strings.Contains(text, "\x00") {
+		http.Error(w, fmt.Sprintf("%s must be between 1 and %d characters, without \\u0000", field, maxLength), http.StatusBadRequest)
 		return "", false
 	}
-	return name, true
+	return text, true
 }
 
 // respond writes body as JSON, or the error response that matches err.

@@ -2,7 +2,7 @@
 # Önce sunucuyu aç: docker compose up --build (ayrıntılar README.md'de)
 # Müşteri hesabını tarayıcıda aç: http://localhost:3000 → Giriş yap → Hesap oluştur
 # "Giriş yap" yanıtındaki access_token'ı aşağıdaki user'a, "Yönetici girişi" yanıtındakini admin'e,
-# "Sipariş ver" yanıtındaki id'yi order'a, "Kategori ekle" yanıtındakini category'ye yaz. Token 1 saat geçerlidir.
+# "Sipariş ver, teslimat bilgileriyle" yanıtındaki id'yi order'a, "Kategori ekle" yanıtındakini category'ye yaz. Token 1 saat geçerlidir.
 
 @host = http://localhost:8080
 @login = http://localhost:8081/auth/realms/vibe-shop/protocol/openid-connect/token
@@ -174,9 +174,19 @@ Authorization: Bearer {{user}}
 GET {{host}}/api/cart
 Authorization: Bearer {{user}}
 
-### Sipariş ver → 201, sepet boşalır
+### Hata: ilçesi olmayan sipariş → 400, sepet değişmez
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"delivery": {"name": "Ayşe Yılmaz", "phone": "0555 000 00 00", "city": "İstanbul", "address": "Örnek Sokak No: 1 Daire: 2"}}
+
+### Sipariş ver, teslimat bilgileriyle → 201, sepet boşalır
+POST {{host}}/api/orders
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"delivery": {"name": "Ayşe Yılmaz", "phone": "0555 000 00 00", "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"}}
 
 ### Siparişlerim, en yenisi üstte → 200
 GET {{host}}/api/orders
@@ -189,6 +199,9 @@ Authorization: Bearer {{user}}
 ### Hata: boş sepetle sipariş → 400
 POST {{host}}/api/orders
 Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"delivery": {"name": "Ayşe Yılmaz", "phone": "0555 000 00 00", "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"}}
 
 ### Hata: ürün listesine bozuk token → 401
 GET {{host}}/api/products
