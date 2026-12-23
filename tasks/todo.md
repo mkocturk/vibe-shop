@@ -3,7 +3,7 @@
 ## V13 · Sipariş durumu ve teslimat
 Kurallar `SPEC.md`'nin V13 bölümünde, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 49: sepette teslimat formu (site)**
+- [x] **Görev 49: sepette teslimat formu (site)**
   - Beş alan, alanların altında Türkçe hatalar, ilk hatalı alana gitme. Form son siparişten dolar, müşterinin yazdığını silmez. Bilgiler `POST /api/orders` ile gönderilir.
   - Hata alınca ve sepet yeniden okununca yazılanlar kalır.
   - Dosyalar: `src/lib/delivery.ts`, `src/components/DeliveryForm.tsx`, `src/pages/CartPage.tsx`, `src/lib/api.ts`, `src/lib/cart.tsx`, testleri, `e2e/shop.spec.ts` (form doldurulur)

@@ -38,7 +38,15 @@ test('a new customer shops from the first visit to logging out', async ({ page }
     await expect(shirt.getByText('399,98 TL')).toBeVisible()
   })
 
-  await test.step('orders them', async () => {
+  await test.step('fills in the delivery details and orders them', async () => {
+    await page.getByRole('button', { name: 'Siparişi ver' }).click()
+    await expect(page.getByRole('textbox', { name: 'Ad soyad' })).toBeFocused()
+    await expect(page.getByText('Ad soyadı yaz')).toBeVisible()
+    await page.getByRole('textbox', { name: 'Ad soyad' }).fill('Ayşe Yılmaz')
+    await page.getByRole('textbox', { name: 'Telefon' }).fill('0555 000 00 00')
+    await page.getByRole('textbox', { name: 'İl', exact: true }).fill('İstanbul')
+    await page.getByRole('textbox', { name: 'İlçe' }).fill('Kadıköy')
+    await page.getByRole('textbox', { name: 'Açık adres' }).fill('Örnek Sokak No: 1 Daire: 2')
     await page.getByRole('button', { name: 'Siparişi ver' }).click()
     await expect(page).toHaveURL('/siparisler')
     await expect(page.getByRole('region', { name: 'Sipariş #1' })).toContainText('2 adet')

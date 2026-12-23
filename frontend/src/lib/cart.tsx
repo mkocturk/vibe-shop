@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { addCartItem, createOrder, getCart, removeCartItem, setCartItemQuantity, type Cart } from '@/lib/api'
+import { addCartItem, createOrder, getCart, removeCartItem, setCartItemQuantity, type Cart, type Delivery } from '@/lib/api'
 import type { Auth } from '@/lib/auth'
 import { useAuth } from '@/lib/useAuth'
 import { CartContext } from '@/lib/useCart'
@@ -48,7 +48,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setQuantity: (productId: number, quantity: number) =>
         run((auth) => setCartItemQuantity(auth, productId, quantity)),
       removeItem: (productId: number) => run((auth) => removeCartItem(auth, productId)),
-      order: () => run((auth) => createOrder(auth).then(() => emptyCart)),
+      order: (delivery: Delivery) => run((auth) => createOrder(auth, delivery).then(() => emptyCart)),
     }),
     [cart, failed, reload, run],
   )

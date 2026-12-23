@@ -1088,3 +1088,17 @@ Ayrı Compose projesi, 29 ürün, Chromium ve Firefox:
 
 ### V12 son kontrol
 Temiz kopyada (`git clone`): Go testleri `-race` ile, `gofmt`, `go vet`, build; `npm ci`, 105 Vitest testi, lint, build: hepsi temiz. V11 sürümünde sipariş ve sepet oluşturulup yeni sürüme geçildi: veriler aynı, eski Tişört `TISORT` ile bulundu. `api.http`'deki 51 isteğin 51'i beklenen kodu verdi, README'deki arama komutları çalıştı, log'larda token ve parola yok.
+
+## 2026-12-23 · Görev 49: sepette teslimat formu (site)
+
+**Vitest:** 129 test geçti, 24'ü yeni. Form gerektiren 12 sepet testi ve `delivery.test.ts` kod yazılmadan önce çalıştırıldı, başarısızdı. Lint ve build temiz. `npm run e2e` geçti (42 saniye); alışveriş artık formu doldurur.
+
+Ayrı Compose projesi, Chromium ve Firefox:
+
+- Boş formda `Siparişi ver`: beş alanın beşinde hata, odak ilk alanda, istek yok. Yanlış telefonda odak telefonda. Düzeltilen alanın hatası hemen kalkar.
+- Adet değiştirip hemen `Siparişi ver`: sipariş gitmedi, yeni adet göründü.
+- Stok hatasından (`409`, yanıt taklit edildi) sonra yazılanlar durdu, ardından sipariş verildi.
+- Gönderilen telefon boşluksuz (`05550000000`). Tarayıcıda ve log'larda teslimat bilgisi yok.
+- Son siparişten dolma, API yanıtına `delivery` eklenerek denendi; gerçeği Görev 50'de.
+
+Görünüm `9.jpeg` ile karşılaştırıldı. Adet alanında görselden farklı olarak sitenin `-` ve `+` düğmeleri durur.

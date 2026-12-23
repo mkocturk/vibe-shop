@@ -27,7 +27,11 @@ export type CartItem = {
 
 export type Cart = { items: CartItem[]; total: number; total_text: string }
 
-export type Order = Cart & { id: number; created_at: string }
+/** Who gets an order, and where. */
+export type Delivery = { name: string; phone: string; city: string; district: string; address: string }
+
+/** delivery is null for the orders from before V13. */
+export type Order = Cart & { id: number; created_at: string; delivery: Delivery | null }
 
 /** How many products these are together: two shirts and a mug are 3. */
 export const countOf = (items: CartItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
@@ -106,6 +110,6 @@ export const removeCartItem = (auth: Auth, productId: number) =>
   request<Cart>('DELETE', `/api/cart/items/${productId}`, { auth })
 
 /** Turns the cart into an order. The cart is empty afterwards. */
-export const createOrder = (auth: Auth) => request<Order>('POST', '/api/orders', { auth })
+export const createOrder = (auth: Auth, delivery: Delivery) => request<Order>('POST', '/api/orders', { auth, body: { delivery } })
 /** The orders of who is logged in, newest first. */
 export const listOrders = (auth: Auth) => request<Order[]>('GET', '/api/orders', { auth })
