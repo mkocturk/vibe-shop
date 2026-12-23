@@ -32,19 +32,19 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Onay penceresi, açık formun kapanması, artık olmayan ürün, sayfadaki son ürün.
   - Dosyalar: `src/pages/AdminProducts.tsx`, `src/components/DeleteDialog.tsx`, testleri
   - Dene: müşterinin sepetindeki ürünü sil, sepete ve eski siparişe bak; 13. ürünü ikinci sayfadan sil.
-- [ ] **Görev 63: uçtan uca test ve belgeler** (62'den sonra)
+- [x] **Görev 63: uçtan uca test ve belgeler** (62'den sonra)
   - `e2e/shop.spec.ts`: yönetici kategori ve ürün ekler, müşteri satın alır, yönetici stoku değiştirir ve ürünü siler.
   - `SPEC.md`: V14 bölümü üstteki bölümlere işlenir; "Ne zaman biter" listesi aşağıdadır. `README.md`, `plan.md`, gerekirse `CLAUDE.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:** aşağıdaki listenin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
 
-- [ ] Uçtan uca test kategori ve ürün eklemeyi, satın almayı, stok değiştirmeyi ve silmeyi baştan sona dener.
-- [ ] Düzenleme açıkken sipariş verilince stok bozulmaz: API testinde aynı anda, tarayıcıda elle.
-- [ ] Müşteri ve token'sız istek hiçbir yanıtta stok adedi ya da `stock_counts` görmez.
-- [ ] V13 veritabanı sıfırlamadan açılır, veriler aynı kalır.
-- [ ] `api.http`'deki eski istekler aynı yanıtı verir, yenileri eklenir.
-- [ ] `SPEC.md`'deki V14 metinlerinin ve hata durumlarının her biri Vitest ile denenir.
+- [x] Uçtan uca test kategori ve ürün eklemeyi, satın almayı, stok değiştirmeyi ve silmeyi baştan sona dener.
+- [x] Düzenleme açıkken sipariş verilince stok bozulmaz: API testinde aynı anda, tarayıcıda elle.
+- [x] Müşteri ve token'sız istek hiçbir yanıtta stok adedi ya da `stock_counts` görmez.
+- [x] V13 veritabanı sıfırlamadan açılır, veriler aynı kalır.
+- [x] `api.http`'deki eski istekler aynı yanıtı verir, yenileri eklenir.
+- [x] `SPEC.md`'deki V14 metinlerinin ve hata durumlarının her biri Vitest ile denenir.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

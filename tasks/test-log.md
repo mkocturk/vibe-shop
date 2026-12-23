@@ -1271,3 +1271,11 @@ Ayrı Compose projesi, Chromium ve Firefox:
 **Vitest:** 237 test geçti; 5 yeni test kod yazılmadan başarısızdı. Lint ve build temiz.
 
 Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonuncusu silindi. Birinci sayfa açıldı, ürünün açık formu kapandı, müşterinin sepetinden çıktı, eski siparişinde kaldı. Başka yerden silinen üründe `Bu ürün artık yok` yazdı. İstek kesilince pencere açık kaldı, ikinci deneme sildi. 1280 pikselde sayfa yana kaymadı.
+
+## 2026-12-24 · Görev 63 ve V14 son kontrol
+
+- **Uçtan uca test** yeni adımlarla art arda 3 kez geçti (41-46 sn). Yönetici kategori ve ürün ekler, müşteri satın alır, formu açık kalan yönetici stok uyarısını görüp stoku değiştirir, sonra ürünü siler; müşterinin siparişi kalır.
+- **Temiz kopya:** `npm ci`, lint, build, 237 Vitest testi; `gofmt`, `go vet`, build ve bütün Go testleri `-race` ile geçti.
+- **V13'ten yükseltme:** temiz kopya V13 koduyla açıldı, ürün, sepet ve sipariş eklendi, aynı veriyle V14'e geçildi. Ürünler, kategoriler, sepet ve siparişler aynı kaldı.
+- **`api.http`:** 68 isteğin 68'i beklenen kodu verdi.
+- **Gizlilik:** müşterinin ve token'sız isteğin yanıtında stok adedi ve `stock_counts` yok. API log'unda token, parola ve teslimat bilgisi yok.
