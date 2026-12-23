@@ -85,6 +85,7 @@ func CreateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 }
 
 // UpdateProduct replaces the name, price and stock of the product whose id is in the URL, and its category when the body has one.
+// With an expected_stock in the body, it changes nothing unless that is the stock at this moment.
 func UpdateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	id, ok := readPathID(w, r, "id")
 	if !ok {
@@ -94,7 +95,7 @@ func UpdateProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 	if !ok {
 		return
 	}
-	product, err := store.UpdateProduct(id, input.name, input.price, input.stock, input.category)
+	product, err := store.UpdateProduct(id, input.name, input.price, input.stock, input.category, input.expectedStock)
 	respond(w, http.StatusOK, product.WithStock(), err)
 }
 
@@ -112,9 +113,10 @@ func DeleteProduct(w http.ResponseWriter, r *http.Request, _ store.User) {
 }
 
 type productInput struct {
-	name         string
-	price, stock int
-	category     store.CategoryChange
+	name          string
+	price, stock  int
+	category      store.CategoryChange
+	expectedStock *int // nil when missing; only UpdateProduct uses it
 }
 
 // readProduct reads a product from the body. It writes a 400 response and returns false when it is invalid.
@@ -124,6 +126,8 @@ func readProduct(w http.ResponseWriter, r *http.Request) (input productInput, ok
 		Price      int             `json:"price"`
 		Stock      *int            `json:"stock"`       // a pointer, so that a missing stock is not read as 0
 		CategoryID json.RawMessage `json:"category_id"` // empty when missing, which is not the same as null
+
+		ExpectedStock *int `json:"expected_stock"`
 	}
 	if !readJSON(w, r, &body) {
 		return input, false
@@ -139,7 +143,11 @@ func readProduct(w http.ResponseWriter, r *http.Request) (input productInput, ok
 		http.Error(w, "stock must be between 0 and 1000000", http.StatusBadRequest)
 		return input, false
 	}
-	input.price, input.stock = body.Price, *body.Stock
+	if body.ExpectedStock != nil && (*body.ExpectedStock < 0 || *body.ExpectedStock > store.MaxStock) {
+		http.Error(w, "expected_stock must be between 0 and 1000000", http.StatusBadRequest)
+		return input, false
+	}
+	input.price, input.stock, input.expectedStock = body.Price, *body.Stock, body.ExpectedStock
 	if body.CategoryID != nil {
 		input.category.Set = true
 		if json.Unmarshal(body.CategoryID, &input.category.ID) != nil {

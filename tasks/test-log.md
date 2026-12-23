@@ -1220,3 +1220,14 @@ Ayrı Compose projesi, gerçek Keycloak. Önce V13 imajıyla açılıp sipariş,
 | Son sayfa (834) | 3,7 ms | 5,4 ms |
 | `stock=in`, son sayfa (667) | 3,8 ms | 4,5 ms |
 | `stock=out` ve arama | 15,6 ms | 19,6 ms |
+
+## 2026-12-24 · Görev 58: stok bu arada değiştiyse kaydetmeme (API)
+
+**Go testleri, `-race`:** hepsi geçti; 3 yeni test kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+Aynı anda 20 sipariş (60 adet) ve 100 kayıt gönderen test, kontrol yokken stoku 1000'den 940'a değil 997'ye indirdi: 57 satış kayboldu. Kontrolle her seferinde 940.
+
+Ayrı Compose projesi, gerçek Keycloak: ürün 100 stokla okundu, müşteri 2 adet aldı, `expected_stock` 100 ile kayıt `409` aldı ve ürün aynı kaldı; 98 ile kaydedildi. Alan olmadan bugünkü gibi çalıştı. Müşteri `403`.
+
+### V14 ara kontrol (API)
+Bütün Go testleri `-race` ile geçti, `api.http`'deki 68 isteğin 68'i beklenen kodu verdi.

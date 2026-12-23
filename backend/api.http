@@ -90,6 +90,20 @@ Content-Type: application/json
 
 {"name": "Kupa", "price": 9990, "stock": 100}
 
+### Yalnızca stok hâlâ 100 ise güncelle; değilse 409, hiçbir şey değişmez → 200
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990, "stock": 100, "expected_stock": 100}
+
+### Hata: stok bu arada değişmiş, 40 değil → 409
+PUT {{host}}/api/products/2
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"name": "Kupa", "price": 9990, "stock": 100, "expected_stock": 40}
+
 ### Bütün kategoriler → 200
 GET {{host}}/api/categories
 

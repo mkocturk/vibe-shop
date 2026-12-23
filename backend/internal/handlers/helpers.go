@@ -63,7 +63,7 @@ func checkText(w http.ResponseWriter, field, text string, maxLength int) (string
 func respond(w http.ResponseWriter, status int, body any, err error) {
 	var outOfStock store.OutOfStockError
 	switch {
-	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty):
+	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty), errors.Is(err, store.ErrStockChanged):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)

@@ -196,11 +196,9 @@ func Products(query ProductQuery) (ProductPage, error) {
 	list := ProductPage{Items: []Product{}, Page: query.Page}
 	products := db.Model(&Product{})
 	if query.CategoryID != nil {
-		var found int64
-		if err := db.Model(&Category{}).Where("id = ?", *query.CategoryID).Count(&found).Error; err != nil {
+		if found, err := categoryExists(db, *query.CategoryID); err != nil {
 			return list, err
-		}
-		if found == 0 {
+		} else if !found {
 			return list, ErrCategoryNotFound
 		}
 		products = products.Where("category_id = ?", *query.CategoryID)
@@ -270,21 +268,30 @@ type CategoryChange struct {
 	ID  *int // nil takes the product out of its category
 }
 
+// ErrStockChanged means that a product was sold or changed after its stock was read.
+var ErrStockChanged = errors.New("stock has changed")
+
 // UpdateProduct replaces the name, price and stock of a product, and its category if asked to.
-// It returns the product, or ErrProductNotFound or ErrCategoryNotFound.
-func UpdateProduct(id int, name string, price, stock int, category CategoryChange) (Product, error) {
+// With an expectedStock, it changes nothing unless that is the stock at this moment.
+// It returns the product, or ErrProductNotFound, ErrCategoryNotFound or ErrStockChanged.
+func UpdateProduct(id int, name string, price, stock int, category CategoryChange, expectedStock *int) (Product, error) {
 	values := map[string]any{"name": name, "price": price, "stock": stock}
 	if category.Set {
 		values["category_id"] = category.ID
 	}
 	var product Product
 	err := db.Transaction(func(tx *gorm.DB) error {
-		result := tx.Model(&Product{}).Where("id = ?", id).Updates(values)
+		row := tx.Model(&Product{}).Where("id = ?", id)
+		if expectedStock != nil {
+			// In the UPDATE itself: when an order holds the row, this waits for it and then looks at the new stock.
+			row = row.Where("stock = ?", *expectedStock)
+		}
+		result := row.Updates(values)
 		if result.Error != nil {
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			return ErrProductNotFound
+			return whyNotUpdated(tx, id, category)
 		}
 		var err error
 		product, _, err = productByID(tx, id)
@@ -294,6 +301,23 @@ func UpdateProduct(id int, name string, price, stock int, category CategoryChang
 		return Product{}, ErrCategoryNotFound
 	}
 	return product, err
+}
+
+// whyNotUpdated finds the reason after an UPDATE that found no row. What is missing comes before a changed stock.
+func whyNotUpdated(tx *gorm.DB, id int, category CategoryChange) error {
+	if _, found, err := productByID(tx, id); err != nil {
+		return err
+	} else if !found {
+		return ErrProductNotFound
+	}
+	if category.ID != nil {
+		if found, err := categoryExists(tx, *category.ID); err != nil {
+			return err
+		} else if !found {
+			return ErrCategoryNotFound
+		}
+	}
+	return ErrStockChanged
 }
 
 // DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.

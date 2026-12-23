@@ -8,7 +8,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Müşteri `403`, token'sız `401`, yanlış değer `400`. Müşterinin yanıtı hiç değişmez.
   - Dosyalar: `store/products.go`, `handlers/products.go`, `products_test.go`, `api.http`
   - Dene: curl ile üç kimlik; 10.000 ürünle süre.
-- [ ] **Görev 58: stok bu arada değiştiyse kaydetmeme (API)**
+- [x] **Görev 58: stok bu arada değiştiyse kaydetmeme (API)**
   - `PUT /api/products/{id}` isteğe bağlı `expected_stock` alır; tutmazsa `409`, hiçbir alan değişmez. Alan yoksa bugünkü gibi.
   - Aynı anda gelen siparişlerle stok hiç bozulmaz. Hata sırası: `400`, `404`, `409`.
   - Dosyalar: `store/products.go`, `handlers/products.go`, `handlers/helpers.go`, `products_test.go`, `api.http`
