@@ -214,7 +214,7 @@ func TestPhotosAtTheSameTimeAsProductDELETE(t *testing.T) {
 func itemPhotos(rec *httptest.ResponseRecorder) []string {
 	urls := []string{}
 	for _, part := range strings.Split(rec.Body.String(), `"photo_url":`)[1:] {
-		value, _, _ := strings.Cut(part, "}")
+		value := part[:strings.IndexAny(part, ",}")]
 		urls = append(urls, strings.Trim(strings.Replace(value, "null", "", 1), `"`))
 	}
 	return urls

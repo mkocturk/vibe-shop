@@ -3,11 +3,11 @@
 ## V16 · Sipariş iptali
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de ("Sipariş iptali"). Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 69: müşteri iptali (API)**
+- [x] **Görev 69: müşteri iptali (API)**
   - `POST /api/orders/{id}/cancel`: yalnızca sahibi ve yalnızca `received` iken; bütün adetler stoka döner. Neden ve not isteğe bağlı. `400`, `401`, `404` ve iki ayrı `409` spec'teki gibi.
   - Bütün sipariş yanıtlarında `cancelled_at` ve `cancelled_by`; müşteri yanıtında neden ve not yok. `?status=cancelled` süzer, `PUT .../status` `cancelled` kabul etmez ve iptal edilmiş siparişi değiştirmez.
   - Aynı anda 20 iptal stoku bir kez artırır; aynı anda iptal ve kargoya vermeden yalnızca biri geçer. Silinmiş ürün, 1.000.000 sınırı ve log testleri.
-  - Dosyalar: `store/orders.go`, `handlers/orders.go`, `handlers/helpers.go`, `orders_test.go`, `admin_orders_test.go`, `main.go`, `health_test.go`, `api.http`
+  - Dosyalar: `store/orders.go`, `handlers/orders.go`, `handlers/helpers.go`, `cancel_test.go`, `main.go`, `health_test.go`, `api.http`
   - Dene: V15 verisinin kopyasıyla sıfırlamadan aç, eski siparişler aynı kalsın; curl ile sahibi, başka müşteri ve yönetici.
 - [ ] **Görev 70: yönetici iptali (API)** (69'dan sonra)
   - `POST /api/admin/orders/{id}/cancel`: her durumda; yalnızca `restock` kadarı stoka döner. Neden, not ve dönen adet yalnızca yönetici yanıtlarında.

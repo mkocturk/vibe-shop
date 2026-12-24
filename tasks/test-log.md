@@ -1359,3 +1359,19 @@ Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf
 | Fotoğraf olmayan `.jpg`, başlığı `image/jpeg` | API `400` verdi |
 | V14 verisi sıfırlamadan açılır, üç fotoğraf yerinde, kaldırılan geri gelmez | geçti (Görev 65); geri gelmediği bugün yeniden denendi |
 | 10.000 ürün ve fotoğrafla liste V14 hızında | 3,4 ms, V14'te 3,0 ms (Görev 65). Sunucu kodu o günden beri değişmedi |
+
+## 2026-12-24 · Görev 69: müşteri iptali (API)
+
+- Go: 132 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Aynı anda gelen 20 iptalden biri `200`, 19'u `409` aldı ve stok bir kez arttı. 20 siparişin her birinde aynı anda gelen iptal ve kargoya vermeden yalnızca biri geçti.
+- V15 koduyla açılmış mağaza (4 sipariş) V16 ile sıfırlamadan açıldı: eski siparişler ve stoklar aynı, iki yeni alan `null`.
+
+| curl, sipariş #1 | Yanıt |
+|---|---|
+| başka müşteri, yönetici | `404 order not found` |
+| token'sız | `401` |
+| `changed_mind` ile not | `400` |
+| kargodaki ve teslim edilmiş sipariş | `409 order has already been shipped` |
+| sahibi, `other` ve notla | `200`, stok 93'ten 94'e çıktı |
+| yeniden iptal, kargoya verme | `409 order is cancelled` |
+
+Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında ve log'da yok.

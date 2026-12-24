@@ -47,6 +47,7 @@ func main() {
 	http.HandleFunc("POST /api/orders", handlers.WithUser(handlers.CreateOrder))
 	http.HandleFunc("GET /api/orders", handlers.WithUser(handlers.ListOrders))
 	http.HandleFunc("GET /api/orders/{id}", handlers.WithUser(handlers.GetOrder))
+	http.HandleFunc("POST /api/orders/{id}/cancel", handlers.WithUser(handlers.CancelOrder))
 	http.HandleFunc("GET /api/admin/orders", handlers.WithAdmin(handlers.ListAllOrders))
 	http.HandleFunc("PUT /api/admin/orders/{id}/status", handlers.WithAdmin(handlers.SetOrderStatus))
 	log.Println("listening on :8080")

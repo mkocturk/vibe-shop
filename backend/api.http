@@ -7,6 +7,7 @@
 @host = http://localhost:8080
 @login = http://localhost:8081/auth/realms/vibe-shop/protocol/openid-connect/token
 @order = 1
+@cancelled = 2
 @category = 1
 @user = musteri-token
 @admin = yonetici-token
@@ -330,6 +331,52 @@ Authorization: Bearer {{user}}
 Content-Type: application/json
 
 {"delivery": {"name": "Ayşe Yılmaz", "phone": "0555 000 00 00", "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"}}
+
+### Sepete 1 Kupa daha ekle → 200
+POST {{host}}/api/cart/items
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"product_id": 2, "quantity": 1}
+
+### İptal etmek için ikinci bir sipariş ver → 201, yanıttaki id'yi cancelled'a yaz
+POST {{host}}/api/orders
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"delivery": {"name": "Ayşe Yılmaz", "phone": "0555 000 00 00", "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"}}
+
+### Hata: listede olmayan iptal nedeni → 400
+POST {{host}}/api/orders/{{cancelled}}/cancel
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"reason": "bored"}
+
+### Siparişi iptal et; neden ve not isteğe bağlıdır → 200, ürünler stoka döner
+POST {{host}}/api/orders/{{cancelled}}/cancel
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"reason": "other", "note": "Hediye olacaktı"}
+
+### Hata: iptal edilmiş siparişi yeniden iptal etme → 409
+POST {{host}}/api/orders/{{cancelled}}/cancel
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{}
+
+### Hata: iptal edilmiş siparişi kargoya verme → 409
+PUT {{host}}/api/admin/orders/{{cancelled}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"status": "shipped"}
+
+### İptal edilen siparişler, nedenleriyle → 200, yalnızca yönetici
+GET {{host}}/api/admin/orders?status=cancelled
+Authorization: Bearer {{admin}}
 
 ### Hata: ürün listesine bozuk token → 401
 GET {{host}}/api/products
