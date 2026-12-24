@@ -307,7 +307,7 @@ Yöneticinin gövdesinde siparişteki her ürün bir kez bulunur. `restock`, sto
 | `other` | Diğer | `other` | Diğer |
 
 - Yeni durum `cancelled`'dır (`İptal edildi`). Bütün sipariş yanıtlarına `cancelled_at` ve `cancelled_by` (`customer` ya da `admin`) eklenir; iptal edilmemiş siparişte ikisi de `null`'dur.
-- Müşterinin nedeni ve notu, ürünlerin dönen adedi, nedeni ve notu yalnızca `/api/admin/orders` yanıtlarındadır.
+- Müşterinin nedeni ve notu (`cancel_reason`, `cancel_note`), ürünlerin dönen adedi, nedeni ve notu (kalemde `restocked`, `restock_reason`, `restock_note`) yalnızca `/api/admin/orders` yanıtlarındadır. Değer yoksa `null`'dur.
 - `GET /api/admin/orders?status=cancelled` iptalleri süzer. `PUT .../status` ile `cancelled` yazılamaz.
 
 | Hata | Yanıt |
@@ -323,21 +323,25 @@ Yöneticinin gövdesinde siparişteki her ürün bir kez bulunur. `restock`, sto
 - İptal kesindir, geri alınamaz. Siparişin kalemleri, fiyatları, toplamı, teslimat bilgileri, kargo ve teslim tarihleri değişmez.
 - Müşteri iptal edince bütün adetler stoka döner. Yönetici iptal edince yalnızca `restock` kadarı döner.
 - İptal ve stok artışı tek işlemdir. Aynı istek iki kez gelirse stok bir kez artar. İptal ile kargoya verme aynı anda gelirse yalnızca önce gelen geçer.
-- Ürün silinmişse stoku artmaz, iptal yine geçer. Stok 1.000.000'u aşacaksa 1.000.000'da kalır.
+- Ürün silinmişse stoku artmaz, iptal yine geçer: `restocked` `0` olur, o ürün için nedeni ve notu saklanmaz. Stok 1.000.000'u aşacaksa 1.000.000'da kalır.
 - Yönetici kendi verdiği siparişi `Siparişlerim`'den iptal ederse müşteri sayılır.
 - Notlar log'a yazılmaz.
 
 ### Siparişlerim
+Pencere `frontend/design/14.jpeg`'e uyar. İptal edilen sipariş `7.jpeg`'in düzeninde kalır, kırmızı etiketi ve adımı `16.jpeg`'deki gibidir.
+
 - `Sipariş alındı` durumundaki siparişin ayrıntısında `Siparişi iptal et` durur. Basınca onay penceresi açılır: `Sipariş #12 iptal edilsin mi?`, `Bu işlem geri alınamaz.`, isteğe bağlı neden listesi, `Vazgeç` ve `Siparişi iptal et`. `Diğer` seçilince isteğe bağlı kısa not kutusu çıkar.
 - İptal edilen siparişte kırmızı `İptal edildi` etiketi vardır. Adım çizgisinde ulaşılan adımlar tarihleriyle kalır, sonuna `İptal edildi` ve tarihi gelir. Altında `Sen iptal ettin` ya da `Mağaza iptal etti` yazar.
 - Sipariş bu arada kargoya verildiyse pencerede `Sipariş kargoya verildi, artık iptal edilemez` yazar ve sipariş yenilenir.
 
 ### Yönetim: Siparişler
+Pencere `frontend/design/15.jpeg`'e, iptal edilen sipariş `16.jpeg`'e uyar.
+
 - Süzgeçlere `İptal edildi` eklenir (`?durum=iptal`).
 - Sipariş ayrıntısının altında kırmızı `Siparişi iptal et` durur; her durumda görünür, iptal edilmiş siparişte görünmez.
 - Açılan pencerede her ürün için adı, adedi ve `Stoka uygun` adedi vardır. Kargoya verilmemiş siparişte bu alan dolu gelir (hepsi uygun), kargodaki ve teslim edilmiş siparişte boş gelir ve doldurmak zorunludur.
 - Adet siparişten azsa `Neden uygun değil?` listesi çıkar, seçmek zorunludur. `Diğer` seçilince not da zorunludur. Eksik alanın altında Türkçe hata yazar ve istek gönderilmez.
-- İptal edilen siparişte durum seçimi yoktur. Yerine kimin iptal ettiği, tarih, müşterinin nedeni ve notu, her ürünün stoka dönen adedi ve nedeni görünür.
+- İptal edilen siparişte durum seçimi yoktur. Yerine kimin iptal ettiği, tarih, müşterinin nedeni ve notu, her ürünün stoka dönen adedi ve nedeni görünür. İptal sırasında silinmiş olan üründe `Ürün silinmiş, stoka dönmedi` yazar.
 - Sipariş bu arada iptal edildiyse pencerede `Bu sipariş zaten iptal edilmiş` yazar ve sipariş yenilenir. Başka hatada yazılanlar kaybolmaz.
 
 ### Küçük düzeltme
