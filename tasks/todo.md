@@ -3,7 +3,7 @@
 ## V15 · Fotoğraf yükleme
 Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki adımlarla biter: önce başarısız test, temiz kontroller, gerçek deneme (API için curl, arayüz için tarayıcı), `test-log.md`, ayrı commit.
 
-- [ ] **Görev 64: fotoğraf kaydetme, okuma, silme (API)**
+- [x] **Görev 64: fotoğraf kaydetme, okuma, silme (API)**
   - `product_photos` tablosu ve üç route. Tür içerikten anlaşılır; boş, 1 MB'tan büyük ve başka türde dosya `400`. `401`, `403` ve iki ayrı `404` spec'teki gibi.
   - Ürün yanıtlarında `photo_url`; fotoğraf değişince `v` değişir. Doğru `v` uzun süre saklanır, eski ya da eksik `v` saklanmaz.
   - Ürün silinince fotoğrafı da silinir; aynı anda gelen yükleme ve silme sahipsiz fotoğraf ya da `500` bırakmaz.

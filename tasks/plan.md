@@ -9,7 +9,7 @@ Sıra: tablo ve route'lar (64) → sepet, sipariş, örnek fotoğraflar (65) →
 - `product_photos`: `product_id` (birincil anahtar ve `products`'a foreign key), `content`, `content_type`, `version`. Ayrı tablodur: ürün sorguları dosyayı yanlışlıkla okuyamaz.
 - `version`, içeriğin SHA-256 özetinin başıdır. Aynı dosya yeniden yüklenirse adres değişmez.
 - `photo_url` için ürünler okunduktan sonra tek ek sorgu atılır: o sayfadaki numaraların `version`'ları. Ürün, sepet ve sipariş aynı fonksiyonu kullanır.
-- Yükleme tek komuttur (`INSERT ... ON CONFLICT DO UPDATE`); ürün yoksa foreign key hatası `404`'e çevrilir. Ürün silme ürünü zaten önce kilitler, fotoğrafı aynı işlemde siler.
+- Yükleme tek komuttur (`INSERT ... ON CONFLICT DO UPDATE`); ürün yoksa foreign key hatası `404`'e çevrilir. Ürün silinince fotoğrafı `ON DELETE CASCADE` siler: tablo yeni olduğu için GORM kuralı baştan ekler (var olan foreign key'i değiştiremezdi).
 - `immutable` yalnızca adresteki `v` bugünküyse verilir. Yoksa, tam değişirken gelen istek yeni fotoğrafı eski adresle bir yıl saklatırdı.
 - Tür `http.DetectContentType` ile bulunur, yanıta `nosniff` eklenir. Dosyanın tamamı çözülmez: Go'nun standart kütüphanesinde WebP yoktur. Başı doğru, gerisi bozuk dosya kabul edilir, sitede gri kutu görünür.
 - Tablo ve var olan mağazanın üç fotoğrafı aynı işlemde (transaction) yazılır. Yarıda kesilirse tablo da oluşmaz, sonraki açılış yeniden dener. "Bir kez" kuralı tablonun yokluğuna bakar, ayrı işaret gerekmez.

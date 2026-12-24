@@ -65,7 +65,7 @@ func respond(w http.ResponseWriter, status int, body any, err error) {
 	switch {
 	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty), errors.Is(err, store.ErrStockChanged):
 		http.Error(w, err.Error(), http.StatusConflict)
-	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound):
+	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound), errors.Is(err, store.ErrPhotoNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
 		http.Error(w, err.Error(), http.StatusBadRequest)

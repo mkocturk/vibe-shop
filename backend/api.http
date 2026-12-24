@@ -175,6 +175,46 @@ Authorization: Bearer {{admin}}
 DELETE {{host}}/api/categories/999999
 Authorization: Bearer {{admin}}
 
+### Kupa'ya fotoğraf koy, yalnızca yönetici; JPEG, PNG ya da WebP, en çok 1 MB → 200, yanıtta photo_url var
+PUT {{host}}/api/products/2/photo
+Authorization: Bearer {{admin}}
+
+< ../frontend/src/assets/kupa.webp
+
+### Fotoğrafı gör, herkes → 200
+GET {{host}}/api/products/2/photo
+
+### Hata: fotoğraf olmayan dosya → 400
+PUT {{host}}/api/products/2/photo
+Authorization: Bearer {{admin}}
+
+< ./go.mod
+
+### Hata: müşteri fotoğraf koyamaz → 403
+PUT {{host}}/api/products/2/photo
+Authorization: Bearer {{user}}
+
+< ../frontend/src/assets/kupa.webp
+
+### Hata: olmayan ürüne fotoğraf → 404
+PUT {{host}}/api/products/999999/photo
+Authorization: Bearer {{admin}}
+
+< ../frontend/src/assets/kupa.webp
+
+### Fotoğrafı kaldır → 204
+DELETE {{host}}/api/products/2/photo
+Authorization: Bearer {{admin}}
+
+### Hata: fotoğrafı olmayan ürünün fotoğrafı → 404
+GET {{host}}/api/products/2/photo
+
+### Fotoğrafı geri koy → 200
+PUT {{host}}/api/products/2/photo
+Authorization: Bearer {{admin}}
+
+< ../frontend/src/assets/kupa.webp
+
 ### Sepete 2 Kupa ekle → 200
 POST {{host}}/api/cart/items
 Authorization: Bearer {{user}}

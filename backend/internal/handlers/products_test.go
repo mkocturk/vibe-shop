@@ -130,7 +130,7 @@ func TestProductGETReturnsProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":{"id":1,"name":"Giyim"}}` + "\n"; rec.Body.String() != want {
+	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":{"id":1,"name":"Giyim"},"photo_url":null}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -218,14 +218,14 @@ func TestProductPOSTAddsProduct(t *testing.T) {
 	if product.ID <= 3 {
 		t.Errorf("id = %d, want a new number", product.ID)
 	}
-	want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null,"stock":40}`+"\n", product.ID)
+	want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null,"photo_url":null,"stock":40}`+"\n", product.ID)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 
 	got := httptest.NewRecorder()
 	newMux().ServeHTTP(got, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/products/%d", product.ID), nil))
-	wantPublic := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null}`+"\n", product.ID)
+	wantPublic := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":true,"category":null,"photo_url":null}`+"\n", product.ID)
 	if got.Body.String() != wantPublic {
 		t.Errorf("GET body = %q, want %q", got.Body, wantPublic)
 	}
@@ -254,7 +254,7 @@ func TestProductPOSTAcceptsLimitsAndRepeatedNames(t *testing.T) {
 		rec := postProduct(fmt.Sprintf(`{"name": "Kalem", "price": 1500, "stock": %d}`, stock))
 		var product store.Product
 		json.Unmarshal(rec.Body.Bytes(), &product)
-		want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":%t,"category":null,"stock":%d}`+"\n", product.ID, stock > 0, stock)
+		want := fmt.Sprintf(`{"id":%d,"name":"Kalem","price":1500,"price_text":"15,00 TL","in_stock":%t,"category":null,"photo_url":null,"stock":%d}`+"\n", product.ID, stock > 0, stock)
 		if rec.Code != http.StatusCreated || rec.Body.String() != want {
 			t.Errorf("stock %d: %d %q, want %d %q", stock, rec.Code, rec.Body, http.StatusCreated, want)
 		}
@@ -449,7 +449,7 @@ func TestProductPUTChangesOnlyThatProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	want := fmt.Sprintf(`{"id":%d,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":false,"category":null,"stock":0}`+"\n", product.ID)
+	want := fmt.Sprintf(`{"id":%d,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":false,"category":null,"photo_url":null,"stock":0}`+"\n", product.ID)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -515,7 +515,7 @@ func TestProductPUTWithExpectedStock(t *testing.T) {
 	}
 
 	changed = strings.Replace(changed, `"expected_stock": 40`, `"expected_stock": 38`, 1)
-	want := fmt.Sprintf(`{"id":%s,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":true,"category":{"id":%d,"name":"Kalemler"},"stock":40}`+"\n", id, pens.ID)
+	want := fmt.Sprintf(`{"id":%s,"name":"Dolma Kalem","price":2500,"price_text":"25,00 TL","in_stock":true,"category":{"id":%d,"name":"Kalemler"},"photo_url":null,"stock":40}`+"\n", id, pens.ID)
 	if rec := putProduct(id, changed); rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("the right stock: %d %q, want 200 %q", rec.Code, rec.Body, want)
 	}

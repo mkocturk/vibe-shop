@@ -1279,3 +1279,18 @@ Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonunc
 - **V13'ten yükseltme:** temiz kopya V13 koduyla açıldı, ürün, sepet ve sipariş eklendi, aynı veriyle V14'e geçildi. Ürünler, kategoriler, sepet ve siparişler aynı kaldı.
 - **`api.http`:** 68 isteğin 68'i beklenen kodu verdi.
 - **Gizlilik:** token'sız isteğin ve gerçek bir müşteri token'ının yanıtlarında (ürünler, tek ürün, arama, sepet, siparişler, kategoriler) stok adedi ve `stock_counts` yok; aynı arama yönetici yanıtında bunları buldu. `stock=in` token'sız `401`, müşteriye `403`. API log'unda token, parola ve teslimat bilgisi yok.
+
+## 2026-12-24 · Görev 64: fotoğraf kaydetme, okuma, silme (API)
+
+**Go testleri, `-race`:** 121 test geçti; 6 yeni test kod yazılmadan başarısızdı. Yanıtı harfi harfine karşılaştıran 5 eski testin beklentisine `photo_url` eklendi. `gofmt`, `go vet`, build temiz. Aynı anda 4 yükleme, 1 fotoğraf silme ve ürün silme 30 kez denendi: sahipsiz fotoğraf ve `500` yok.
+
+Ayrı Compose projesi, gerçek Keycloak, curl ile:
+
+| Dosya | API'ye | Site adresinden |
+|---|---|---|
+| JPEG, PNG, WebP | `200` | `200` |
+| tam 1 MB | `200`, okununca aynı baytlar | `200` |
+| 1 MB ve bir bayt | `400` | `413`, nginx'in kendi sınırı |
+| adı `.jpg` olan metin, boş dosya | `400` | `400` |
+
+Müşteri `403`, token'sız `401`. `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.
