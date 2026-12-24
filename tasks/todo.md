@@ -31,17 +31,17 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de ("Sipariş iptali"). Her gö
 
 **Ara kontrol:** bütün Vitest testleri, lint, build. Müşteri ve yönetici iptali sitede baştan sona denenir.
 
-- [ ] **Görev 73: uçtan uca test ve belgeler** (72'den sonra)
+- [x] **Görev 73: uçtan uca test ve belgeler** (72'den sonra)
   - `e2e/shop.spec.ts`: müşteri iptal eder, stok geri gelir; yönetici teslim edilmiş siparişi bir adedi kırık olarak iptal eder; müşteri `Mağaza iptal etti` yazısını görür, nedeni görmez.
   - `SPEC.md`: V16 bölümü üstteki bölümlere işlenir. `README.md`, `plan.md`, gerekirse `CLAUDE.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:** aşağıdaki listenin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
 
-- [ ] Uçtan uca test iki iptali de baştan sona dener.
-- [ ] Aynı anda gelen iki iptal stoku bir kez artırır; aynı anda gelen iptal ve kargoya vermeden yalnızca biri geçer.
-- [ ] Müşteri yanıtlarının hiçbirinde stok nedeni ve not yoktur; notlar log'da yoktur.
-- [ ] V15 verisi sıfırlamadan açılır, eski siparişler değişmez.
+- [x] Uçtan uca test iki iptali de baştan sona dener.
+- [x] Aynı anda gelen iki iptal stoku bir kez artırır; aynı anda gelen iptal ve kargoya vermeden yalnızca biri geçer.
+- [x] Müşteri yanıtlarının hiçbirinde stok nedeni ve not yoktur; notlar log'da yoktur.
+- [x] V15 verisi sıfırlamadan açılır, eski siparişler değişmez.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

@@ -2,7 +2,7 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat, V14 ürün, stok ve kategori ekranları, V15 fotoğraf yükleme.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat, V14 ürün, stok ve kategori ekranları, V15 fotoğraf yükleme, V16 sipariş iptali.
 
 ## API
 | İstek | Kim | Yanıt |
@@ -27,8 +27,10 @@ Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipa
 | `POST /api/orders`, gövde `{"delivery": {...}}` | giriş yapan | `201`, kendi sepetinden yeni sipariş; sepet boşalır, stok düşer |
 | `GET /api/orders` | giriş yapan | `200`, yalnızca kendi siparişleri, en yenisi üstte; yoksa `[]`. Yönetici de yalnızca kendininkileri görür |
 | `GET /api/orders/{id}` | sahibi ya da yönetici | `200`, sipariş |
+| `POST /api/orders/{id}/cancel`, gövde `{"reason": "other", "note": "Hediye olacaktı"}` | sahibi | `200`, siparişin son hali; iki alan da isteğe bağlı, gövde `{}` olabilir |
 | `GET /api/admin/orders` | yönetici | `200`, bütün siparişlerin bir sayfası, en yenisi üstte. İsteğe bağlı: `status`, `page` |
 | `PUT /api/admin/orders/{id}/status`, gövde `{"status": "shipped"}` | yönetici | `200`, siparişin son hali |
+| `POST /api/admin/orders/{id}/cancel`, gövde `{"items": [{"product_id": 2, "restock": 1, "reason": "damaged"}]}` | yönetici | `200`, siparişin son hali; siparişteki her ürün bir kez yazılır |
 
 Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış metot dışında, giriş ve yetki diğer hatalardan önce kontrol edilir; sonra `400`, `404`, en son `409`:
 
@@ -45,17 +47,22 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
 | Aramada `q` 100 karakterden uzun ya da `\u0000` içeriyor; `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
 | Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
-| Gövdede `status` yok ya da üç durumdan biri değil; sipariş listesinde `status` üç durumdan biri değil ya da `page` geçersiz | `400` |
+| Gövdede `status` yok ya da `received`, `shipped`, `delivered` dışında; sipariş listesinde `status` bunlardan ya da `cancelled`'dan biri değil ya da `page` geçersiz | `400` |
+| İptalde `reason` listede yok; `note` 200 karakterden uzun, `\u0000` içeriyor ya da `other` dışında bir nedenle gönderilmiş | `400` |
+| Yönetici iptalinde bir ürün eksik, fazla ya da iki kez yazılmış; `restock` yok ya da 0 ile siparişteki adet arasında değil | `400`; olmayan ya da iptal edilmiş siparişte önce `404` ya da `409` |
+| Yönetici iptalinde `restock` adetten az ama `reason` yok; adete eşit ama `reason` var; `other` seçilmiş ama `note` boş | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
-| Müşteri ürün, fotoğraf ya da kategori eklemeye, değiştirmeye ya da silmeye, ürünleri `stock` ile süzmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
+| Müşteri ürün, fotoğraf ya da kategori eklemeye, değiştirmeye ya da silmeye, ürünleri `stock` ile süzmeye, bütün siparişleri görmeye, sipariş durumunu değiştirmeye ya da yönetici olarak iptal etmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
 | Ürün var ama okunacak ya da silinecek fotoğrafı yok | `404`, `photo not found` |
 | Kategori yok; ürüne yazılan ya da ürünleri istenen `category_id` yok | `404`, `category not found` |
-| Başkasının siparişi | `404`, hiç yokmuş gibi |
+| Başkasının siparişi; yöneticinin `/api/orders/{id}/cancel` ile iptal ettiği başkasının siparişi de | `404`, hiç yokmuş gibi |
 | Yanlış metot | `405` |
 | Sepete eklerken ya da adeti değiştirirken sepetteki adet stoku geçecek; sipariş verilirken bir ürünün stoku yetmiyor | `409`, `not enough stock: Kupa`; adet söylenmez |
 | Ürün değiştirilirken stoku `expected_stock`'tan farklı | `409`, `stock has changed`; hiçbir alan değişmez |
+| Müşteri kargoya verilmiş ya da teslim edilmiş siparişi iptal ediyor | `409`, `order has already been shipped` |
+| Sipariş zaten iptal; iptal edilmiş siparişin durumu değiştiriliyor | `409`, `order is cancelled` |
 | Aynı adda kategori var | `409`, `a category with this name already exists` |
 | Silinecek kategoride ürün var | `409`, `category still has products` |
 | Veritabanına ulaşılamıyor (`/health` hariç) | `500`, `internal server error`; asıl hata yalnızca log'a yazılır |
@@ -75,7 +82,7 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 - API, Keycloak olmadan da açılır. Açık anahtarları ilk token'da indirir; tanımadığı bir anahtar görünce yeniden indirir, ama en çok 10 saniyede bir. Bir kez indirdiyse Keycloak kapansa da eldeki token'lar çalışır; hiç indiremediyse Keycloak gelince yeniden başlatmadan düzelir.
 - Veritabanında kullanıcının yalnızca bizdeki numarası, Keycloak'taki kimliği ve kullanıcı adı durur. Satır, kişinin giriş isteyen ilk isteğinde eklenir; aynı anda gelen iki ilk istek tek satır ekler.
 - Kullanıcı adı token'dan okunur; token'daki ad değişmişse güncellenir. V13'ten önce gelmiş müşterinin adı, giriş yaptıktan sonraki ilk isteğinde dolar. O zamana kadar `username` `null`'dur, sitede `Müşteri 7` yazar.
-- Parola, token ve teslimat bilgileri log'a yazılmaz.
+- Parola, token, teslimat bilgileri ve iptal notları log'a yazılmaz.
 
 ### Ürün
 `{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true, "category": {"id": 1, "name": "Giyim"}, "photo_url": "/api/products/1/photo?v=256706cac729"}`
@@ -139,6 +146,7 @@ Sepetle aynı alanlar, ek olarak:
 {
   "id": 1, "created_at": "2026-12-16T10:30:00Z",
   "status": "shipped", "shipped_at": "2026-12-24T09:00:00Z", "delivered_at": null,
+  "cancelled_at": null, "cancelled_by": null,
   "delivery": {
     "name": "Ayşe Yılmaz", "phone": "05550000000",
     "city": "İstanbul", "district": "Kadıköy", "address": "Örnek Sokak No: 1 Daire: 2"
@@ -160,14 +168,31 @@ Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 | `received` | Sipariş alındı |
 | `shipped` | Kargoya verildi |
 | `delivered` | Teslim edildi |
+| `cancelled` | İptal edildi |
 
 - Yeni sipariş `received` ile başlar. V13'ten önceki siparişler de `received` olur; veritabanını sıfırlamak gerekmez.
-- Durumu yalnızca yönetici değiştirir; ileri, geri ya da adım atlayarak. Siparişin kalemleri, fiyatları ve stok bundan etkilenmez.
+- İlk üç durumu yalnızca yönetici değiştirir; ileri, geri ya da adım atlayarak. `cancelled` yalnızca iptalle konur. Siparişin kalemleri, fiyatları ve stok bundan etkilenmez.
 - Kargo ve teslim zamanı, durum yazıldığı anda sunucu tarafından konur:
   - `shipped` yazılınca kargo zamanı konur, teslim zamanı silinir. Kargo zamanı zaten varsa korunur.
   - `delivered` yazılınca teslim zamanı konur, kargo zamanı değişmez. Kargo adımı atlandıysa kargo zamanı boş kalır.
   - `received` yazılınca ikisi de silinir.
 - Aynı durumu yeniden yazmak hata değildir, zamanları değiştirmez.
+
+### Sipariş iptali
+| `reason`, müşteri | Sitede | `reason`, yönetici | Sitede |
+|---|---|---|---|
+| `changed_mind` | Vazgeçtim | `damaged` | Kırık ya da hasarlı |
+| `wrong_product` | Yanlış ürün | `missing` | Eksik ya da kayıp |
+| `wrong_address` | Yanlış adres | `used` | Kullanılmış |
+| `other` | Diğer | `other` | Diğer |
+
+- Müşteri kendi siparişini `received` iken, yönetici her siparişi her durumda iptal eder. Yönetici kendi verdiği siparişi `Siparişlerim`'den iptal ederse müşteri sayılır.
+- İptal kesindir, geri alınamaz. Siparişin kalemleri, fiyatları, toplamı, teslimat bilgileri, kargo ve teslim tarihleri değişmez. `cancelled_at` zamanı, `cancelled_by` kimin iptal ettiğini (`customer` ya da `admin`) söyler.
+- Müşteri iptal edince bütün adetler stoka döner. Yönetici iptal edince her üründen yalnızca `restock` kadarı döner; kalanlar için ürün başına tek neden yazılır.
+- İptal ve stok artışı tek işlemdir. Aynı istek iki kez gelirse stok bir kez artar. İptal ile kargoya verme aynı anda gelirse yalnızca önce gelen geçer.
+- Ürün silinmişse stoku artmaz, iptal yine geçer: `restocked` `0` olur, o ürün için nedeni ve notu saklanmaz. Stok 1.000.000'u aşacaksa 1.000.000'da kalır.
+- Müşterinin nedeni ve notu (`cancel_reason`, `cancel_note`), ürünlerin dönen adedi, nedeni ve notu (kalemde `restocked`, `restock_reason`, `restock_note`) yalnızca `/api/admin/orders` yanıtlarındadır. Değer yoksa `null`'dur.
+- V16'dan önceki siparişler değişmez; veritabanını sıfırlamak gerekmez.
 
 ### Teslimat bilgisi
 | Alan | Anlamı | Kural |
@@ -184,7 +209,7 @@ Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 - Sitede 0 ile başlayan 11 haneli telefon aralıklı gösterilir (`0555 000 00 00`), diğerleri saklandığı gibi. Sepetteki formda da böyledir.
 
 ## Web arayüzü
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici siparişleri, ürünleri, stoku ve kategorileri yönetir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-13 numaralı tasarımlara uyar; 5 (ara giriş sayfası) ve 6 (ilk yönetici paneli) kullanılmaz.
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür, kargoya verilmediyse iptal eder. Yönetici siparişleri, ürünleri, stoku ve kategorileri yönetir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-16 numaralı tasarımlara uyar; 5 (ara giriş sayfası) ve 6 (ilk yönetici paneli) kullanılmaz.
 
 | Adres | Kim | İçerik |
 |---|---|---|
@@ -192,8 +217,8 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle
 | `/?ara=tisort&kategori=1&sayfa=2` | herkes | Aramaya ve kategoriye uyan ürünler ve sayısı. Kategori yoksa ya da boşsa bütün ürünler; sayfa geçersizse ilk, son sayfadan büyükse son sayfa |
 | `/urunler/{id}` | herkes | Tek fotoğraf, ad, fiyat, stok durumu, 1-100 arası adet seçici, `Sepete ekle` |
 | `/sepet` | giriş yapan | Kalemler, adet değiştirme, çıkarma, toplam, teslimat formu, `Siparişi ver` |
-| `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin durumu, kalemleri, toplamı ve teslimat bilgileri. Sipariş verince burası açılır, yeni sipariş seçilidir |
-| `/yonetim/siparisler?durum=kargoda&sayfa=2` | yönetici | Bütün siparişler, süzme, seçilenin ayrıntısı ve durumunu değiştirme. `/yonetim` da buraya gider |
+| `/siparisler` | giriş yapan | Solda kendi siparişleri, sağda seçilenin durumu, kalemleri, toplamı ve teslimat bilgileri. Sipariş verince burası açılır, yeni sipariş seçilidir. Kargoya verilmemiş sipariş buradan iptal edilir |
+| `/yonetim/siparisler?durum=kargoda&sayfa=2` | yönetici | Bütün siparişler, süzme, seçilenin ayrıntısı, durumunu değiştirme ve iptal etme. `/yonetim` da buraya gider |
 | `/yonetim/urunler?ara=kupa&stok=tukenen&sayfa=2` | yönetici | Ürünler ve stok: sayılar, arama, süzme, ekleme, değiştirme, silme |
 | `/yonetim/kategoriler` | yönetici | Kategoriler: ekleme, ad değiştirme, silme |
 
@@ -217,12 +242,15 @@ Görünüm `frontend/design/9.jpeg`'e uyar.
 - Yazılanlar tarayıcıda saklanmaz, sayfa yenilenince form yeniden son siparişten dolar.
 
 ### Siparişlerim
-Görünüm `frontend/design/7.jpeg`'e uyar.
+Görünüm `frontend/design/7.jpeg`'e, iptal penceresi `14.jpeg`'e uyar.
 
-- Soldaki listede her siparişte, tutarın altında durum etiketi vardır: `Sipariş alındı` gri, `Kargoya verildi` mavi, `Teslim edildi` yeşil.
+- Soldaki listede her siparişte, tutarın altında durum etiketi vardır: `Sipariş alındı` gri, `Kargoya verildi` mavi, `Teslim edildi` yeşil, `İptal edildi` kırmızı.
 - Sağdaki ayrıntıda, başlığın yanında (sığmazsa altında) üç adımlı çizgi durur: `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi`. Ulaşılan adımlar dolu, sonrakiler soluktur. Ekran okuyucu da hangi adımda olunduğunu söyler; durum yalnızca renkle anlatılmaz.
 - Ulaşılan adımın altında tarihi yazar (`24 Aralık 2026`), ilk adımınki sipariş tarihidir. Atlanan adım dolu ama tarihsiz görünür.
 - Toplamın altında `Teslimat bilgileri` durur: ad soyad, telefon, adres. Bilgisi olmayan eski siparişte bu bölüm yoktur.
+- `Sipariş alındı` durumundaki siparişin altında `Siparişi iptal et` durur. Basınca onay penceresi açılır: `Sipariş #12 iptal edilsin mi?`, `Bu işlem geri alınamaz.`, isteğe bağlı neden listesi, `Vazgeç` ve `Siparişi iptal et`. `Diğer` seçilince isteğe bağlı kısa not kutusu çıkar.
+- İptal edilen siparişte ulaşılan adımlar tarihleriyle kalır, sonuna kırmızı `İptal edildi` ve tarihi gelir. Altında `Sen iptal ettin` ya da `Mağaza iptal etti` yazar; mağazanın nedeni görünmez. Dört adım varsa çizgi dikey çizilir, yan yana sığmaz.
+- Sipariş bu arada kargoya verildiyse pencerede `Sipariş kargoya verildi, artık iptal edilemez`, iptal edildiyse `Bu sipariş zaten iptal edilmiş` yazar ve sipariş yenilenir. Başka hatada seçim ve not kaybolmaz.
 
 ### Yönetim
 - Üst menüde `Yönetim` bağlantısı yalnızca yöneticiye görünür. Site yöneticiyi token'daki `admin` rolünden tanır; asıl kontrolü API yapar.
@@ -231,12 +259,16 @@ Görünüm `frontend/design/7.jpeg`'e uyar.
 - Müşteri, yöneticinin değişikliğini sayfayı yeniden açınca ya da yenileyince görür.
 
 ### Yönetim: Siparişler
-Görünüm `frontend/design/8.jpeg`'e uyar: ortada tablo, sağda seçilen sipariş.
+Görünüm `frontend/design/8.jpeg`'e uyar: ortada tablo, sağda seçilen sipariş. İptal penceresi `15.jpeg`'e, iptal edilen sipariş `16.jpeg`'e uyar.
 
 - Tabloda sipariş numarası, tarih, müşterinin kullanıcı adı, ürün adedi, tutar ve durum etiketi vardır; en yenisi üsttedir.
-- Tablonun üstünde `Tümü`, `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi` düğmeleri süzer. Altında ana sayfadaki sayfa düğmeleri durur. Seçimler adrestedir: `?durum=kargoda&sayfa=2` (`alindi`, `kargoda`, `teslim`); geçersiz durum `Tümü`, geçersiz sayfa ilk, son sayfadan büyük sayfa son sayfa sayılır.
+- Tablonun üstünde `Tümü`, `Sipariş alındı`, `Kargoya verildi`, `Teslim edildi`, `İptal edildi` düğmeleri süzer. Altında ana sayfadaki sayfa düğmeleri durur. Seçimler adrestedir: `?durum=kargoda&sayfa=2` (`alindi`, `kargoda`, `teslim`, `iptal`); geçersiz durum `Tümü`, geçersiz sayfa ilk, son sayfadan büyük sayfa son sayfa sayılır.
 - Siparişe basınca sağda kullanıcı adı, dikey adım çizgisi, teslimat bilgileri, kalemler, toplam ve durum seçimi açılır. Bilgisi olmayan eski siparişte `Teslimat bilgisi yok` yazar. Sayfa açıldığında ilk sipariş seçilidir. Seçim ancak `Kaydet`'e basınca kaydedilir; durum değişmediyse `Kaydet` pasiftir, `İptal` seçimi geri alır.
 - Kaydedince etiket, tarihler ve tablo yenilenir. Sipariş artık seçili süzgece uymuyorsa tablodan çıkar, sağdaki ayrıntı açık kalır. Kaydedilemezse hata görünür, seçim kaybolmaz.
+- Ayrıntının en altında kırmızı `Siparişi iptal et` durur; iptal edilmiş siparişte yoktur. Açılan pencerede her ürünün adı, adedi ve `Stoka uygun` adedi vardır. Kargoya verilmemiş siparişte bu alan dolu gelir (hepsi uygun), kargodaki ve teslim edilmiş siparişte boş gelir ve doldurmak zorunludur.
+- Adet siparişten azsa `Neden uygun değil?` listesi çıkar, seçmek zorunludur; `Diğer` seçilince `Açıklama` da zorunludur. Eksik ya da yanlış alanın altında Türkçe hata yazar, ilkine gidilir ve istek gönderilmez.
+- İptal edilen siparişte durum seçimi yoktur. Yerine kimin iptal ettiği (`Mağaza iptal etti`, `Müşteri iptal etti`), tarih, müşterinin nedeni ve notu, her ürünün altında stoka dönen adet ve neden görünür: `1 adet stoka döndü, 2 adet: Kırık ya da hasarlı`. İptal sırasında silinmiş olan üründe `Ürün silinmiş, stoka dönmedi` yazar.
+- Sipariş bu arada iptal edildiyse pencerede `Bu sipariş zaten iptal edilmiş` yazar ve sipariş yenilenir. Durum kaydederken iptal edilmiş çıkarsa sipariş yine son haliyle görünür. Başka hatada yazılanlar kaybolmaz.
 - Yükleniyor, boş (`Henüz sipariş yok`, süzgeçte `Bu durumda sipariş yok`) ve hata durumları gösterilir.
 
 ### Yönetim: Ürünler
@@ -282,85 +314,12 @@ Görünüm `frontend/design/12.jpeg`'deki pencereye uyar.
 - API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 - Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
-## V16: sipariş iptali (yapılıyor)
-Müşteri kargoya verilmemiş siparişini, yönetici her siparişi iptal eder. Yönetici, ürünlerin kaçının stoka döneceğini belirler. Yeni kütüphane ve yeni tablo yoktur, var olan tablolara sütun eklenir. Veritabanını sıfırlamak gerekmez.
-
-### API
-| İstek | Kim | Yanıt |
-|---|---|---|
-| `POST /api/orders/{id}/cancel`, gövde `{"reason": "other", "note": "Hediye olacaktı"}` | sahibi | `200`, siparişin son hali; iki alan da isteğe bağlı |
-| `POST /api/admin/orders/{id}/cancel`, gövde aşağıda | yönetici | `200`, siparişin son hali |
-
-Yöneticinin gövdesinde siparişteki her ürün bir kez bulunur. `restock`, stoka dönecek adettir:
-```json
-{"items": [
-  {"product_id": 2, "restock": 1, "reason": "damaged"},
-  {"product_id": 3, "restock": 1}
-]}
-```
-
-| `reason`, müşteri | Sitede | `reason`, yönetici | Sitede |
-|---|---|---|---|
-| `changed_mind` | Vazgeçtim | `damaged` | Kırık ya da hasarlı |
-| `wrong_product` | Yanlış ürün | `missing` | Eksik ya da kayıp |
-| `wrong_address` | Yanlış adres | `used` | Kullanılmış |
-| `other` | Diğer | `other` | Diğer |
-
-- Yeni durum `cancelled`'dır (`İptal edildi`). Bütün sipariş yanıtlarına `cancelled_at` ve `cancelled_by` (`customer` ya da `admin`) eklenir; iptal edilmemiş siparişte ikisi de `null`'dur.
-- Müşterinin nedeni ve notu (`cancel_reason`, `cancel_note`), ürünlerin dönen adedi, nedeni ve notu (kalemde `restocked`, `restock_reason`, `restock_note`) yalnızca `/api/admin/orders` yanıtlarındadır. Değer yoksa `null`'dur.
-- `GET /api/admin/orders?status=cancelled` iptalleri süzer. `PUT .../status` ile `cancelled` yazılamaz.
-
-| Hata | Yanıt |
-|---|---|
-| `reason` listede yok; `note` 200 karakterden uzun, `\u0000` içeriyor ya da `other` dışında bir nedenle gönderilmiş | `400` |
-| Yönetici: bir ürün eksik, fazla ya da iki kez yazılmış; `restock` yok ya da 0 ile siparişteki adet arasında değil | `400` |
-| Yönetici: `restock` adetten az ama `reason` yok; adete eşit ama `reason` var; `other` seçilmiş ama `note` boş | `400` |
-| Sipariş yok; müşteri başkasının siparişini iptal ediyor | `404`, `order not found` |
-| Müşteri kargoya verilmiş ya da teslim edilmiş siparişi iptal ediyor | `409`, `order has already been shipped` |
-| Sipariş zaten iptal; iptal edilmiş siparişin durumu değiştiriliyor | `409`, `order is cancelled` |
-
-### Kurallar
-- İptal kesindir, geri alınamaz. Siparişin kalemleri, fiyatları, toplamı, teslimat bilgileri, kargo ve teslim tarihleri değişmez.
-- Müşteri iptal edince bütün adetler stoka döner. Yönetici iptal edince yalnızca `restock` kadarı döner.
-- İptal ve stok artışı tek işlemdir. Aynı istek iki kez gelirse stok bir kez artar. İptal ile kargoya verme aynı anda gelirse yalnızca önce gelen geçer.
-- Ürün silinmişse stoku artmaz, iptal yine geçer: `restocked` `0` olur, o ürün için nedeni ve notu saklanmaz. Stok 1.000.000'u aşacaksa 1.000.000'da kalır.
-- Yönetici kendi verdiği siparişi `Siparişlerim`'den iptal ederse müşteri sayılır.
-- Notlar log'a yazılmaz.
-
-### Siparişlerim
-Pencere `frontend/design/14.jpeg`'e uyar. İptal edilen sipariş `7.jpeg`'in düzeninde kalır, kırmızı etiketi ve adımı `16.jpeg`'deki gibidir.
-
-- `Sipariş alındı` durumundaki siparişin ayrıntısında `Siparişi iptal et` durur. Basınca onay penceresi açılır: `Sipariş #12 iptal edilsin mi?`, `Bu işlem geri alınamaz.`, isteğe bağlı neden listesi, `Vazgeç` ve `Siparişi iptal et`. `Diğer` seçilince isteğe bağlı kısa not kutusu çıkar.
-- İptal edilen siparişte kırmızı `İptal edildi` etiketi vardır. Adım çizgisinde ulaşılan adımlar tarihleriyle kalır, sonuna `İptal edildi` ve tarihi gelir. Altında `Sen iptal ettin` ya da `Mağaza iptal etti` yazar.
-- Sipariş bu arada kargoya verildiyse pencerede `Sipariş kargoya verildi, artık iptal edilemez` yazar ve sipariş yenilenir.
-
-### Yönetim: Siparişler
-Pencere `frontend/design/15.jpeg`'e, iptal edilen sipariş `16.jpeg`'e uyar.
-
-- Süzgeçlere `İptal edildi` eklenir (`?durum=iptal`).
-- Sipariş ayrıntısının altında kırmızı `Siparişi iptal et` durur; her durumda görünür, iptal edilmiş siparişte görünmez.
-- Açılan pencerede her ürün için adı, adedi ve `Stoka uygun` adedi vardır. Kargoya verilmemiş siparişte bu alan dolu gelir (hepsi uygun), kargodaki ve teslim edilmiş siparişte boş gelir ve doldurmak zorunludur.
-- Adet siparişten azsa `Neden uygun değil?` listesi çıkar, seçmek zorunludur. `Diğer` seçilince not da zorunludur. Eksik alanın altında Türkçe hata yazar ve istek gönderilmez.
-- İptal edilen siparişte durum seçimi yoktur. Yerine kimin iptal ettiği, tarih, müşterinin nedeni ve notu, her ürünün stoka dönen adedi ve nedeni görünür. İptal sırasında silinmiş olan üründe `Ürün silinmiş, stoka dönmedi` yazar.
-- Sipariş bu arada iptal edildiyse pencerede `Bu sipariş zaten iptal edilmiş` yazar ve sipariş yenilenir. Başka hatada yazılanlar kaybolmaz.
-
-### Küçük düzeltme
-Ana sayfadaki `Stok durumu anlık güncellenir` yazısı kaldırılır: sayfa kendiliğinden yenilenmez.
-
-### Ne zaman biter
-- Uçtan uca test: müşteri siparişini iptal eder, stok geri gelir; yönetici teslim edilmiş siparişi bir adedi kırık olarak iptal eder, yalnızca sağlam adetler stoka döner; müşteri `Mağaza iptal etti` yazısını görür, nedeni görmez.
-- Aynı anda gelen iki iptal stoku bir kez artırır. Aynı anda gelen iptal ve kargoya vermeden yalnızca biri geçer.
-- Müşteri yanıtlarının hiçbirinde stok nedeni ve not yoktur.
-- V15 verisiyle sıfırlamadan açılır, eski siparişler değişmez.
-
-### V16'da yok
-Siparişin bir kısmını iptal etme, iptali geri alma, ayrı iade süreci, para iadesi, müşteriye bildirim, iptal nedenleri raporu, hangi yöneticinin iptal ettiği.
-
 ## Şimdilik yok
 - Yönetimde birden fazla ürünü birlikte değiştirme, tabloyu sıralama ve kategoriye göre süzme, kaydedilmemiş form için uyarı, silineni geri getirme.
 - Telefon ve tablet görünümü, karanlık tema.
 - Ürün başına birden fazla fotoğraf, sitede elle kırpma ve döndürme, sürükleyip bırakma, sipariş anındaki fotoğrafı saklama.
 - Ödeme ve `Ödendi` durumu, kargo ücreti ve takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
+- Siparişin bir kısmını iptal etme, iptali geri alma, ayrı iade süreci, para iadesi, iptal nedenleri raporu, hangi yöneticinin iptal ettiği.
 - Sepette stok ayırma, az stok uyarısı, stok geçmişi.
 - Müşteri için sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, müşterinin siparişlerini süzmesi ya da sayfalaması, siparişlerde kullanıcı adıyla arama.
 - Alt kategoriler, kategori fotoğrafı, elle sıralama, ürün sayfasında kategori adı.

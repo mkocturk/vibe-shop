@@ -15,7 +15,7 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 2. `listening on :8080` yazısını görünce siteyi aç: <http://localhost:3000>
 3. `Giriş yap`'a, sonra `Hesap oluştur`'a bas ve alışverişe başla. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 
-Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Mağazayı yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: siparişlerin kime ve nereye gideceği oradadır, durumlarını oradan değiştirirsin. Ürünleri, fotoğrafları, fiyatları, stoku ve kategorileri de oradan eklersin, değiştirirsin ve silersin.
+Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün; kargoya verilmediyse oradan iptal edersin. **Mağazayı yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: siparişlerin kime ve nereye gideceği oradadır, durumlarını oradan değiştirir, gerekirse iptal eder ve kaç ürünün stoka döneceğini seçersin. Ürünleri, fotoğrafları, fiyatları, stoku ve kategorileri de oradan eklersin, değiştirirsin ve silersin.
 
 İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, siteden yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır; `Giriş yap` o zamana kadar pasiftir, sayfayı yenile.
 
@@ -85,7 +85,7 @@ curl 'localhost:8080/api/products?q=tisort'
 curl 'localhost:8080/api/products?page=2'
 ```
 
-Fiyat kuruştur: `1500`, 15,00 TL demektir. Stok zorunludur, 0-1.000.000. Stok adedini yalnızca yönetici görür, ürün listesini kendi token'ıyla isteyince; diğerleri yalnızca `in_stock` (var mı) görür. Sipariş verilince stok düşer. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
+Fiyat kuruştur: `1500`, 15,00 TL demektir. Stok zorunludur, 0-1.000.000. Stok adedini yalnızca yönetici görür, ürün listesini kendi token'ıyla isteyince; diğerleri yalnızca `in_stock` (var mı) görür. Sipariş verilince stok düşer, iptal edilince geri gelir. Adreslerin ve hataların tam listesi: [SPEC.md](SPEC.md)
 
 **Başka birini yönetici yapmak:** <http://localhost:8081/auth/admin> adresine (site de açık olmalı, parola sayfası oradan gelir) `admin` / `admin1234` ile gir. "Manage realms"ten `vibe-shop`'u, "Users"tan kişiyi aç. "Role mapping" → "Assign role" → "Realm roles" ile `admin`'i işaretle, "Assign"a bas. Kişi yeni bir token alınca yönetici olur. Panelin üstündeki sarı "temporary admin" uyarısı yerel geliştirmede sorun değildir.
 
@@ -149,7 +149,7 @@ npx playwright install chromium   # yalnızca ilk seferde
 npm run e2e
 ```
 
-`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir, kategori ve fotoğraflı ürün ekler, stoku ve fotoğrafı değiştirir, ürünü siler; sonunda açtığını kaldırır. Yaklaşık bir dakika sürer.
+`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir, kategori ve fotoğraflı ürün ekler, stoku ve fotoğrafı değiştirir, iki sipariş iptal edilir, ürünü siler; sonunda açtığını kaldırır. Yaklaşık bir dakika sürer.
 
 `make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make web`, `make check`, `make check-web`, `make e2e`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
 

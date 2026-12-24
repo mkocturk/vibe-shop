@@ -1382,7 +1382,7 @@ Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında
 - curl: teslim edilmiş 3 Kupa'lık sipariş bir kırıkla iptal edildi, stok 94'ten 96'ya çıktı. Müşteri `cancelled_by: admin` gördü, nedeni görmedi. Müşterinin yönetici adresi `403`, ikinci iptal `409`.
 
 ### V16 ara kontrol (API)
-`api.http`: 86 istek, hepsi beklenen yanıtı verdi. Log'da not yok.
+`api.http`: 86 isteğin 85'i beklenen yanıtı verdi; kalan giriş isteği, deneme hesabının parolası dosyadakinden farklı olduğu için `400` aldı (Görev 73'te 86'sı da geçti). Log'da not yok.
 
 ## 2026-12-24 · Görev 71: müşteri iptali (site)
 
@@ -1399,3 +1399,16 @@ Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında
 
 ### V16 ara kontrol (site)
 Müşteri ve yönetici iptali sitede baştan sona denendi.
+
+## 2026-12-24 · Görev 73: uçtan uca test, belgeler, V16 son kontrol
+
+- `npm run e2e` art arda 3 kez geçti, her biri yaklaşık 1 dakika. Yeni adımlar: müşteri siparişini notla iptal eder, iki araba stoka döner; yönetici teslim edilmiş siparişi bir tişörtü kırık olarak iptal eder, stoka bir tişört döner; müşteri `Mağaza iptal etti` yazısını görür, nedeni görmez.
+- Go: 136 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Arayüz: 275 test geçti, lint ve build temiz.
+- Temiz kopyadan kurulan mağaza açıldı. `api.http`: 86 istek, hepsi beklenen yanıtı verdi. Log'larda token, parola, teslimat bilgisi ve iptal notu yok.
+
+| V16 son kontrol | Sonuç |
+|---|---|
+| Uçtan uca test iki iptali de baştan sona dener | geçti, 3 kez |
+| İki iptal stoku bir kez artırır; iptal ve kargoya vermeden yalnızca biri geçer | geçti (Görev 69, 70) |
+| Müşteri yanıtlarında stok nedeni ve not yok; notlar log'da yok | geçti |
+| V15 verisi sıfırlamadan açılır, eski siparişler değişmez | geçti (Görev 69) |

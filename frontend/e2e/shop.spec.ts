@@ -162,6 +162,48 @@ test('a new customer shops, and an admin sends the order and changes the product
     await expect(order.locator('img')).toHaveCount(0)
   })
 
+  await test.step('the customer cancels that order, and both products are back in stock', async () => {
+    const order = page.getByRole('region', { name: 'Sipariş #2' })
+    await order.getByRole('button', { name: 'Siparişi iptal et' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Sipariş #2 iptal edilsin mi?' })
+    await dialog.getByRole('radio', { name: 'Diğer' }).check()
+    await dialog.getByRole('textbox').fill('Hediye olacaktı')
+    await dialog.getByRole('button', { name: 'Siparişi iptal et' }).click()
+    await expect(order).toContainText('Sen iptal ettin')
+    await expect(order.getByRole('button', { name: 'Siparişi iptal et' })).toHaveCount(0)
+    await admin.reload()
+    await expect(admin.getByRole('row', { name: /Araba .* 12 Stokta/ })).toBeVisible()
+    await expect(admin.getByRole('row', { name: /Tişört .* 98 Stokta/ })).toBeVisible()
+  })
+
+  await test.step('the admin cancels the delivered order, and only the shirt that is not broken is back in stock', async () => {
+    await admin.getByRole('link', { name: 'Siparişler' }).click()
+    await expect(admin.getByRole('region', { name: 'Sipariş #2' })).toContainText('Nedeni: Diğer (Hediye olacaktı)')
+    await admin.getByRole('button', { name: 'Sipariş #1' }).click()
+    const order = admin.getByRole('region', { name: 'Sipariş #1' })
+    await order.getByRole('radio', { name: 'Teslim edildi' }).check()
+    await order.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByRole('row', { name: /#1 / })).toContainText('Teslim edildi')
+    await order.getByRole('button', { name: 'Siparişi iptal et' }).click()
+    const dialog = admin.getByRole('dialog', { name: 'Sipariş #1 iptal edilsin mi?' })
+    await dialog.getByRole('spinbutton', { name: 'Stoka uygun' }).fill('1')
+    await dialog.getByRole('button', { name: 'Siparişi iptal et' }).click()
+    await expect(dialog.getByText('Bir neden seç')).toBeVisible()
+    await dialog.getByRole('combobox', { name: 'Neden uygun değil?' }).selectOption('Kırık ya da hasarlı')
+    await dialog.getByRole('button', { name: 'Siparişi iptal et' }).click()
+    await expect(order).toContainText('1 adet stoka döndü, 1 adet: Kırık ya da hasarlı')
+    await expect(admin.getByRole('row', { name: /#1 / })).toContainText('İptal edildi')
+    await admin.getByRole('link', { name: 'Ürünler' }).click()
+    await expect(admin.getByRole('row', { name: /Tişört .* 99 Stokta/ })).toBeVisible()
+  })
+
+  await test.step('the customer sees that the shop cancelled it, but not what was broken', async () => {
+    await page.reload()
+    await page.getByRole('button', { name: /^Sipariş #1/ }).click()
+    await expect(page.getByRole('region', { name: 'Sipariş #1' })).toContainText('Mağaza iptal etti')
+    await expect(page.getByText('Kırık')).toHaveCount(0)
+  })
+
   await test.step('the admin deletes the product, and the customer still has the order', async () => {
     await admin.getByRole('button', { name: 'Sil: Araba' }).click()
     await admin.getByRole('dialog', { name: 'Araba silinsin mi?' }).getByRole('button', { name: 'Sil' }).click()
@@ -180,7 +222,7 @@ test('a new customer shops, and an admin sends the order and changes the product
     expect(written).toContain('listening on :8080')
     expect(written.includes('eyJ'), 'a token is in the logs').toBe(false)
     expect(written.includes(password), 'the password is in the logs').toBe(false)
-    for (const text of ['Yılmaz', '05550000000', '0555 000', 'Kadıköy', 'Örnek Sokak']) {
+    for (const text of ['Yılmaz', '05550000000', '0555 000', 'Kadıköy', 'Örnek Sokak', 'Hediye olacaktı']) {
       expect(written.includes(text), `${text} is in the logs`).toBe(false)
     }
   })
