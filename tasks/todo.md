@@ -23,7 +23,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de ("Sipariş iptali"). Her gö
   - `Stok durumu anlık güncellenir` yazısı kaldırılır.
   - Dosyalar: `src/components/CancelDialog.tsx` ve `CancelOwnDialog.tsx` (yeni), `src/pages/Orders.tsx`, `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/StatusForm.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/pages/AdminOrders.tsx` (yalnızca `iptal` adresi), `src/pages/Products.tsx`, testleri
   - Dene: çift tık, klavye, pencere açıkken kargoya verme, atlanmış adımlı sipariş; Chromium ve Firefox.
-- [ ] **Görev 72: yönetici iptali (site)** (70 ve 71'den sonra)
+- [x] **Görev 72: yönetici iptali (site)** (70 ve 71'den sonra)
   - `İptal edildi` süzgeci, kırmızı düğme ve ürün ürün `Stoka uygun` penceresi (`15.jpeg`). Kargoya verilmemişte dolu, sonrasında boş ve zorunlu; eksik alanın altında hata yazar, istek gitmez.
   - İptal edilen siparişte durum seçimi yerine müşterinin nedeni ve notu, ürünlerin altında dönen adet ve neden (`16.jpeg`); silinmiş üründe `Ürün silinmiş, stoka dönmedi`.
   - Dosyalar: `src/components/CancelAnyDialog.tsx` (yeni), `src/pages/AdminOrders.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri

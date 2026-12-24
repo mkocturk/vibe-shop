@@ -3,18 +3,20 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { errorText, isTooLateToCancel } from '@/lib/api'
 
-/** Asks before an order is cancelled; children is what there is to fill in. onCancel closes the dialog itself,
+/** Asks before an order is cancelled; children is what there is to fill in. While check returns false, nothing is sent. onCancel closes the dialog itself,
  * or fails with the error of the API. When the order can no longer be cancelled, the dialog only says so. */
 export function CancelDialog({
   orderId,
   description,
   children,
+  check = () => true,
   onCancel,
   onClose,
 }: {
   orderId: number
   description: string
   children: ReactNode
+  check?: () => boolean
   onCancel: () => Promise<void>
   onClose: () => void
 }) {
@@ -28,7 +30,7 @@ export function CancelDialog({
   }, [tooLate, sending]) // while sending, this one is disabled
 
   async function press() {
-    if (sending) return
+    if (sending || !check()) return
     setSending(true)
     setError(undefined)
     try {
@@ -47,10 +49,12 @@ export function CancelDialog({
         {!tooLate && (
           <>
             <DialogDescription>{description}</DialogDescription>
-            {/* The padding leaves room for the ring around what has the focus. */}
-            <fieldset disabled={sending} className="-mx-6 min-h-0 overflow-y-auto px-6 py-1">
-              {children}
-            </fieldset>
+            {/* The padding leaves room for the ring around what has the focus. A fieldset itself does not scroll in every browser. */}
+            <div className="-mx-6 min-h-0 overflow-y-auto px-6 py-1">
+              <fieldset disabled={sending} className="min-w-0">
+                {children}
+              </fieldset>
+            </div>
           </>
         )}
         {error !== undefined && (

@@ -282,3 +282,189 @@ test('a double click saves once, and an order opened meanwhile stays open', asyn
   expect(await details(9)).toBeVisible()
   expect(sent(fetch)).toHaveLength(1)
 })
+
+const CANCEL = 'POST /api/admin/orders/12/cancel'
+const deliveredOrder = order(12, 'ayse', { status: 'delivered', delivered_at: '2026-12-26T09:00:00Z' })
+const nothing = { restocked: null, restock_reason: null, restock_note: null }
+const cancelled = (by: 'customer' | 'admin', changes: Partial<AdminOrder> = {}) =>
+  order(12, 'ayse', {
+    status: 'cancelled',
+    cancelled_at: '2026-12-27T09:00:00Z',
+    cancelled_by: by,
+    items: [
+      { ...item(tisort, 2), ...nothing, restocked: 2 },
+      { ...item(kalem, 1), ...nothing, restocked: 1 },
+    ],
+    ...changes,
+  })
+
+const openButton = () => screen.queryByRole('button', { name: 'Siparişi iptal et' })
+const dialog = () => within(screen.getByRole('dialog', { name: 'Sipariş #12 iptal edilsin mi?' }))
+const product = (name: string) => within(dialog().getByRole('group', { name }))
+const fit = (name: string) => product(name).getByRole('spinbutton', { name: 'Stoka uygun' })
+const why = (name: string) => product(name).queryByRole('combobox', { name: 'Neden uygun değil?' })
+const note = (name: string) => product(name).queryByRole('textbox', { name: 'Açıklama' })
+const confirm = () => userEvent.click(dialog().getByRole('button', { name: 'Siparişi iptal et' }))
+const cancellations = (fetch: ReturnType<typeof fakeApi>) =>
+  fetch.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url, init]) => [url, JSON.parse(String(init!.body))])
+
+async function openDialog(one: AdminOrder, answers: Parameters<typeof fakeApi>[0] = {}, path = PAGE) {
+  const table: typeof answers = { [LIST]: list([one, old]), ...CART, ...answers }
+  const fetch = fakeApi(table)
+  open(path, fakeAuth(admin))
+  await details(12)
+  await userEvent.click(openButton()!)
+  return { fetch, table }
+}
+
+test('an order that is not shipped goes back to the stock as a whole, unless the admin says otherwise', async () => {
+  const { fetch, table } = await openDialog(order(12, 'ayse'), { [CANCEL]: json(cancelled('admin')) })
+  expect(dialog().getByText('Bu işlem geri alınamaz. Yalnızca uygun adetler stoka döner.')).toBeVisible()
+  expect(product('Tişört').getByText('2 adet')).toBeVisible()
+  expect(fit('Tişört')).toHaveValue(2)
+  expect(fit('Kalem')).toHaveValue(1)
+  expect(why('Tişört')).not.toBeInTheDocument()
+
+  table[LIST] = list([cancelled('admin'), old])
+  await confirm()
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(cancellations(fetch)).toEqual([['/api/admin/orders/12/cancel', { items: [{ product_id: 1, restock: 2 }, { product_id: 12, restock: 1 }] }]])
+  expect(screen.getByRole('heading', { name: 'Sipariş #12' })).toHaveFocus()
+  const region = within(await details(12))
+  expect(region.getByText('Mağaza iptal etti')).toBeVisible()
+  expect(region.queryByRole('radio')).not.toBeInTheDocument()
+  expect(openButton()).not.toBeInTheDocument()
+  await waitFor(async () => expect((await rows())[0]).toContain('İptal edildi'))
+})
+
+test('after shipping, the admin has to fill in how many are fit, and why the others are not', async () => {
+  const { fetch } = await openDialog(deliveredOrder, { [CANCEL]: json(cancelled('admin')) })
+  expect(fit('Tişört')).toHaveValue(null)
+  await confirm()
+  expect(fit('Tişört')).toHaveAccessibleDescription('0 ile 2 arasında bir sayı yaz')
+  expect(fit('Kalem')).toHaveAccessibleDescription('0 ile 1 arasında bir sayı yaz')
+  expect(fit('Tişört')).toHaveFocus()
+
+  await userEvent.type(fit('Tişört'), '3')
+  await userEvent.type(fit('Kalem'), '0')
+  expect(why('Tişört')).not.toBeInTheDocument()
+  await confirm()
+  expect(fit('Tişört')).toHaveAccessibleDescription('0 ile 2 arasında bir sayı yaz')
+  expect(why('Kalem')).toHaveAccessibleDescription('Bir neden seç')
+
+  await userEvent.clear(fit('Tişört'))
+  await userEvent.type(fit('Tişört'), '1')
+  expect([...why('Tişört')!.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['Seç', 'Kırık ya da hasarlı', 'Eksik ya da kayıp', 'Kullanılmış', 'Diğer'])
+  await userEvent.selectOptions(why('Tişört')!, 'Kırık ya da hasarlı')
+  expect(note('Tişört')).not.toBeInTheDocument()
+  await userEvent.selectOptions(why('Kalem')!, 'Diğer')
+  await userEvent.type(note('Kalem')!, '  ')
+  await confirm()
+  expect(note('Kalem')).toHaveAccessibleDescription('Açıklama yaz')
+  expect(note('Kalem')).toHaveFocus()
+  expect(cancellations(fetch)).toEqual([])
+
+  expect(note('Kalem')).toHaveAttribute('maxlength', '200')
+  await userEvent.type(note('Kalem')!, 'Ucu kırık ')
+  await confirm()
+  await waitFor(() =>
+    expect(cancellations(fetch)).toEqual([
+      ['/api/admin/orders/12/cancel', { items: [{ product_id: 1, restock: 1, reason: 'damaged' }, { product_id: 12, restock: 0, reason: 'other', note: 'Ucu kırık' }] }],
+    ]),
+  )
+})
+
+test('a reason is not sent when everything turns out to be fit, nor a note with another reason', async () => {
+  const { fetch } = await openDialog(shipped, { [CANCEL]: json(cancelled('admin')) })
+  await userEvent.type(fit('Tişört'), '0')
+  await userEvent.selectOptions(why('Tişört')!, 'Diğer')
+  await userEvent.type(note('Tişört')!, 'a')
+  await userEvent.selectOptions(why('Tişört')!, 'Kullanılmış')
+  await userEvent.type(fit('Kalem'), '0')
+  await userEvent.selectOptions(why('Kalem')!, 'Eksik ya da kayıp')
+  await userEvent.clear(fit('Kalem'))
+  await userEvent.type(fit('Kalem'), '1')
+  expect(why('Kalem')).not.toBeInTheDocument()
+  await confirm()
+  await waitFor(() => expect(cancellations(fetch)[0][1]).toEqual({ items: [{ product_id: 1, restock: 0, reason: 'used' }, { product_id: 12, restock: 1 }] }))
+})
+
+test('a cancelled order shows what went back to the stock, and why the rest did not', async () => {
+  const items = [
+    { ...item(tisort, 3), restocked: 1, restock_reason: 'damaged' as const, restock_note: null },
+    { ...item(kalem, 1), restocked: 0, restock_reason: 'other' as const, restock_note: 'Ucu kırık' },
+    { ...item({ ...kalem, id: 13, name: 'Silgi' }, 2), restocked: 0, restock_reason: null, restock_note: null },
+    { ...item({ ...kalem, id: 14, name: 'Defter' }, 2), restocked: 2, restock_reason: null, restock_note: null },
+  ]
+  fakeApi({ [LIST + '?status=cancelled']: list([cancelled('admin', { items, shipped_at: '2026-12-24T09:00:00Z' })]), ...CART })
+  open(PAGE + '?durum=iptal', fakeAuth(admin))
+  const region = within(await details(12))
+  expect(region.getByText('1 adet stoka döndü, 2 adet: Kırık ya da hasarlı')).toBeVisible()
+  expect(region.getByText('0 adet stoka döndü, 1 adet: Diğer (Ucu kırık)')).toBeVisible()
+  expect(region.getByText('Ürün silinmiş, stoka dönmedi')).toBeVisible()
+  expect(region.getByText('2 adet stoka döndü')).toBeVisible()
+  expect(region.queryByText(/^Nedeni/)).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'İptal edildi' })).toHaveAttribute('aria-current', 'true')
+})
+
+test.each([
+  ['other', 'Hediye olacaktı', 'Nedeni: Diğer (Hediye olacaktı)'],
+  ['wrong_address', null, 'Nedeni: Yanlış adres'],
+  [null, null, undefined],
+] as const)('shows why the customer cancelled (%s, %s)', async (cancel_reason, cancel_note, shown) => {
+  fakeApi({ [LIST]: list([cancelled('customer', { cancel_reason, cancel_note })]), ...CART })
+  open(PAGE, fakeAuth(admin))
+  const region = within(await details(12))
+  expect(region.getByText('Müşteri iptal etti')).toBeVisible()
+  if (shown) expect(region.getByText(shown)).toBeVisible()
+  else expect(region.queryByText(/^Nedeni/)).not.toBeInTheDocument()
+})
+
+test('an order that was cancelled meanwhile says so and is shown as it is, also outside the list', async () => {
+  const path = PAGE + '?durum=alindi'
+  const ONLY = LIST + '?status=received'
+  const received = order(12, 'ayse')
+  const now = cancelled('customer')
+  const { table } = await openDialog(received, { [ONLY]: list([received, old]), [CANCEL]: text('order is cancelled', 409), 'GET /api/orders/12': json(now) }, path)
+  table[ONLY] = list([old])
+  await confirm()
+  expect(await dialog().findByRole('alert')).toHaveTextContent('Bu sipariş zaten iptal edilmiş')
+  await userEvent.click(dialog().getByRole('button', { name: 'Kapat' }))
+  await waitFor(async () => expect(await rows()).toHaveLength(1))
+  expect(within(await details(12)).getByText('Müşteri iptal etti')).toBeVisible()
+  expect(openButton()).not.toBeInTheDocument()
+})
+
+test('a status cannot be saved on an order that was cancelled meanwhile, and the page then shows that', async () => {
+  const now = cancelled('customer')
+  const answers = { [LIST]: list([shipped, old]), [SAVE]: text('order is cancelled', 409), 'GET /api/orders/12': json(now), ...CART }
+  fakeApi(answers)
+  open(PAGE, fakeAuth(admin))
+  await details(12)
+  await userEvent.click(radio('Teslim edildi'))
+  answers[LIST] = list([now, old])
+  await userEvent.click(saveButton())
+  expect(await screen.findByText('Müşteri iptal etti')).toBeVisible()
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+})
+
+test('what was filled in stays after a failure, and a double click cancels once', async () => {
+  let answer: (response: Response) => void = () => {}
+  const { fetch, table } = await openDialog(shipped, { [CANCEL]: text('internal server error', 500) })
+  await userEvent.type(fit('Tişört'), '1')
+  await userEvent.selectOptions(why('Tişört')!, 'Diğer')
+  await userEvent.type(note('Tişört')!, 'Lekeli')
+  await userEvent.type(fit('Kalem'), '1')
+  await confirm()
+  expect(await dialog().findByRole('alert')).toHaveTextContent('Bir şeyler ters gitti, tekrar dene')
+  expect(fit('Tişört')).toHaveValue(1)
+  expect(why('Tişört')).toHaveValue('other')
+  expect(note('Tişört')).toHaveValue('Lekeli')
+
+  table[CANCEL] = () => new Promise<Response>((resolve) => (answer = resolve))
+  await userEvent.dblClick(dialog().getByRole('button', { name: 'Siparişi iptal et' }))
+  await waitFor(() => expect(cancellations(fetch)).toHaveLength(2))
+  await act(async () => answer(Response.json(cancelled('admin'))))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(cancellations(fetch)).toHaveLength(2)
+})

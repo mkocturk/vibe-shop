@@ -179,6 +179,13 @@ export const getOrder = (auth: Auth, id: number) => request<Order>('GET', `/api/
 export const cancelOwnOrder = (auth: Auth, id: number, reason?: CustomerReason, note?: string) =>
   request<Order>('POST', `/api/orders/${id}/cancel`, { auth, body: { reason, note } })
 
+/** What an admin says about one product of an order they cancel. The reason is there only when not everything is fit,
+ * and the note only with the reason other. */
+export type RestockItem = { product_id: number; restock: number; reason?: StockReason; note?: string }
+/** Cancels any order, and returns it as it is then. For an admin. */
+export const cancelAnyOrder = (auth: Auth, id: number, items: RestockItem[]) =>
+  request<AdminOrder>('POST', `/api/admin/orders/${id}/cancel`, { auth, body: { items } })
+
 /** One page of the orders of everyone, newest first, only those with the status if there is one. For an admin. */
 export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStatus; page: number }) {
   const query = new URLSearchParams()

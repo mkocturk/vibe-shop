@@ -1389,3 +1389,13 @@ Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında
 - 265 arayüz testi geçti, lint ve build temiz.
 - Chromium ve Firefox, gerçek API ile: iptal yalnızca klavyeyle yapıldı; `Escape` istek göndermedi ve odak düğmeye döndü; çift tık tek istek gönderdi; pencere açıkken kargoya verilen siparişte `Sipariş kargoya verildi, artık iptal edilemez` çıktı ve sipariş yenilendi; mağazanın iptal ettiği siparişte neden sayfada yok.
 - Tarayıcıda iki hata bulundu ve düzeltildi: `Kapat` odağı almıyordu; dört adımlı çizgi (teslimden sonra iptal) yan yana sığmıyordu, artık alt alta çizilir. Kullanıcı deneme mağazasında görüp onayladı.
+
+## 2026-12-24 · Görev 72: yönetici iptali (site)
+
+- 275 arayüz testi geçti, lint ve build temiz.
+- Chromium ve Firefox, gerçek API ile: teslim edilmiş siparişte üç alan boş geldi, boşken istek gitmedi; bir ürün kırık, biri `Diğer` ve notla iptal edildi, stok yalnızca uygun adetler kadar arttı. Çift tık tek istek gönderdi, fare tekerleği adedi değiştirmedi. Silinmiş üründe `Ürün silinmiş, stoka dönmedi` yazdı. Pencere açıkken müşterinin iptal ettiği sipariş, süzgeçten çıkmış olsa da son haliyle göründü.
+- Bulunan ve düzeltilen hata: 480 piksel yükseklikte, altı ürünlü siparişte pencerenin içi Chromium'da kaymıyor, düğmeler alanların üstüne biniyordu.
+- `15.jpeg` ve `16.jpeg` ile karşılaştırıldı.
+
+### V16 ara kontrol (site)
+Müşteri ve yönetici iptali sitede baştan sona denendi.
