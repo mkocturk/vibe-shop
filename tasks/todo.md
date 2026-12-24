@@ -21,7 +21,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Kart, ürün sayfası, sepet, siparişler ve yönetim tablosu (40 piksel) `photo_url`'i gösterir. Fotoğraf yoksa ya da yüklenemezse gri kutu. `defter.webp` siteden silinir; `tisort.webp` ve `kupa.webp` ana sayfanın üstündeki tanıtım alanı için kalır.
   - Dosyalar: `src/components/ProductPhoto.tsx` ve onu kullanan dört dosya, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, `src/test/helpers.tsx`, `src/assets/`, testleri
   - Dene: dik ve yatay fotoğraf, silinmiş ürünlü eski sipariş, ikinci açılışta yeniden indirilmediği; Chromium ve Firefox.
-- [ ] **Görev 67: seçme, değiştirme, kaldırma (site)** (66'dan sonra)
+- [x] **Görev 67: seçme, değiştirme, kaldırma (site)** (66'dan sonra)
   - Formda önizleme ve düğmeler; yeni üründe de. `Kaydet` ile geçerli olur, `İptal` geri alır. Tarayıcı 1200 piksele küçültür, saydam yer beyaz olur.
   - Ürün kaydedilip fotoğraf kaydedilemezse mesaj çıkar, seçim kalır, yeniden basmak ikinci ürün eklemez. Stok uyarısında fotoğraf gönderilmez.
   - Dosyalar: `src/lib/photo.ts`, `src/components/PhotoField.tsx`, `src/components/ProductForm.tsx`, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, testleri

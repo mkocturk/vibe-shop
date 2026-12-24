@@ -1322,3 +1322,26 @@ Ayrı Compose projesi, dik (600x1200) ve yatay (1200x400) fotoğraf, Chromium ve
 - Yüklenemeyen fotoğraf (`500`) gri kutu oldu.
 - Bir oturumda ana sayfa iki kez, ayrıca dört sayfa daha açıldı; nginx kaydına göre her fotoğraf bir kez indi.
 - 1280 pikselde sayfa yana kaymadı. Fiyatı 999.999,99 TL ve stoku 1.000.000 olan üründe tablo kendi kutusu içinde 32 piksel kayar.
+
+## 2026-12-24 · Görev 67: seçme, değiştirme, kaldırma (site)
+
+**Vitest:** 248 test geçti; 10 yeni test kod yazılmadan başarısızdı. Lint ve build temiz. `canvas` Vitest'te olmadığı için küçültme aşağıda gerçek tarayıcıda denendi.
+
+Ayrı Compose projesi, Chromium ve Firefox, ikisinde de aynı sonuç:
+
+| Dosya | Kaydedilen |
+|---|---|
+| 4608x3456, 3,8 MB, yan çekilmiş ve konum bilgili JPEG | 900x1200 JPEG, dik, 277 KB (Firefox 323 KB), kamera bilgisi yok; küçültme 0,3 saniye |
+| saydam PNG, 800x500 | aynı boyda, zemini beyaz |
+| sıkışmayan 4000x4000 PNG, 48 MB | 1200x1200, 538 KB (Firefox 887 KB) |
+| 40x30 WebP | aynı boyda |
+| yarım JPEG, adı `.jpg` olan metin | `Bu dosya açılamadı...`, eski fotoğraf kaldı |
+
+- `Kaydet`'e çift tık tek ürün ve tek fotoğraf ekledi; ondan önce hiçbir şey gitmedi. `İptal` kayıtlı fotoğrafı geri getirdi, aynı dosya ikinci kez seçilebildi.
+- Fotoğraf isteği kesilince mesaj çıktı ve seçim kaldı; ikinci `Kaydet` fotoğrafı koydu, ürün tek kaldı.
+- Klavyeyle kaldırma ve dosya penceresini açma çalıştı. 1280 pikselde sayfa yana kaymadı.
+
+`13.jpeg` ile karşılaştırıldı; önizleme spec'teki gibi ürün kartının oranındadır. Bir fotoğraf 300 KB sayılırsa 1.000 fotoğraf yaklaşık 300 MB tutar, plandaki tahmin gibi.
+
+### V15 ara kontrol (site)
+Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf tabloda ve mağazada göründü.

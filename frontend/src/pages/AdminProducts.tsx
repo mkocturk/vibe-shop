@@ -5,7 +5,7 @@ import { AdminRow, AdminTable, RowActions } from '@/components/AdminTable'
 import { DeleteDialog } from '@/components/DeleteDialog'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
-import { ProductForm } from '@/components/ProductForm'
+import { ProductForm, type PhotoChange, type Saved } from '@/components/ProductForm'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { StockBadge } from '@/components/StockBadge'
@@ -15,13 +15,16 @@ import { numberIn } from '@/lib/address'
 import {
   adminErrorText,
   createProduct,
+  deletePhoto,
   deleteProduct,
   getAdminProduct,
   isCategoryGone,
   isNotFound,
+  isPhotoGone,
   isStockChanged,
   listAdminProducts,
   listCategories,
+  setPhoto,
   updateProduct,
   type AdminProduct,
   type ProductInput,
@@ -69,25 +72,42 @@ export function AdminProducts() {
     setOpened((opened) => ({ key: (opened?.key ?? 0) + 1, product }))
   }
 
-  async function save(key: number, product: AdminProduct | undefined, input: ProductInput) {
-    const finish = (now: AdminProduct, stockChanged = false) => {
+  /** The product comes first, and is in the form before its photo is sent: a second try then changes it instead of adding it again. */
+  async function save(key: number, product: AdminProduct | undefined, input: ProductInput, photo: PhotoChange): Promise<Saved> {
+    const finish = (now: AdminProduct, what: Omit<Saved, 'product'> = {}) => {
       setOpened((opened) => (opened?.key === key ? { key, product: now } : opened))
       products.retry()
-      return { product: now, stockChanged }
+      return { product: now, ...what }
     }
     try {
-      if (!product) return finish(await createProduct(auth, input))
+      let now: AdminProduct
       try {
-        return finish(await updateProduct(auth, product.id, input, product.stock))
+        now = product ? await updateProduct(auth, product.id, input, product.stock) : await createProduct(auth, input)
       } catch (error) {
-        if (!isStockChanged(error)) throw error
-        return finish(await getAdminProduct(auth, product.id), true)
+        if (!product || !isStockChanged(error)) throw error
+        return finish(await getAdminProduct(auth, product.id), { stockChanged: true })
+      }
+      const saved = finish(now)
+      if (photo === undefined || (photo === null && !now.photo_url)) return saved
+      try {
+        return finish(await changePhoto(now, photo))
+      } catch (error) {
+        if (isNotFound(error)) throw error // the product was deleted in between
+        return { product: now, photoFailed: true }
       }
     } catch (error) {
       if (isCategoryGone(error)) categories.retry()
       else if (isNotFound(error)) products.retry()
       throw error
     }
+  }
+
+  async function changePhoto(product: AdminProduct, photo: Blob | null) {
+    if (photo) return setPhoto(auth, product.id, photo)
+    await deletePhoto(auth, product.id).catch((error) => {
+      if (!isPhotoGone(error)) throw error // when it is gone, that is what was asked for
+    })
+    return { ...product, photo_url: null }
   }
 
   async function remove({ id }: AdminProduct) {
@@ -192,7 +212,7 @@ export function AdminProducts() {
             product={opened.product}
             categories={categoryList}
             categoriesFailed={categories.state === 'failed'}
-            onSave={(input) => save(opened.key, opened.product, input)}
+            onSave={(input, photo) => save(opened.key, opened.product, input, photo)}
             onClose={() => setOpened(undefined)}
           />
         ) : (
