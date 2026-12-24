@@ -29,18 +29,18 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** bütün Vitest testleri, lint, build. Yönetici yükler, müşteri görür.
 
-- [ ] **Görev 68: uçtan uca test ve belgeler** (67'den sonra)
+- [x] **Görev 68: uçtan uca test ve belgeler** (67'den sonra)
   - `e2e/shop.spec.ts`: yönetici fotoğraflı ürün ekler, müşteri kartta, sepette ve siparişte görür; yönetici değiştirir, sonra kaldırır.
   - `SPEC.md`: V15 bölümü üstteki bölümlere işlenir; "Ne zaman biter" listesi aşağıdadır. `README.md`, `plan.md`, gerekirse `CLAUDE.md` güncellenir.
   - Dene: `npm run e2e` art arda 3 kez; README adımları temiz kopyada.
 
 **Son kontrol:** aşağıdaki listenin her satırı. Sonra kullanıcı onayı, ardından `main` için PR.
 
-- [ ] Uçtan uca test fotoğraf eklemeyi, görmeyi, değiştirmeyi ve kaldırmayı baştan sona dener.
-- [ ] En az 4000 piksellik fotoğraf ve saydam PNG, Chromium ve Firefox'ta yüklenir.
-- [ ] Adı `.jpg` olan ama fotoğraf olmayan dosyayı API de reddeder.
-- [ ] V14 verisi sıfırlamadan açılır, üç örnek fotoğraf yerinde kalır; kaldırılan geri gelmez.
-- [ ] 10.000 ürün ve fotoğrafla ürün listesi V14'teki hızında kalır.
+- [x] Uçtan uca test fotoğraf eklemeyi, görmeyi, değiştirmeyi ve kaldırmayı baştan sona dener.
+- [x] En az 4000 piksellik fotoğraf ve saydam PNG, Chromium ve Firefox'ta yüklenir.
+- [x] Adı `.jpg` olan ama fotoğraf olmayan dosyayı API de reddeder.
+- [x] V14 verisi sıfırlamadan açılır, üç örnek fotoğraf yerinde kalır; kaldırılan geri gelmez.
+- [x] 10.000 ürün ve fotoğrafla ürün listesi V14'teki hızında kalır.
 
 ## Tamamlanan
 - [x] Görev 1-2: iskelet ve `GET /health` (V1, V2)

@@ -1345,3 +1345,17 @@ Ayrı Compose projesi, Chromium ve Firefox, ikisinde de aynı sonuç:
 
 ### V15 ara kontrol (site)
 Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf tabloda ve mağazada göründü.
+
+## 2026-12-24 · Görev 68: uçtan uca test, belgeler, V15 son kontrol
+
+- `npm run e2e` art arda 3 kez geçti, her biri yaklaşık 1 dakika. Yeni adımlar: yönetici fotoğraflı ürün ekler; müşteri aynı fotoğrafı kartta, sepette ve siparişte görür; yönetici değiştirir, müşteri yenileyince başka adresli fotoğrafı görür; yönetici kaldırır, siparişte görsel kalmaz.
+- Go: 123 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Arayüz: 248 test geçti, lint ve build temiz.
+- README adımları temiz kopyada çalıştı, yeni fotoğraf komutu `200` verdi. `api.http`: 76 istek, hepsi beklenen yanıtı verdi. Log'larda token, parola ve teslimat bilgisi yok.
+
+| V15 son kontrol | Sonuç |
+|---|---|
+| Uçtan uca test eklemeyi, görmeyi, değiştirmeyi, kaldırmayı dener | geçti, 3 kez |
+| 4608x3456 fotoğraf ve saydam PNG, Chromium ve Firefox | geçti (Görev 67) |
+| Fotoğraf olmayan `.jpg`, başlığı `image/jpeg` | API `400` verdi |
+| V14 verisi sıfırlamadan açılır, üç fotoğraf yerinde, kaldırılan geri gelmez | geçti (Görev 65); geri gelmediği bugün yeniden denendi |
+| 10.000 ürün ve fotoğrafla liste V14 hızında | 3,4 ms, V14'te 3,0 ms (Görev 65). Sunucu kodu o günden beri değişmedi |

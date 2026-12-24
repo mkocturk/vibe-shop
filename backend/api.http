@@ -398,6 +398,6 @@ Content-Type: application/json
 
 {"product_id": 3, "quantity": 1}
 
-### Dikkat, Defter'i gerçekten siler: ürünü sil, sepetlerden de çıkar → 204
+### Dikkat, Defter'i gerçekten siler: ürünü fotoğrafıyla sil, sepetlerden de çıkar → 204
 DELETE {{host}}/api/products/3
 Authorization: Bearer {{admin}}

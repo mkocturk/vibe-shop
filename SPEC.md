@@ -2,7 +2,7 @@
 
 Go ile yazılmış bir e-ticaret JSON API'si ve React ile yazılmış web arayüzü.
 
-Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat, V14 ürün, stok ve kategori ekranları.
+Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipariş, V6 ürün yönetimi, V7 giriş ve yetki, V8 Keycloak ile giriş, V9 stok, V10 web arayüzü, V11 kategoriler, V12 arama ve sayfalama, V13 sipariş durumu ve teslimat, V14 ürün, stok ve kategori ekranları, V15 fotoğraf yükleme.
 
 ## API
 | İstek | Kim | Yanıt |
@@ -13,6 +13,9 @@ Tamamlanan sürümler: V1 iskelet, V2 `/health`, V3 ürünler, V4 sepet, V5 sipa
 | `POST /api/products`, gövde `{"name": "Kalem", "price": 1500, "stock": 40}` | yönetici | `201`, yeni ürün |
 | `PUT /api/products/{id}`, gövde `{"name": "Kupa", "price": 9990, "stock": 100}` | yönetici | `200`, ürünün son hali; üç alan da zorunlu, `category_id` ve `expected_stock` isteğe bağlı |
 | `DELETE /api/products/{id}` | yönetici | `204`, gövdesiz |
+| `GET /api/products/{id}/photo` | herkes | `200`, fotoğrafın kendisi |
+| `PUT /api/products/{id}/photo`, gövde dosyanın kendisi | yönetici | `200`, ürünün son hali; eski fotoğrafın yerine geçer |
+| `DELETE /api/products/{id}/photo` | yönetici | `204`, gövdesiz |
 | `GET /api/categories` | herkes | `200`, bütün kategoriler: `[{"id": 1, "name": "Giyim", "product_count": 3}]`; yoksa `[]` |
 | `POST /api/categories`, gövde `{"name": "Giyim"}` | yönetici | `201`, yeni kategori |
 | `PUT /api/categories/{id}`, gövde `{"name": "Giysi"}` | yönetici | `200`, kategorinin son hali |
@@ -38,14 +41,16 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 | Ürün fiyatı yok, tam sayı değil ya da 1-100.000.000 kuruş (1 milyon TL) dışında | `400` |
 | Ürün stoku yok, tam sayı değil ya da 0-1.000.000 dışında; `expected_stock` yazılmış ama bu kurala uymuyor | `400` |
 | Yönetici ürün listesinde `stock` için `in` ve `out` dışında bir değer yazıyor | `400` |
+| Fotoğraf boş, 1 MB'tan büyük ya da JPEG, PNG ve WebP dışında | `400` |
 | Kategori adı yok, baştaki ve sondaki boşluklar silinince 1-50 karakter değil ya da `\u0000` içeriyor; `category_id` tam sayı ya da `null` değil | `400` |
 | Aramada `q` 100 karakterden uzun ya da `\u0000` içeriyor; `page` ya da `category_id` tam sayı değil ya da 1'den küçük | `400` |
 | Teslimat alanlarından biri yok ya da kurala uymuyor; sepete ve stoka bakılmaz | `400`; mesaj alanın adını söyler, yazılanı tekrarlamaz |
 | Gövdede `status` yok ya da üç durumdan biri değil; sipariş listesinde `status` üç durumdan biri değil ya da `page` geçersiz | `400` |
 | Boş sepetle sipariş veriliyor | `400`, `cart is empty` |
 | Token yok, bozuk, süresi dolmuş, başka yerden verilmiş ya da başka bir uygulama için | `401`; ürün okurken token'sız istek serbest, ama gönderilen token doğru olmalı |
-| Müşteri ürün ya da kategori eklemeye, değiştirmeye ya da silmeye, ürünleri `stock` ile süzmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
+| Müşteri ürün, fotoğraf ya da kategori eklemeye, değiştirmeye ya da silmeye, ürünleri `stock` ile süzmeye, bütün siparişleri görmeye ya da sipariş durumunu değiştirmeye çalışıyor | `403` |
 | Ürün ya da sipariş yok; değiştirilecek ya da çıkarılacak ürün sepette değil | `404` |
+| Ürün var ama okunacak ya da silinecek fotoğrafı yok | `404`, `photo not found` |
 | Kategori yok; ürüne yazılan ya da ürünleri istenen `category_id` yok | `404`, `category not found` |
 | Başkasının siparişi | `404`, hiç yokmuş gibi |
 | Yanlış metot | `405` |
@@ -73,15 +78,21 @@ Hatalar düz metin döner. Hatalı istek hiçbir şeyi değiştirmez. Yanlış m
 - Parola, token ve teslimat bilgileri log'a yazılmaz.
 
 ### Ürün
-`{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true, "category": {"id": 1, "name": "Giyim"}}`
+`{"id": 1, "name": "Tişört", "price": 19999, "price_text": "199,99 TL", "in_stock": true, "category": {"id": 1, "name": "Giyim"}, "photo_url": "/api/products/1/photo?v=256706cac729"}`
 
-Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"stock": 12`.
+Kategorisiz üründe `category`, fotoğrafsız üründe `photo_url` `null`'dur. Yöneticiye stok adedi de döner: `"stock": 12`.
 
 - Aynı adla birden fazla ürün olabilir.
 - Stok 0-1.000.000 arası tam sayıdır, `0` tükendi demektir. `in_stock`, stok 0'dan büyükse `true`'dur. Adeti yalnızca yönetici görür; müşteriye ve token'sız isteğe hiçbir yerde, hata mesajında da söylenmez.
 - Değiştirirken `expected_stock` gönderilirse stok önce bununla karşılaştırılır. Kontrol ve kayıt tek işlemdir, aynı anda gelen sipariş araya giremez. Yazılmazsa stoka bakılmadan kaydedilir.
-- Silinen ürün bütün sepetlerden de çıkar; ikisi tek işlemdir.
-- Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla; Giyim, Mutfak ve Kırtasiye kategorilerinde. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
+- Silinen ürün bütün sepetlerden çıkar, fotoğrafı da silinir; hepsi tek işlemdir.
+- Sunucu açılırken hiç ürün yoksa üç örnek eklenir: Tişört `19999`, Kupa `8990`, Defter `4500`, her biri 100 stokla; Giyim, Mutfak ve Kırtasiye kategorilerinde, fotoğraflarıyla. V9'dan önce eklenmiş ürünler de 100 stokla başlar.
+
+### Fotoğraf
+- Bir ürünün en çok bir fotoğrafı olur: JPEG, PNG ya da WebP, en çok 1 MB. Tür, gönderilen başlıktan değil dosyanın içeriğinden anlaşılır.
+- Fotoğraf değişince `photo_url`'deki `v` de değişir. Tarayıcı aynı adresi bir daha indirmez, yeni fotoğrafı da hemen görür.
+- Fotoğraflar veritabanında, `product_photos` tablosundadır.
+- V15'ten önceki mağaza ilk açıldığında 1, 2 ve 3 numaralı ürünler, duruyorlarsa, sitede eskiden görünen örnek fotoğraflarını alır. Bu bir kez yapılır: kaldırılan fotoğraf yeniden başlatınca geri gelmez.
 
 ### Ürün listesi
 `{"items": [...], "total": 40, "page": 1, "page_count": 4}`
@@ -109,7 +120,8 @@ Kategorisiz üründe `category` `null`'dur. Yöneticiye stok adedi de döner: `"
       "product_id": 2, "name": "Kupa",
       "price": 8990, "price_text": "89,90 TL",
       "quantity": 2,
-      "subtotal": 17980, "subtotal_text": "179,80 TL"
+      "subtotal": 17980, "subtotal_text": "179,80 TL",
+      "photo_url": "/api/products/2/photo?v=bc04b7c25c7d"
     }
   ],
   "total": 17980, "total_text": "179,80 TL"
@@ -135,7 +147,7 @@ Sepetle aynı alanlar, ek olarak:
 ```
 Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 
-- Ürünün adı ve fiyatı sipariş anında kopyalanır. Ürün sonradan değişse ya da silinse de sipariş değişmez.
+- Ürünün adı ve fiyatı sipariş anında kopyalanır. Ürün sonradan değişse ya da silinse de sipariş değişmez. Yalnızca `photo_url` ürünün bugünkü fotoğrafıdır; ürün silindiyse `null`'dur.
 - Siparişi kaydetmek, sepeti boşaltmak ve stoku düşmek tek işlemdir. Aynı istek iki kez gelirse, aynı anda gelse bile, tek sipariş oluşur.
 - Sipariş verilirken her ürünün stoku yeniden kontrol edilir. Biri bile yetmezse sipariş verilmez; sepet ve stok değişmez. Son adede aynı anda iki sipariş gelirse biri geçer. Stok hiçbir zaman 0'ın altına inmez.
 - Boşalan sepet yeniden kullanılabilir. Verilen siparişin yalnızca durumu değişir.
@@ -172,7 +184,7 @@ Zamanlar UTC'dir. Sipariş verirken gövdede aynı `delivery` gönderilir.
 - Sitede 0 ile başlayan 11 haneli telefon aralıklı gösterilir (`0555 000 00 00`), diğerleri saklandığı gibi. Sepetteki formda da böyledir.
 
 ## Web arayüzü
-Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici siparişleri, ürünleri, stoku ve kategorileri yönetir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-12 numaralı tasarımlara uyar; 5 (ara giriş sayfası) ve 6 (ilk yönetici paneli) kullanılmaz.
+Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle sipariş verir ve siparişinin nerede olduğunu görür. Yönetici siparişleri, ürünleri, stoku ve kategorileri yönetir: <http://localhost:3000>. Görünüm `frontend/design/` içindeki 1-4 ve 7-13 numaralı tasarımlara uyar; 5 (ara giriş sayfası) ve 6 (ilk yönetici paneli) kullanılmaz.
 
 | Adres | Kim | İçerik |
 |---|---|---|
@@ -193,7 +205,7 @@ Müşteri ürünlere bakar, giriş yapar, sepetini doldurur, teslimat bilgisiyle
 - Yükleniyor, boş (`Sepetin boş`, `Henüz siparişin yok`), bulunamadı ve `Bir şeyler ters gitti, tekrar dene` durumları her sayfada gösterilir.
 - Metinler Türkçedir. API'nin İngilizce hata metni gösterilmez, Türkçe karşılığı yazılır. `409`'da `Stok yetersiz: Kupa` çıkar, sepette o adı taşıyan satır da işaretlenir.
 - Fiyatlar API'nin verdiği metinle gösterilir (`199,99 TL`), arayüz para hesabı yapmaz. Tasarımdaki `₺` bu yüzden `TL` olur.
-- Örnek ürünlerin (1, 2, 3) fotoğrafı arayüzdedir ve ürün numarasıyla eşleşir. Diğer ürünlerde gri yer tutucu görünür.
+- Ürün kartı, ürün sayfası, sepet ve siparişler ürünün fotoğrafını gösterir. Kutuya sığmayan kenarlar ortadan kırpılır. Fotoğraf yoksa ya da yüklenemezse gri kutu görünür. Ana sayfanın tanıtım alanındaki iki görsel süstür, ürünlerle değişmez.
 - Sepette adet, ürün sayfasındaki seçiciyle değişir. Basıldığı sırada sepet değişirse `Siparişi ver` sipariş göndermez; müşteri önce yeni toplamı ya da hatayı görür.
 
 ### Sepette teslimat formu
@@ -228,15 +240,18 @@ Görünüm `frontend/design/8.jpeg`'e uyar: ortada tablo, sağda seçilen sipari
 - Yükleniyor, boş (`Henüz sipariş yok`, süzgeçte `Bu durumda sipariş yok`) ve hata durumları gösterilir.
 
 ### Yönetim: Ürünler
-Görünüm `frontend/design/10.jpeg`'e uyar. Tasarımda unutulan `Stok` alanı `Fiyat (TL)`'nin altındadır.
+Görünüm `frontend/design/13.jpeg`'e uyar. Tek fark fotoğraf önizlemesinin oranıdır: tasarımdakinden yüksektir, mağazadaki ürün kartıyla aynıdır.
 
 - Üstte `Toplam ürün`, `Stokta`, `Tükenen` kutuları sayıları gösterir; basınca tablo süzülür (`stokta`, `tukenen`), seçili kutu belli olur. Arama yapılırken sayılar aramaya göredir.
-- Tabloda numara, ad, kategori, fiyat, stok, durum, `Düzenle` ve `Sil` vardır; en yenisi üsttedir. Arama ve sayfa düğmeleri ana sayfadakiler gibi, geçersiz adres değerleri Siparişler'deki gibi çalışır.
-- `Düzenle` ve `Yeni ürün` sağdaki formu açar: `Ad`, `Kategori` (`Kategorisiz` de seçilir), `Fiyat (TL)`, `Stok`. İkisine de basılmadıysa `Düzenlemek için bir ürün seç` yazar.
+- Tabloda numara, küçük fotoğrafıyla ad, kategori, fiyat, stok, durum, `Düzenle` ve `Sil` vardır; en yenisi üsttedir. Arama ve sayfa düğmeleri ana sayfadakiler gibi, geçersiz adres değerleri Siparişler'deki gibi çalışır.
+- `Düzenle` ve `Yeni ürün` sağdaki formu açar: `Fotoğraf`, `Ad`, `Kategori` (`Kategorisiz` de seçilir), `Fiyat (TL)`, `Stok`. İkisine de basılmadıysa `Düzenlemek için bir ürün seç` yazar.
 - Fiyat Türkçe yazılır: `1999,90`, `1.999,90`, `1999`. `19.99` kabul edilmez: `Kuruşu virgülle yaz: 19,99`.
 - `Kaydet`'e basınca eksik ya da yanlış alanın altında Türkçe hata yazar, ilk hatalı alana gidilir ve istek gönderilmez. Sınırlar API'ninkilerle aynıdır.
 - Kaydedince tablo ve sayılar yenilenir, `Kaydedildi` yazar, form o üründe açık kalır. Kaydedilemezse hata görünür, yazılanlar kaybolmaz. Çift tıklama tek ürün ekler. `İptal` yazılanları geri alır, yeni üründe formu kapatır.
 - Site düzenlerken hep `expected_stock` gönderir. Stok bu arada değiştiyse kayıt yapılmaz, stokun altında `Stok bu arada 35 oldu. Kontrol edip yeniden kaydet.` yazar. Yazılanlar kalır; stok alanına dokunulmadıysa yeni stok oraya yazılır. İkinci `Kaydet` yeni stoka göre kontrol edilir.
+- Fotoğraf isteğe bağlıdır: önizlemenin altında `Fotoğraf seç` (varsa `Değiştir`) ve `Kaldır` durur. Seçim ve kaldırma ancak `Kaydet`'e basınca geçerli olur, `İptal` geri alır.
+- Seçilen fotoğraf göndermeden önce tarayıcıda küçültülür: en uzun kenar en çok 1200 piksel, JPEG, saydam yerler beyaz. Küçük fotoğraf büyütülmez. Çekim yeri gibi bilgiler dosyayla gitmez. Açılamayan dosyada `Bu dosya açılamadı. JPEG, PNG ya da WebP seç.` yazar, eski fotoğraf kalır.
+- `Kaydet` önce ürünü, sonra fotoğrafı kaydeder. Yalnızca fotoğraf kaydedilemezse `Ürün kaydedildi ama fotoğraf kaydedilemedi, tekrar dene` yazar ve seçim kalır; yeniden basmak ürünü ikinci kez eklemez. Stok uyarısı çıkarsa fotoğraf da gönderilmez.
 - Kategoriler yüklenemezse `Kategoriler yüklenemedi, kategori değiştirilemez` yazar; öteki alanlar kaydedilir, kategori aynı kalır.
 - Boş durumlar: `Henüz ürün yok`, `Stokta ürün yok`, `Tükenen ürün yok`, `"xyz" için ürün bulunamadı`.
 
@@ -267,51 +282,10 @@ Görünüm `frontend/design/12.jpeg`'deki pencereye uyar.
 - API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 - Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
-## V15: fotoğraf yükleme (yapılıyor)
-Yönetici ürün fotoğrafını siteden yükler, değiştirir ve kaldırır. Bir ürünün en çok bir fotoğrafı olur. Yeni kütüphane yoktur.
-
-### API
-| İstek | Kim | Yanıt |
-|---|---|---|
-| `GET /api/products/{id}/photo` | herkes | `200`, fotoğrafın kendisi |
-| `PUT /api/products/{id}/photo`, gövde dosyanın kendisi | yönetici | `200`, ürünün son hali; eski fotoğrafın yerine geçer |
-| `DELETE /api/products/{id}/photo` | yönetici | `204`, gövdesiz |
-
-- Fotoğraf JPEG, PNG ya da WebP'dir ve en çok 1 MB'tır. Tür, gönderilen başlıktan değil dosyanın içeriğinden anlaşılır. Boş, büyük ya da başka türde dosya `400` alır.
-- Ürün yoksa `404`, `product not found`; ürünün fotoğrafı yoksa okurken ve silerken `404`, `photo not found`. Müşteri değiştirmeye çalışırsa `403`, token'sız istek `401` alır.
-- Ürün, sepet kalemi ve sipariş kalemi yanıtlarına `photo_url` eklenir: `"/api/products/2/photo?v=3f9a1c"`, fotoğraf yoksa `null`. Siparişte ürünün bugünkü fotoğrafıdır; ürün silindiyse `null`'dur.
-- Fotoğraf değişince `v` de değişir. Tarayıcı aynı adresi bir daha indirmez, yeni fotoğrafı da hemen görür.
-- Fotoğraflar veritabanında, `product_photos` tablosundadır. Ürün silinince fotoğrafı da silinir; ikisi tek işlemdir.
-
-### Örnek ürünler
-- Tişört, Kupa ve Defter'in fotoğrafları sitenin kodundan API'nin koduna taşınır (`backend/internal/store/photos/`). Yeni mağaza örnek ürünleri fotoğraflarıyla ekler.
-- Var olan mağaza V15 ile ilk açıldığında 1, 2 ve 3 numaralı ürünler, duruyorlarsa, bugün sitede görünen fotoğraflarını alır. Bu yalnızca bir kez yapılır: sonradan kaldırılan fotoğraf yeniden başlatınca geri gelmez.
-
-### Mağaza
-- Ürün kartı, ürün sayfası, sepet ve siparişler `photo_url`'deki fotoğrafı gösterir. Kutuyu doldurmayan kenarlar ortadan kırpılır. Fotoğraf yoksa ya da yüklenemezse gri kutu görünür.
-
-### Yönetim: Ürünler
-Görünüm `frontend/design/13.jpeg`'e uyar. Tek fark önizlemenin oranıdır: tasarımdakinden yüksektir, mağazadaki ürün kartıyla aynıdır.
-- Tabloda ürün adının solunda 40 piksellik fotoğraf vardır.
-- Formda, `Ad`'ın üstünde fotoğrafın önizlemesi, `Fotoğraf seç` (varsa `Değiştir`) ve `Kaldır` durur. Önizleme mağazadaki gibi kırpılır. Yeni üründe de seçilebilir, zorunlu değildir.
-- Seçilen fotoğraf göndermeden önce tarayıcıda küçültülür: en uzun kenar en çok 1200 piksel, JPEG, saydam yerler beyaz. Küçük fotoğraf büyütülmez. Çekim yeri gibi bilgiler dosyayla gitmez.
-- Açılamayan dosyada `Bu dosya açılamadı. JPEG, PNG ya da WebP seç.` yazar, eski fotoğraf kalır.
-- Seçim ve kaldırma ancak `Kaydet`'e basınca geçerli olur, `İptal` geri alır.
-- `Kaydet` önce ürünü, sonra fotoğrafı kaydeder. Ürün kaydedilip fotoğraf kaydedilemezse `Ürün kaydedildi ama fotoğraf kaydedilemedi, tekrar dene` yazar ve seçim kalır. Yeniden basmak ürünü ikinci kez eklemez. Stok uyarısı çıkarsa fotoğraf da gönderilmez.
-
-### Ne zaman biter
-- Uçtan uca test: yönetici fotoğraflı ürün ekler, müşteri fotoğrafı kartta, sepette ve siparişte görür; yönetici değiştirir, müşteri yenileyince yenisini görür; yönetici kaldırır, gri kutu çıkar.
-- Telefon boyunda (en az 4000 piksel) bir fotoğraf ve saydam bir PNG, Chromium ve Firefox'ta yüklenir.
-- Adı `.jpg` olan ama fotoğraf olmayan dosyayı API de reddeder.
-- V14 verisiyle sıfırlamadan açılır, üç örnek fotoğraf yerinde kalır. Kaldırılan örnek fotoğraf yeniden başlatınca geri gelmez.
-- 10.000 ürün ve fotoğrafla ürün listesi V14'teki hızında kalır.
-
-### V15'te yok
-Birden fazla fotoğraf, sitede elle kırpma ve döndürme, sürükleyip bırakma, kategori fotoğrafı, sipariş anındaki fotoğrafı saklama, `api.http` ile yüklenen fotoğrafı küçültme.
-
 ## Şimdilik yok
 - Yönetimde birden fazla ürünü birlikte değiştirme, tabloyu sıralama ve kategoriye göre süzme, kaydedilmemiş form için uyarı, silineni geri getirme.
-- Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf.
+- Telefon ve tablet görünümü, karanlık tema.
+- Ürün başına birden fazla fotoğraf, sitede elle kırpma ve döndürme, sürükleyip bırakma, sipariş anındaki fotoğrafı saklama.
 - Ödeme ve `Ödendi` durumu, kargo ücreti ve takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
 - Sepette stok ayırma, iptalde stokun geri gelmesi, az stok uyarısı, stok geçmişi.
 - Müşteri için sıralama seçimi, fiyat ve stok filtresi, sayfa boyunu değiştirme, yazım hatasını düzeltme, arama önerisi, müşterinin siparişlerini süzmesi ya da sayfalaması, siparişlerde kullanıcı adıyla arama.
