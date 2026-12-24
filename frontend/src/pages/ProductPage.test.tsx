@@ -21,7 +21,7 @@ test('shows the product, and is opened from the list', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Tişört' })).toBeVisible()
   expect(screen.getByText('199,99 TL')).toBeVisible()
   expect(screen.getByText('Stokta')).toBeVisible()
-  expect(screen.getByRole('img', { name: 'Tişört' })).toBeVisible()
+  expect(screen.getByRole('img', { name: 'Tişört' })).toHaveAttribute('src', tisort.photo_url)
 })
 
 test('a sold out product cannot be added', async () => {

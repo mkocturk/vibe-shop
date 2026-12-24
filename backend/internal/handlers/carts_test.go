@@ -105,7 +105,7 @@ func addItem(userID int, body string) *httptest.ResponseRecorder {
 	return sendAsUser(userID, http.MethodPost, "/api/cart/items", body)
 }
 
-// checkCart fails the test unless GET returns exactly these items and this total.
+// checkCart fails the test unless GET returns exactly these items and this total. The sample products must have their photos.
 func checkCart(t *testing.T, userID int, wantItems []store.CartItem, wantTotal int) {
 	t.Helper()
 	rec := sendAsUser(userID, http.MethodGet, "/api/cart", "")
@@ -113,6 +113,12 @@ func checkCart(t *testing.T, userID int, wantItems []store.CartItem, wantTotal i
 	var cart store.Cart
 	if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
 		t.Fatalf("body %q is not a JSON cart: %v", rec.Body, err)
+	}
+	wantItems = slices.Clone(wantItems)
+	for i := range wantItems {
+		if id := wantItems[i].ProductID; id <= 3 {
+			wantItems[i].PhotoURL = wantProducts[id-1].PhotoURL
+		}
 	}
 	if !slices.Equal(cart.Items, wantItems) {
 		t.Errorf("items = %v, want %v", cart.Items, wantItems)
@@ -129,7 +135,7 @@ func TestCartItemPOSTReturnsUpdatedCart(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	want := `{"items":[{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"}],"total":17980,"total_text":"179,80 TL"}` + "\n"
+	want := `{"items":[{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL","photo_url":"` + string(wantProducts[1].PhotoURL) + `"}],"total":17980,"total_text":"179,80 TL"}` + "\n"
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -279,7 +285,7 @@ func TestCartItemDELETERemovesOnlyThatProduct(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d, body %q", rec.Code, http.StatusOK, rec.Body)
 	}
-	want := `{"items":[{"product_id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","quantity":1,"subtotal":19999,"subtotal_text":"199,99 TL"}],"total":19999,"total_text":"199,99 TL"}` + "\n"
+	want := `{"items":[{"product_id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","quantity":1,"subtotal":19999,"subtotal_text":"199,99 TL","photo_url":"` + string(wantProducts[0].PhotoURL) + `"}],"total":19999,"total_text":"199,99 TL"}` + "\n"
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}

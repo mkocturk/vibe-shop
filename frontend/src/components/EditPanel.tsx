@@ -3,12 +3,14 @@ import { Button } from '@/components/ui/button'
 
 export type EditState = 'typing' | 'saving' | 'saved'
 
-/** The form beside the table of an admin page. children are its fields, and problem is what went wrong with the saving. */
+/** The form beside the table of an admin page. children are its fields, and problem is what went wrong with the saving.
+ * While waiting, it cannot be saved yet, but it can be changed. */
 export function EditPanel({
   title,
   subtitle,
   state,
   problem,
+  waiting = false,
   onSave,
   onCancel,
   children,
@@ -17,6 +19,7 @@ export function EditPanel({
   subtitle?: string
   state: EditState
   problem: string | undefined
+  waiting?: boolean
   onSave: () => void
   onCancel: () => void
   children: ReactNode
@@ -25,7 +28,7 @@ export function EditPanel({
 
   function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (!saving) onSave()
+    if (!saving && !waiting) onSave()
   }
 
   return (
@@ -48,7 +51,7 @@ export function EditPanel({
           <Button variant="outline" size="lg" disabled={saving} onClick={onCancel}>
             İptal
           </Button>
-          <Button type="submit" size="lg" disabled={saving}>
+          <Button type="submit" size="lg" disabled={saving || waiting}>
             Kaydet
           </Button>
         </div>

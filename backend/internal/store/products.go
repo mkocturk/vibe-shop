@@ -24,7 +24,7 @@ const MaxStock = 1_000_000
 const maxConnections = 25
 
 // Product is one row of the products table. Price is in kuruş: 19999 means 199.99 TL.
-// PriceText and InStock are not stored; they are filled in when the product is read.
+// PriceText, InStock and PhotoURL are not stored here; they are filled in when the product is read.
 //
 // Stock is never written to JSON: only an admin may see it, through StockForAdmin.
 // The default of 100 is for the products that were there before V9; new ones always get their stock written.
@@ -40,13 +40,25 @@ type Product struct {
 	CategoryID *int      `json:"-" gorm:"index"`
 	Category   *Category `json:"category"` // nil for a product without a category
 
+	PhotoURL PhotoURL `json:"photo_url" gorm:"-"`
+
 	StockForAdmin *int `json:"stock,omitempty" gorm:"-"`
 }
 
-// fill fills in the fields that are not stored.
-func (p *Product) fill() {
-	p.PriceText = formatTL(p.Price)
-	p.InStock = p.Stock > 0
+// fill fills in the fields that are not stored in the products table.
+func fill(conn *gorm.DB, products []Product) error {
+	ids := make([]int, len(products))
+	for i, product := range products {
+		ids[i] = product.ID
+	}
+	urls, err := photoURLs(conn, ids)
+	for i := range products {
+		p := &products[i]
+		p.PriceText = formatTL(p.Price)
+		p.InStock = p.Stock > 0
+		p.PhotoURL = urls[p.ID]
+	}
+	return err
 }
 
 // WithStock returns the product as an admin sees it, with the stock count.
@@ -83,6 +95,7 @@ func sqlState(err error) string {
 }
 
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
+// A shop from before V15 gets the sample photos, once.
 func Open(dsn string) error {
 	// GORM would log failed and slow statements with their values. Handlers log the errors.
 	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
@@ -106,6 +119,9 @@ func Open(dsn string) error {
 	if err := conn.AutoMigrate(&User{}, &Category{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
 		return err
 	}
+	if err := conn.Transaction(addPhotoTable); err != nil {
+		return err
+	}
 	var count int64
 	if err := conn.Model(&Product{}).Count(&count).Error; err != nil {
 		return err
@@ -124,22 +140,29 @@ func Open(dsn string) error {
 	return nil
 }
 
-// addSamples adds three products, each in a category. The categories may still be there from before.
+// samples are the products of a new shop. There they get the numbers 1, 2 and 3.
+var samples = []struct {
+	category string
+	product  Product
+	photo    string // in the folder photos
+}{
+	{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}, "tisort.webp"},
+	{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}, "kupa.webp"},
+	{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}, "defter.webp"},
+}
+
+// addSamples adds three products with photos, each in a category. The categories may still be there from before.
 func addSamples(tx *gorm.DB) error {
-	for _, sample := range []struct {
-		category string
-		product  Product
-	}{
-		{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}},
-		{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}},
-		{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}},
-	} {
+	for _, sample := range samples {
 		var category Category
 		if err := tx.Where(Category{NameKey: nameKey(sample.category)}).Attrs(Category{Name: sample.category}).FirstOrCreate(&category).Error; err != nil {
 			return err
 		}
 		sample.product.CategoryID = &category.ID
 		if err := tx.Create(&sample.product).Error; err != nil {
+			return err
+		}
+		if err := saveSamplePhoto(tx, sample.product.ID, sample.photo); err != nil {
 			return err
 		}
 	}
@@ -227,20 +250,22 @@ func Products(query ProductQuery) (ProductPage, error) {
 		return list, nil
 	}
 	err := products.Preload("Category").Order("id DESC").Limit(PageSize).Offset((query.Page - 1) * PageSize).Find(&list.Items).Error
-	for i := range list.Items {
-		list.Items[i].fill()
+	if err != nil {
+		return list, err
 	}
-	return list, err
+	return list, fill(db, list.Items)
 }
 
 // ProductByID returns the product with the given id, or false if there is none.
 func ProductByID(id int) (Product, bool, error) { return productByID(db, id) }
 
 func productByID(conn *gorm.DB, id int) (Product, bool, error) {
-	var product Product
-	result := conn.Preload("Category").Where("id = ?", id).Limit(1).Find(&product)
-	product.fill()
-	return product, result.RowsAffected == 1, result.Error
+	var products []Product
+	if err := conn.Preload("Category").Where("id = ?", id).Find(&products).Error; err != nil || len(products) == 0 {
+		return Product{}, false, err
+	}
+	err := fill(conn, products)
+	return products[0], true, err
 }
 
 // CreateProduct adds a product and returns it with its new id, or returns ErrCategoryNotFound.
@@ -320,7 +345,7 @@ func whyNotUpdated(tx *gorm.DB, id int, category CategoryChange) error {
 	return ErrStockChanged
 }
 
-// DeleteProduct deletes a product and takes it out of every cart, or returns ErrProductNotFound.
+// DeleteProduct deletes a product with its photo and takes it out of every cart, or returns ErrProductNotFound.
 // Orders keep their own copy of the name and price.
 func DeleteProduct(id int) error {
 	return db.Transaction(func(tx *gorm.DB) error {

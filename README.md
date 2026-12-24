@@ -15,7 +15,7 @@ Gerekenler: [Git](https://git-scm.com/downloads) ve [Docker Desktop](https://www
 2. `listening on :8080` yazısını görünce siteyi aç: <http://localhost:3000>
 3. `Giriş yap`'a, sonra `Hesap oluştur`'a bas ve alışverişe başla. Ad 3-30 karakterdir (`a-z`, `0-9`, `-`, `_`), parola en az 8.
 
-Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Mağazayı yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: siparişlerin kime ve nereye gideceği oradadır, durumlarını oradan değiştirirsin. Ürünleri, fiyatları, stoku ve kategorileri de oradan eklersin, değiştirirsin ve silersin.
+Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `Siparişlerim`'de görürsün. **Mağazayı yönetmek** için `admin` / `admin1234` ile gir ve üst menüden `Yönetim`'e bas: siparişlerin kime ve nereye gideceği oradadır, durumlarını oradan değiştirirsin. Ürünleri, fotoğrafları, fiyatları, stoku ve kategorileri de oradan eklersin, değiştirirsin ve silersin.
 
 İlk açılış indirme yüzünden birkaç dakika sürebilir. Girişi yapan Keycloak, siteden yarım dakika kadar sonra hazır olur ve yaklaşık 600 MB bellek kullanır; `Giriş yap` o zamana kadar pasiftir, sayfayı yenile.
 
@@ -27,7 +27,7 @@ Sipariş verirken teslimat bilgilerini yazarsın, siparişin nerede olduğunu `S
 
 **V8'den önce de kullandıysan:** eski veritabanı yeni sürümle açılmaz. `git pull`'dan sonra bir kez `docker compose down -v` çalıştır (**bütün veriler silinir**), sonra `docker compose up --build`.
 
-**V10 ya da sonrasından geliyorsan** sıfırlamak gerekmez: eski siparişler `Sipariş alındı` olur, teslimat bilgileri boş kalır.
+**V10 ya da sonrasından geliyorsan** sıfırlamak gerekmez: eski siparişler `Sipariş alındı` olur, teslimat bilgileri boş kalır. Örnek ürünlerin fotoğrafları kendiliğinden gelir.
 
 **V8 ya da V9'dan geliyorsan:** Keycloak'ın eski verisinde web istemcisi yoktur, giriş penceresinde hata çıkar. Ya her şeyi sıfırla ya da hesapları silmeden ekle: `docker compose up -d --build` ile aç, yarım dakika bekle ve kök klasörde bir kez çalıştır (Linux ve macOS):
 
@@ -71,6 +71,12 @@ curl localhost:8080/api/products -H "Authorization: Bearer $TOKEN" -d '{"name": 
 ```
 
 Kategori, içinde ürün olunca sitede düğme olarak görünür.
+
+Ürüne fotoğraf koymak (JPEG, PNG ya da WebP, en çok 1 MB; siteden yüklersen küçültmeyi site yapar):
+
+```
+curl -X PUT localhost:8080/api/products/2/photo -H "Authorization: Bearer $TOKEN" --data-binary @foto.jpg
+```
 
 Ürünler 12'şerli sayfalar halinde gelir, en yeni başta. Aramak (`tisort` da Tişört'ü bulur) ve sonraki sayfa:
 
@@ -143,7 +149,7 @@ npx playwright install chromium   # yalnızca ilk seferde
 npm run e2e
 ```
 
-`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir, kategori ve ürün ekler, stoku değiştirir, ürünü siler; sonunda açtığını kaldırır. Yaklaşık bir dakika sürer.
+`npm run e2e` ayrı bir mağaza açar, tarayıcıda müşteri olarak alışveriş yapar, yönetici olarak siparişi kargoya verir, kategori ve fotoğraflı ürün ekler, stoku ve fotoğrafı değiştirir, ürünü siler; sonunda açtığını kaldırır. Yaklaşık bir dakika sürer.
 
 `make` kuruluysa aynı işlerin kısa yolları var: `make up`, `make down`, `make run`, `make web`, `make check`, `make check-web`, `make e2e`. Tam liste için `make` yaz. Kurulu değilse (Windows'ta genelde yoktur) yukarıdaki komutlar yeter.
 
@@ -169,6 +175,7 @@ Testler için Docker açık olmalı; senin verilerine dokunmazlar. `gofmt -l .` 
 | `not enough stock` (`409`) | Sepetteki adet stoku geçiyor. Adeti azalt ya da yönetici stoku artırsın. |
 | `stock must be between 0 and 1000000` (`400`) | Ürün eklerken ya da değiştirirken `"stock"` göndermedin. |
 | Sipariş verirken `name`, `phone`, `city`, `district` ya da `address must be ...` (`400`) | `POST /api/orders` teslimat bilgisi ister. `api.http`'deki örneğe bak. |
+| `photo must be a JPEG, PNG or WebP file of at most 1 MB` (`400`) ya da `413 Request Entity Too Large` | Dosya büyük ya da başka türde. Siteden yükle, küçültmeyi o yapar. |
 | `only an admin can do this` (`403`) | Müşteri token'ı kullanıyorsun. Yönetici olarak giriş yap. Yöneticilik yeni verildiyse yeni token al. |
 | Sitede `Giriş yap` pasif ya da "Giriş şu an yapılamıyor" | Keycloak henüz açılmadı ya da kapalı. Yarım dakika bekleyip sayfayı yenile. |
 | Giriş penceresinde `Client not found` | Keycloak verisi eski sürümden kalma. "V8 ya da V9'dan geliyorsan" adımını uygula. |

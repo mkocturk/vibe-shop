@@ -87,7 +87,7 @@ function Details({ order }: { order: Order }) {
       <ul className="my-6 flex flex-col gap-4 border-y py-6">
         {order.items.map((item) => (
           <li key={item.product_id} className="flex items-center gap-4">
-            <ProductPhoto id={item.product_id} name="" className="size-16 shrink-0 rounded-md border" />
+            <ProductPhoto url={item.photo_url} name="" className="size-16 shrink-0 rounded-md border" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold wrap-anywhere">{item.name}</p>
               <p className="text-sm text-muted-foreground">{item.price_text} / adet</p>

@@ -1,5 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Locator } from '@playwright/test'
 import { logs } from './compose.ts'
+
+const file = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const mugPhoto = file('../src/assets/kupa.webp')
+const notebookPhoto = file('../../backend/internal/store/photos/defter.webp')
+
+/** The address of a photo that comes from the API and could be opened. */
+async function photoIn(place: Locator) {
+  const photo = place.locator('img[src^="/api/products/"]')
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  return photo.getAttribute('src')
+}
 
 test('a new customer shops, and an admin sends the order and changes the products', async ({ page, browser }) => {
   const username = 'musteri-1'
@@ -100,21 +112,28 @@ test('a new customer shops, and an admin sends the order and changes the product
     await admin.getByRole('combobox', { name: 'Kategori' }).selectOption('Oyuncak')
     await admin.getByRole('textbox', { name: 'Fiyat (TL)' }).fill('1.249,90')
     await admin.getByRole('textbox', { name: 'Stok' }).fill('3')
+    await admin.locator('input[type=file]').setInputFiles(mugPhoto)
+    await expect(admin.getByRole('button', { name: 'Değiştir' })).toBeVisible()
     await admin.getByRole('button', { name: 'Kaydet' }).click()
     await expect(admin.getByText('Kaydedildi')).toBeVisible()
     await expect(admin.getByRole('row', { name: /Araba Oyuncak 1\.249,90 TL 3 Stokta/ })).toBeVisible()
   })
 
-  await test.step('the customer finds it in the new category and buys two', async () => {
+  let firstPhoto: string | null
+
+  await test.step('the customer finds it with its photo in the new category and buys two', async () => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Oyuncak' }).click()
+    firstPhoto = await photoIn(page.getByRole('listitem').filter({ hasText: 'Araba' }))
     await page.getByRole('link', { name: 'Araba' }).click()
     await page.getByRole('button', { name: 'Artır' }).click()
     await page.getByRole('main').getByRole('button', { name: 'Sepete ekle' }).click()
     await expect(page.getByText('Sepete eklendi')).toBeVisible()
     await menu.getByRole('link', { name: 'Sepet, 2 ürün' }).click()
+    expect(await photoIn(page.getByRole('row', { name: /Araba/ }))).toBe(firstPhoto)
     await page.getByRole('button', { name: 'Siparişi ver' }).click() // the delivery details are those of the last order
     await expect(page.getByRole('region', { name: 'Sipariş #2' })).toContainText('2.499,80 TL')
+    expect(await photoIn(page.getByRole('region', { name: 'Sipariş #2' }))).toBe(firstPhoto)
   })
 
   await test.step('the admin, whose form was open meanwhile, is told so before the stock changes', async () => {
@@ -124,6 +143,23 @@ test('a new customer shops, and an admin sends the order and changes the product
     await expect(admin.getByRole('row', { name: /Araba .* 1 Stokta/ })).toBeVisible()
     await admin.getByRole('button', { name: 'Kaydet' }).click()
     await expect(admin.getByRole('row', { name: /Araba .* 10 Stokta/ })).toBeVisible()
+  })
+
+  await test.step('the admin changes the photo and then removes it, and the customer sees that after a reload', async () => {
+    const order = page.getByRole('region', { name: 'Sipariş #2' })
+    await admin.locator('input[type=file]').setInputFiles(notebookPhoto)
+    await expect(admin.getByRole('group', { name: 'Fotoğraf' }).locator('img[src^="blob:"]')).toBeVisible()
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByText('Kaydedildi')).toBeVisible()
+    await page.reload()
+    expect(await photoIn(order)).not.toBe(firstPhoto)
+
+    await admin.getByRole('button', { name: 'Kaldır' }).click()
+    await admin.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(admin.getByText('Kaydedildi')).toBeVisible()
+    await page.reload()
+    await expect(order).toContainText('Araba')
+    await expect(order.locator('img')).toHaveCount(0)
   })
 
   await test.step('the admin deletes the product, and the customer still has the order', async () => {

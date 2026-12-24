@@ -34,6 +34,8 @@ type CartItem struct {
 	Quantity     int    `json:"quantity"`
 	Subtotal     int    `json:"subtotal"`
 	SubtotalText string `json:"subtotal_text"`
+
+	PhotoURL PhotoURL `json:"photo_url" gorm:"-"` // of the product as it is now
 }
 
 // cartItemRow is one row of the cart_items table. A product has at most one row per user.
@@ -61,7 +63,7 @@ func CartOf(userID int) (Cart, error) {
 	}
 	cart.Total = fillAmounts(cart.Items)
 	cart.TotalText = formatTL(cart.Total)
-	return cart, nil
+	return cart, fillPhotos(db, cart.Items)
 }
 
 // fillAmounts fills in the price texts and subtotals of items and returns their total.

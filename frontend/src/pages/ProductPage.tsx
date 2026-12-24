@@ -43,7 +43,7 @@ function Details({ product }: { product: Product }) {
         </span>
       </nav>
       <div className="grid gap-10 md:grid-cols-2">
-        <ProductPhoto id={product.id} name={product.name} className="aspect-[1.34] w-full rounded-lg border" />
+        <ProductPhoto url={product.photo_url} name={product.name} className="aspect-[1.34] w-full rounded-lg border" />
         <div className="flex min-w-0 flex-col gap-4">
           <StockBadge inStock={product.in_stock} />
           <h1 className="text-3xl font-bold tracking-tight wrap-anywhere">{product.name}</h1>

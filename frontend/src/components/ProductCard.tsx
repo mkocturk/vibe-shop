@@ -7,7 +7,7 @@ import type { Product } from '@/lib/api'
 export function ProductCard({ product }: { product: Product }) {
   return (
     <li className="relative overflow-hidden rounded-lg border bg-card shadow-xs">
-      <ProductPhoto id={product.id} name={product.name} className="aspect-[1.58] w-full border-b" />
+      <ProductPhoto url={product.photo_url} name={product.name} className="aspect-[1.58] w-full border-b" />
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 font-semibold wrap-anywhere">

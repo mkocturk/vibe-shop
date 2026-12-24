@@ -1279,3 +1279,83 @@ Ayrı Compose projesi, Chromium ve Firefox: 13 ürünün ikinci sayfadaki sonunc
 - **V13'ten yükseltme:** temiz kopya V13 koduyla açıldı, ürün, sepet ve sipariş eklendi, aynı veriyle V14'e geçildi. Ürünler, kategoriler, sepet ve siparişler aynı kaldı.
 - **`api.http`:** 68 isteğin 68'i beklenen kodu verdi.
 - **Gizlilik:** token'sız isteğin ve gerçek bir müşteri token'ının yanıtlarında (ürünler, tek ürün, arama, sepet, siparişler, kategoriler) stok adedi ve `stock_counts` yok; aynı arama yönetici yanıtında bunları buldu. `stock=in` token'sız `401`, müşteriye `403`. API log'unda token, parola ve teslimat bilgisi yok.
+
+## 2026-12-24 · Görev 64: fotoğraf kaydetme, okuma, silme (API)
+
+**Go testleri, `-race`:** 121 test geçti; 6 yeni test kod yazılmadan başarısızdı. Yanıtı harfi harfine karşılaştıran 5 eski testin beklentisine `photo_url` eklendi. `gofmt`, `go vet`, build temiz. Aynı anda 4 yükleme, 1 fotoğraf silme ve ürün silme 30 kez denendi: sahipsiz fotoğraf ve `500` yok.
+
+Ayrı Compose projesi, gerçek Keycloak, curl ile:
+
+| Dosya | API'ye | Site adresinden |
+|---|---|---|
+| JPEG, PNG, WebP | `200` | `200` |
+| tam 1 MB | `200`, okununca aynı baytlar | `200` |
+| 1 MB ve bir bayt | `400` | `413`, nginx'in kendi sınırı |
+| adı `.jpg` olan metin, boş dosya | `400` | `400` |
+
+Müşteri `403`, token'sız `401`. `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.
+
+## 2026-12-24 · Görev 65: sepet, sipariş ve örnek fotoğraflar (API)
+
+**Go testleri, `-race`:** 123 test geçti; 2 yeni test ve beklentisi değişen eskiler kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+**V14'ten yükseltme** (ayrı Compose projesi): V14 koduyla ürün, sepet ve sipariş eklendi, aynı veriyle yeni koda geçildi. `photo_url` dışında ürünler, kategoriler, sepet ve siparişler bayt bayt aynı. 1, 2 ve 3 numaralı ürünler fotoğraflarını aldı; kaldırılan Kupa fotoğrafı yeniden başlatınca geri gelmedi.
+
+**Hız:** 10.000 ürün, her birinde yaklaşık 20 KB'lık fotoğraf (212 MB), 60 isteğin ortancası, yönetici olarak:
+
+| İstek | V14 | V15 |
+|---|---|---|
+| ilk sayfa | 3,0 ms | 3,4 ms |
+| 800. sayfa | 3,8 ms | 4,7 ms |
+| arama | 15,0 ms | 15,4 ms |
+| `stock=in` | 3,8 ms | 3,4 ms |
+
+### V15 ara kontrol (API)
+Bütün Go testleri `-race` ile geçti, `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.
+
+## 2026-12-24 · Görev 66: fotoğrafları gösterme (site)
+
+**Vitest:** 238 test geçti; 1 yeni ve beklentisi değişen 5 test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, dik (600x1200) ve yatay (1200x400) fotoğraf, Chromium ve Firefox:
+- Kart, ürün sayfası, sepet, sipariş ve yönetim tablosu fotoğrafı gösterdi, taşanı ortadan kırptı. Silinen ürün eski siparişte gri kutuyla göründü.
+- Yüklenemeyen fotoğraf (`500`) gri kutu oldu.
+- Bir oturumda ana sayfa iki kez, ayrıca dört sayfa daha açıldı; nginx kaydına göre her fotoğraf bir kez indi.
+- 1280 pikselde sayfa yana kaymadı. Fiyatı 999.999,99 TL ve stoku 1.000.000 olan üründe tablo kendi kutusu içinde 32 piksel kayar.
+
+## 2026-12-24 · Görev 67: seçme, değiştirme, kaldırma (site)
+
+**Vitest:** 248 test geçti; 10 yeni test kod yazılmadan başarısızdı. Lint ve build temiz. `canvas` Vitest'te olmadığı için küçültme aşağıda gerçek tarayıcıda denendi.
+
+Ayrı Compose projesi, Chromium ve Firefox, ikisinde de aynı sonuç:
+
+| Dosya | Kaydedilen |
+|---|---|
+| 4608x3456, 3,8 MB, yan çekilmiş ve konum bilgili JPEG | 900x1200 JPEG, dik, 277 KB (Firefox 323 KB), kamera bilgisi yok; küçültme 0,3 saniye |
+| saydam PNG, 800x500 | aynı boyda, zemini beyaz |
+| sıkışmayan 4000x4000 PNG, 48 MB | 1200x1200, 538 KB (Firefox 887 KB) |
+| 40x30 WebP | aynı boyda |
+| yarım JPEG, adı `.jpg` olan metin | `Bu dosya açılamadı...`, eski fotoğraf kaldı |
+
+- `Kaydet`'e çift tık tek ürün ve tek fotoğraf ekledi; ondan önce hiçbir şey gitmedi. `İptal` kayıtlı fotoğrafı geri getirdi, aynı dosya ikinci kez seçilebildi.
+- Fotoğraf isteği kesilince mesaj çıktı ve seçim kaldı; ikinci `Kaydet` fotoğrafı koydu, ürün tek kaldı.
+- Klavyeyle kaldırma ve dosya penceresini açma çalıştı. 1280 pikselde sayfa yana kaymadı.
+
+`13.jpeg` ile karşılaştırıldı; önizleme spec'teki gibi ürün kartının oranındadır. Bir fotoğraf 300 KB sayılırsa 1.000 fotoğraf yaklaşık 300 MB tutar, plandaki tahmin gibi.
+
+### V15 ara kontrol (site)
+Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf tabloda ve mağazada göründü.
+
+## 2026-12-24 · Görev 68: uçtan uca test, belgeler, V15 son kontrol
+
+- `npm run e2e` art arda 3 kez geçti, her biri yaklaşık 1 dakika. Yeni adımlar: yönetici fotoğraflı ürün ekler; müşteri aynı fotoğrafı kartta, sepette ve siparişte görür; yönetici değiştirir, müşteri yenileyince başka adresli fotoğrafı görür; yönetici kaldırır, siparişte görsel kalmaz.
+- Go: 123 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Arayüz: 248 test geçti, lint ve build temiz.
+- README adımları temiz kopyada çalıştı, yeni fotoğraf komutu `200` verdi. `api.http`: 76 istek, hepsi beklenen yanıtı verdi. Log'larda token, parola ve teslimat bilgisi yok.
+
+| V15 son kontrol | Sonuç |
+|---|---|
+| Uçtan uca test eklemeyi, görmeyi, değiştirmeyi, kaldırmayı dener | geçti, 3 kez |
+| 4608x3456 fotoğraf ve saydam PNG, Chromium ve Firefox | geçti (Görev 67) |
+| Fotoğraf olmayan `.jpg`, başlığı `image/jpeg` | API `400` verdi |
+| V14 verisi sıfırlamadan açılır, üç fotoğraf yerinde, kaldırılan geri gelmez | geçti (Görev 65); geri gelmediği bugün yeniden denendi |
+| 10.000 ürün ve fotoğrafla liste V14 hızında | 3,4 ms, V14'te 3,0 ms (Görev 65). Sunucu kodu o günden beri değişmedi |

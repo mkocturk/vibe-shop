@@ -10,6 +10,7 @@ export type Product = {
   price_text: string
   in_stock: boolean
   category: Category | null
+  photo_url: string | null
 }
 
 /** One page of a product list. total and page_count are about the whole list. */
@@ -31,6 +32,7 @@ export type CartItem = {
   quantity: number
   subtotal: number
   subtotal_text: string
+  photo_url: string | null // of the product as it is now, also in an order
 }
 
 export type Cart = { items: CartItem[]; total: number; total_text: string }
@@ -97,7 +99,9 @@ export const adminErrorText = (error: unknown) =>
 export const isCategoryGone = (error: unknown) => error instanceof ApiError && error.message === 'category not found'
 export const isStockChanged = (error: unknown) => error instanceof ApiError && error.message === 'stock has changed'
 
-/** With auth, the request is sent in the name of who is logged in. */
+export const isPhotoGone = (error: unknown) => error instanceof ApiError && error.message === 'photo not found'
+
+/** With auth, the request is sent in the name of who is logged in. The body is a file, or something to send as JSON. */
 async function request<T>(method: string, path: string, { auth, body }: { auth?: Auth; body?: unknown } = {}): Promise<T> {
   const headers = new Headers()
   if (auth) {
@@ -105,11 +109,11 @@ async function request<T>(method: string, path: string, { auth, body }: { auth?:
     if (!token) throw new ApiError(401, 'nobody is logged in')
     headers.set('Authorization', `Bearer ${token}`)
   }
-  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  if (body !== undefined) headers.set('Content-Type', body instanceof Blob ? body.type : 'application/json')
   const response = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new ApiError(response.status, (await response.text()).trim())
@@ -173,6 +177,11 @@ export const createProduct = (auth: Auth, input: ProductInput) => request<AdminP
 /** Fails with a 409 when the stock is not expectedStock any more, because of an order for example. */
 export const updateProduct = (auth: Auth, id: number, input: ProductInput, expectedStock: number) =>
   request<AdminProduct>('PUT', `/api/products/${id}`, { auth, body: { ...input, expected_stock: expectedStock } })
+
+/** Takes the place of the photo the product may have. */
+export const setPhoto = (auth: Auth, id: number, photo: Blob) =>
+  request<AdminProduct>('PUT', `/api/products/${id}/photo`, { auth, body: photo })
+export const deletePhoto = (auth: Auth, id: number) => request<void>('DELETE', `/api/products/${id}/photo`, { auth })
 
 /** Takes the product out of the carts too. The orders keep it. */
 export const deleteProduct = (auth: Auth, id: number) => request<void>('DELETE', `/api/products/${id}`, { auth })

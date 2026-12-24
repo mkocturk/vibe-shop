@@ -1,18 +1,15 @@
 import { ImageIcon } from 'lucide-react'
-import defter from '@/assets/defter.webp'
-import kupa from '@/assets/kupa.webp'
-import tisort from '@/assets/tisort.webp'
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
 
-// The API has no photos. The three sample products get theirs here, by product number.
-const photos: Record<number, string> = { 1: tisort, 2: kupa, 3: defter }
-
-export function ProductPhoto({ id, name, className }: { id: number; name: string; className?: string }) {
-  const photo = photos[id]
-  if (photo) return <img src={photo} alt={name} className={cn('object-cover', className)} />
+/** A grey box when there is no photo, or when it cannot be loaded. What does not fit is cropped around the middle.
+ * className gives the size. With an empty name, the photo only decorates. */
+export function ProductPhoto({ url, name, className }: { url: string | null; name: string; className?: string }) {
+  const [failed, setFailed] = useState<string>()
+  if (url && url !== failed) return <img src={url} alt={name} onError={() => setFailed(url)} className={cn('object-cover', className)} />
   return (
     <div className={cn('flex items-center justify-center bg-neutral-100 text-neutral-400', className)}>
-      <ImageIcon aria-hidden className="size-1/6" />
+      <ImageIcon aria-hidden className="size-1/6 min-h-4 min-w-4" />
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { AdminProduct } from '@/lib/api'
-import { admin, ayse, cart, defter, fakeApi, fakeAuth, json, kalem, open, text, tisort } from '@/test/helpers'
+import { shrinkPhoto } from '@/lib/photo'
+import { admin, ayse, cart, defter, fakeApi, fakeAuth, json, kalem, open, photosIn, text, tisort } from '@/test/helpers'
 
 const LIST = 'GET /api/products'
 const PAGE = '/yonetim/urunler'
@@ -37,6 +38,7 @@ test('lists the products with their stock, and counts them', async () => {
     ['3', 'Defter', 'Kırtasiye', '45,00 TL', '0', 'Tükendi'],
     ['1', 'Tişört', 'Giyim', '199,99 TL', '100', 'Stokta'],
   ])
+  expect(photosIn(screen.getByRole('table'))).toEqual([notebook.photo_url, shirt.photo_url])
   expect(box('Toplam ürün')).toHaveTextContent('14')
   expect(box('Toplam ürün')).toHaveAttribute('aria-current', 'true')
   expect(box('Stokta')).toHaveTextContent('13')
@@ -167,7 +169,7 @@ test('a customer does not find the page', async () => {
 })
 
 const kitchen = { id: 2, name: 'Mutfak' }
-const mug: AdminProduct = { id: 2, name: 'Kupa', price: 8990, price_text: '89,90 TL', in_stock: true, stock: 40, category: kitchen }
+const mug: AdminProduct = { id: 2, name: 'Kupa', price: 8990, price_text: '89,90 TL', in_stock: true, stock: 40, category: kitchen, photo_url: null }
 const CATEGORIES = 'GET /api/categories'
 const categories = json([{ id: 1, name: 'Giyim', product_count: 1 }, { ...kitchen, product_count: 1 }])
 const SAVE = 'PUT /api/products/2'
@@ -179,7 +181,7 @@ const values = () => ['Ad', 'Kategori', 'Fiyat (TL)', 'Stok'].map((name) => (fie
 const sent = (fetch: ReturnType<typeof fakeApi>) =>
   fetch.mock.calls
     .filter(([, init]) => init?.method && init.method !== 'GET')
-    .map(([url, init]) => [init!.method, url, init!.body && JSON.parse(String(init!.body))])
+    .map(([url, init]) => [init!.method, url, init!.body instanceof Blob ? init!.body : init!.body && JSON.parse(String(init!.body))])
 
 async function retype(name: string, value: string) {
   await userEvent.clear(field(name))
@@ -449,4 +451,187 @@ test('after the last product of the last page, the page before it opens', async 
   answers[LIST + '?page=2'] = list([], { page: 2, count: 1, stock: counts(12, 0) })
   await pressDelete()
   await waitFor(async () => expect(await names()).toEqual(['Kalem']))
+})
+
+// jsdom cannot open images. What the browser really does with them is tried in the end-to-end test.
+vi.mock('@/lib/photo')
+const small = new Blob(['a small photo'], { type: 'image/jpeg' })
+beforeEach(() => {
+  vi.mocked(shrinkPhoto).mockReset().mockResolvedValue(small)
+  let made = 0
+  URL.createObjectURL = vi.fn(() => `blob:${++made}`)
+  URL.revokeObjectURL = vi.fn()
+})
+
+const PHOTO = 'PUT /api/products/2/photo'
+const NO_PHOTO = 'DELETE /api/products/2/photo'
+const NOT_SAVED = 'Ürün kaydedildi ama fotoğraf kaydedilemedi, tekrar dene'
+const pictured: AdminProduct = { ...mug, photo_url: '/api/products/2/photo?v=a1' }
+const repictured: AdminProduct = { ...mug, photo_url: '/api/products/2/photo?v=b2' }
+const big = new File(['a big photo'], 'kupa.png', { type: 'image/png' })
+
+const photoField = () => screen.getByRole('group', { name: 'Fotoğraf' })
+const preview = () => photosIn(photoField())
+const choose = (file = big) => userEvent.upload(photoField().querySelector<HTMLInputElement>('input[type=file]')!, file)
+
+test('a photo is chosen, seen at once, and stored with Kaydet', async () => {
+  const answers: Answers = { [SAVE]: json(mug), [PHOTO]: json(repictured) }
+  const fetch = await openForm(answers)
+  expect(preview()).toEqual([])
+  expect(screen.queryByRole('button', { name: 'Kaldır' })).not.toBeInTheDocument()
+  expect(button('Fotoğraf seç')).toBeEnabled()
+  await choose()
+  await waitFor(() => expect(preview()).toEqual(['blob:1']))
+  expect(shrinkPhoto).toHaveBeenCalledExactlyOnceWith(big)
+  expect(button('Değiştir')).toBeEnabled()
+  expect(sent(fetch)).toEqual([])
+
+  answers[LIST] = list([repictured])
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch)).toEqual([
+    ['PUT', '/api/products/2', { name: 'Kupa', price: 8990, stock: 40, category_id: 2, expected_stock: 40 }],
+    ['PUT', '/api/products/2/photo', small],
+  ])
+  const init = fetch.mock.calls.find(([url]) => url === '/api/products/2/photo')![1]!
+  expect(new Headers(init.headers).get('Authorization')).toBe('Bearer test-token')
+  expect(new Headers(init.headers).get('Content-Type')).toBe('image/jpeg')
+  expect(preview()).toEqual([repictured.photo_url])
+  await waitFor(() => expect(photosIn(screen.getByRole('table'))).toEqual([repictured.photo_url]))
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1')
+
+  // It is stored: saving again sends only the product.
+  await userEvent.click(button('Kaydet'))
+  await waitFor(() => expect(sent(fetch)).toHaveLength(3))
+})
+
+test('a photo is removed only with Kaydet, and cancel takes the choice back', async () => {
+  const answers: Answers = { [LIST]: list([pictured]), [SAVE]: json(pictured), [NO_PHOTO]: gone }
+  const fetch = await openForm(answers)
+  expect(preview()).toEqual([pictured.photo_url])
+  await userEvent.click(button('Kaldır'))
+  expect(preview()).toEqual([])
+  expect(button('Fotoğraf seç')).toHaveFocus() // the button that was pressed is gone
+  await userEvent.click(button('İptal'))
+  expect(preview()).toEqual([pictured.photo_url])
+  await choose()
+  await waitFor(() => expect(preview()).toEqual(['blob:1']))
+  await userEvent.click(button('İptal'))
+  expect(preview()).toEqual([pictured.photo_url])
+  expect(sent(fetch)).toEqual([])
+
+  await userEvent.click(button('Kaldır'))
+  answers[LIST] = list([mug])
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch).map(([method, url]) => `${method} ${url}`)).toEqual([SAVE, NO_PHOTO])
+  expect(preview()).toEqual([])
+  await waitFor(() => expect(photosIn(screen.getByRole('table'))).toEqual([]))
+})
+
+test('a photo that is already gone counts as removed', async () => {
+  await openForm({ [LIST]: list([pictured]), [SAVE]: json(pictured), [NO_PHOTO]: text('photo not found', 404) })
+  await userEvent.click(button('Kaldır'))
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(preview()).toEqual([])
+})
+
+test('choosing and then removing a photo that was never stored sends nothing about it', async () => {
+  const fetch = await openForm({ [SAVE]: json(mug) })
+  await choose()
+  await userEvent.click(await screen.findByRole('button', { name: 'Kaldır' }))
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch).map(([method, url]) => `${method} ${url}`)).toEqual([SAVE])
+})
+
+test('a file that cannot be opened is said, and the old photo stays', async () => {
+  await openForm({ [LIST]: list([pictured]) })
+  vi.mocked(shrinkPhoto).mockRejectedValueOnce(new Error('not an image'))
+  await choose()
+  expect(await screen.findByText('Bu dosya açılamadı. JPEG, PNG ya da WebP seç.')).toBeVisible()
+  expect(button('Değiştir')).toHaveAccessibleDescription('Bu dosya açılamadı. JPEG, PNG ya da WebP seç.')
+  expect(preview()).toEqual([pictured.photo_url])
+  await choose() // the same file again, which must not be ignored
+  await waitFor(() => expect(preview()).toEqual(['blob:1']))
+  expect(screen.queryByText(/Bu dosya açılamadı/)).not.toBeInTheDocument()
+})
+
+test('saving waits for a photo that is still being opened, and cancel leaves it out', async () => {
+  let opened: (photo: Blob) => void = () => {}
+  const fetch = await openForm({ [SAVE]: json(mug) })
+  vi.mocked(shrinkPhoto).mockImplementation(() => new Promise((resolve) => (opened = resolve)))
+  await choose()
+  expect(button('Kaydet')).toBeDisabled()
+  await userEvent.type(field('Ad'), '{Enter}')
+  expect(sent(fetch)).toEqual([])
+  await userEvent.click(button('İptal'))
+  expect(button('Kaydet')).toBeEnabled()
+  await act(async () => opened(small))
+  expect(preview()).toEqual([])
+})
+
+test('of two photos chosen one after the other, the last one counts', async () => {
+  const opened: ((photo: Blob) => void)[] = []
+  await openForm({})
+  vi.mocked(shrinkPhoto).mockImplementation(() => new Promise((resolve) => opened.push(resolve)))
+  await choose()
+  await choose()
+  await act(async () => opened[1](small))
+  expect(preview()).toEqual(['blob:1'])
+  await act(async () => opened[0](new Blob(['the first one'])))
+  expect(preview()).toEqual(['blob:1'])
+  expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(small)
+})
+
+test('when only the photo of a new product fails, a second try does not add the product again', async () => {
+  const PEN_PHOTO = 'PUT /api/products/12/photo'
+  const answers: Answers = { [ADD]: json(pen, 201), [PEN_PHOTO]: text('internal server error', 500) }
+  const fetch = await openForm(answers, 'Yeni ürün')
+  await choose()
+  await userEvent.type(field('Ad'), 'Kalem')
+  await userEvent.type(field('Fiyat (TL)'), '15')
+  await userEvent.type(field('Stok'), '40')
+  answers[LIST] = list([pen, mug])
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SAVED)
+  expect(screen.queryByText('Kaydedildi')).not.toBeInTheDocument()
+  expect(screen.getByText('Kalem · ID 12')).toBeVisible()
+  expect(preview()).toEqual(['blob:1'])
+  await waitFor(async () => expect(await names()).toEqual(['Kalem', 'Kupa']))
+
+  const drawn = { ...pen, photo_url: '/api/products/12/photo?v=c3' }
+  Object.assign(answers, { 'PUT /api/products/12': json(pen), [PEN_PHOTO]: json(drawn), [LIST]: list([drawn, mug]) })
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch).map(([method, url]) => `${method} ${url}`)).toEqual([ADD, PEN_PHOTO, 'PUT /api/products/12', PEN_PHOTO])
+  expect(preview()).toEqual([drawn.photo_url])
+})
+
+test('says when a photo cannot be removed, and when the product went away before its photo came', async () => {
+  const answers: Answers = { [LIST]: list([pictured]), [SAVE]: json(pictured), [NO_PHOTO]: text('internal server error', 500) }
+  await openForm(answers)
+  await userEvent.click(button('Kaldır'))
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SAVED)
+  expect(preview()).toEqual([])
+  answers[NO_PHOTO] = text('product not found', 404)
+  await userEvent.click(button('Kaydet'))
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Bu ürün artık yok'))
+})
+
+test('the photo is not sent when the stock had changed, and goes with the next try', async () => {
+  const answers: Answers = { [SAVE]: changed, [ONE]: json({ ...mug, stock: 35 }), [PHOTO]: json({ ...repictured, stock: 35 }) }
+  const fetch = await openForm(answers)
+  await choose()
+  await waitFor(() => expect(preview()).toEqual(['blob:1']))
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText(WARNING)).toBeVisible()
+  expect(preview()).toEqual(['blob:1'])
+  expect(sent(fetch).map(([method, url]) => `${method} ${url}`)).toEqual([SAVE])
+  answers[SAVE] = json({ ...mug, stock: 35 })
+  await userEvent.click(button('Kaydet'))
+  expect(await screen.findByText('Kaydedildi')).toBeVisible()
+  expect(sent(fetch).map(([method, url]) => `${method} ${url}`)).toEqual([SAVE, SAVE, PHOTO])
 })

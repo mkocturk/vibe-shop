@@ -12,6 +12,15 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - `409` yeni stoku söylemez. Site ürünü yeniden okur: stok o arada bir daha değişmiş olabilir ve form ürünün son halini ister.
 - Ürün okurken `Authorization` başlığı yoksa istek token'sızdır; varsa, boş bile olsa, doğrulanır.
 
+## Fotoğraf
+- `product_photos` ayrı tablodur: ürün sorguları dosyayı yanlışlıkla okuyamaz. 10.000 fotoğrafla ürün listesi V14'teki hızındadır (`test-log.md`, Görev 65).
+- Ürün silinince fotoğrafı `ON DELETE CASCADE` siler. Sepetteki engel burada yoktur: tablo yeni olduğu için GORM kuralı baştan ekledi.
+- `v`, içeriğin SHA-256 özetinin başıdır. Adresler, ürünler ya da kalemler okunduktan sonra tek ek sorguyla bulunur; üçü de aynı fonksiyonu kullanır. Sipariş verirken bu sorgu işlemin içindedir: sipariş kaydolup yanıtı hata olmasın.
+- `immutable` yalnızca adresteki `v` bugünküyse verilir. Yoksa, tam değişirken gelen istek yeni fotoğrafı eski adresle bir yıl saklatırdı.
+- Tür `http.DetectContentType` ile bulunur, dosyanın tamamı çözülmez: Go'nun standart kütüphanesinde WebP yoktur. Başı doğru, gerisi bozuk dosya kabul edilir, sitede gri kutu görünür.
+- Tablo ve var olan mağazanın üç fotoğrafı aynı işlemde yazılır: yarıda kesilirse tablo da oluşmaz, sonraki açılış yeniden dener. "Bir kez" kuralı tablonun yokluğuna bakar. Fotoğraflar `go:embed` ile programın içindedir.
+- nginx'in gövde sınırı da 1 MB'tır: site adresinden gönderilen daha büyük dosya API'ye ulaşmadan `413` alır. Site bu boyu göndermez.
+
 ## Arama ve sayfalama
 - Ad ile aranan yazı aynı SQL ifadesinden geçer: `translate(...)` Türkçe ve şapkalı harfleri sade harfe çevirir (`İ`, `I` ve `ı` → `i`), sonra `lower()`. Türkçe harfler `lower()`'dan önce çevrildiği için sonuç veritabanının dil ayarına bağlı kalmaz. Ayrı arama sütunu yoktur: eski ürünler kendiliğinden aranır, güncellenecek ikinci bir değer olmaz.
 - Eşleşme `strpos(...) > 0` iledir, `LIKE` değil: `%` ve `_` için kaçış gerekmez.
@@ -75,12 +84,16 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Elimizde anahtar varken tanınmayan anahtarla imzalı token `401` alır, o sırada Keycloak'a ulaşılamasa bile.
 
 ## Arayüz
-- Klasörler: `src/pages/` (sayfalar), `src/components/` (`ui/` shadcn'den gelir), `src/lib/` (`api.ts`, `auth.ts`), `src/assets/` (fotoğraflar), `e2e/`.
+- Klasörler: `src/pages/` (sayfalar), `src/components/` (`ui/` shadcn'den gelir), `src/lib/` (`api.ts`, `auth.ts`), `src/assets/` (tanıtım alanının görselleri), `e2e/`.
 - API'ye yalnızca `api.ts` gider: token'ı ekler, hatayı durum koduyla taşır. Türkçe karşılıklar tek yerdedir. Stok hatasında ürünün adı `not enough stock: ` sonrasından alınır.
 - Sunucudan gelen veri için ayrı bir kütüphane yok; menüdeki adet ve sepet sayfası aynı sepeti bir React context'inden okur. Sepeti değiştiren her istek yeni sepeti döndürdüğü için yeniden okumak gerekmez.
 - Sepet istekleri sırayla gider (`cart.tsx`): yanıtlar karışıp eski sepet yenisinin yerine geçmesin.
 - `Siparişi ver`'e basmak adet alanından da çıkarır, bu da sepeti değiştirir. Basıldığı andaki sepet değiştiyse sipariş gönderilmez: müşteri önce yeni toplamı ya da hatayı görür.
-- Ürün fotoğrafları `design/1.jpeg`'den kırpılır.
+- Tanıtım alanının ve örnek ürünlerin görselleri `design/1.jpeg`'den kırpılmıştır.
+- Ürün fotoğrafı sıradan bir `<img>`'dir, `api.ts`'ten geçmez: herkese açıktır, token istemez, tarayıcı kendisi saklar.
+- Fotoğrafı `src/lib/photo.ts` küçültür: `createImageBitmap` (telefonun yan çevirme bilgisini uygular), beyaz zeminli `canvas`, JPEG. Sonuç 1 MB'ı geçerse kalite düşürülür. Vitest'in ortamında `canvas` yoktur, orada taklit edilir; gerçeğini uçtan uca test dener.
+- Fotoğraf açılırken `Kaydet` beklenir, yoksa seçim sessizce dışarıda kalırdı. Ürün kaydedilince form hemen onun numarasını alır, fotoğraf sonra gider: yeniden `Kaydet` ekleme değil güncelleme olur.
+- Kaldırırken gelen `photo not found` başarı sayılır: istenen zaten olmuştur.
 - Kontrol komutları: `npm test`, `npm run build` (içinde `tsc`), `npm run e2e`. Sürümler `package-lock.json` ile sabitlenir.
 - Formun içeriği `CartPage`'in kendisinde durur, sepet içeriğinde değil: sepet yeniden okunurken o parça sayfadan kalkabilir ve yazılanlar silinirdi.
 - Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
