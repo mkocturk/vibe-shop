@@ -40,7 +40,9 @@ export type Cart = { items: CartItem[]; total: number; total_text: string }
 /** Who gets an order, and where. */
 export type Delivery = { name: string; phone: string; city: string; district: string; address: string }
 
-export type OrderStatus = 'received' | 'shipped' | 'delivered'
+/** The statuses an order goes through, which an admin can choose. */
+export type OrderStep = 'received' | 'shipped' | 'delivered'
+export type OrderStatus = OrderStep | 'cancelled'
 
 /** The times are null for a step that is not reached or was skipped, and delivery for the orders from before V13. */
 export type Order = Cart & {
@@ -49,11 +51,26 @@ export type Order = Cart & {
   status: OrderStatus
   shipped_at: string | null
   delivered_at: string | null
+  cancelled_at: string | null
+  cancelled_by: 'customer' | 'admin' | null
   delivery: Delivery | null
 }
 
+/** Why a customer cancels their order. */
+export type CustomerReason = 'changed_mind' | 'wrong_product' | 'wrong_address' | 'other'
+/** Why something in a cancelled order cannot be sold again. */
+export type StockReason = 'damaged' | 'missing' | 'used' | 'other'
+
+/** restocked is null until the order is cancelled. Without a reason, 0 means that the product had been deleted. */
+export type AdminOrderItem = CartItem & { restocked: number | null; restock_reason: StockReason | null; restock_note: string | null }
+
 /** An order as an admin sees it. The username is null until the customer's first visit since V13. */
-export type AdminOrder = Order & { customer: { id: number; username: string | null } }
+export type AdminOrder = Omit<Order, 'items'> & {
+  items: AdminOrderItem[]
+  cancel_reason: CustomerReason | null
+  cancel_note: string | null
+  customer: { id: number; username: string | null }
+}
 export type AdminOrderPage = { items: AdminOrder[]; total: number; page: number; page_count: number }
 
 /** How many products these are together: two shirts and a mug are 3. */
@@ -76,6 +93,13 @@ export function outOfStockName(error: unknown) {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
 
+const ALREADY_SHIPPED = 'order has already been shipped'
+const ALREADY_CANCELLED = 'order is cancelled'
+
+/** Whether an order was not cancelled because of what became of it meanwhile. */
+export const isTooLateToCancel = (error: unknown) =>
+  error instanceof ApiError && (error.message === ALREADY_SHIPPED || error.message === ALREADY_CANCELLED)
+
 /** What to tell the person when a request fails. The only place that knows the API's English texts. */
 export function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -88,6 +112,8 @@ export function errorText(error: unknown) {
     if (error.message === 'cart is empty') return 'Az önce sipariş verdiysen Siparişlerim sayfasındadır'
     if (error.message === 'a category with this name already exists') return 'Bu adda bir kategori zaten var'
     if (error.message === 'category not found') return 'Bu kategori artık yok'
+    if (error.message === ALREADY_SHIPPED) return 'Sipariş kargoya verildi, artık iptal edilemez'
+    if (error.message === ALREADY_CANCELLED) return 'Bu sipariş zaten iptal edilmiş'
   }
   return 'Bir şeyler ters gitti, tekrar dene'
 }
@@ -148,6 +174,18 @@ export const createOrder = (auth: Auth, delivery: Delivery) => request<Order>('P
 /** The orders of who is logged in, newest first. */
 export const listOrders = (auth: Auth) => request<Order[]>('GET', '/api/orders', { auth })
 
+export const getOrder = (auth: Auth, id: number) => request<Order>('GET', `/api/orders/${id}`, { auth })
+/** Cancels an own order that is not shipped yet, and returns it as it is then. A note belongs to the reason other. */
+export const cancelOwnOrder = (auth: Auth, id: number, reason?: CustomerReason, note?: string) =>
+  request<Order>('POST', `/api/orders/${id}/cancel`, { auth, body: { reason, note } })
+
+/** What an admin says about one product of an order they cancel. The reason is there only when not everything is fit,
+ * and the note only with the reason other. */
+export type RestockItem = { product_id: number; restock: number; reason?: StockReason; note?: string }
+/** Cancels any order, and returns it as it is then. For an admin. */
+export const cancelAnyOrder = (auth: Auth, id: number, items: RestockItem[]) =>
+  request<AdminOrder>('POST', `/api/admin/orders/${id}/cancel`, { auth, body: { items } })
+
 /** One page of the orders of everyone, newest first, only those with the status if there is one. For an admin. */
 export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStatus; page: number }) {
   const query = new URLSearchParams()
@@ -157,7 +195,7 @@ export function listAllOrders(auth: Auth, { status, page }: { status?: OrderStat
 }
 
 /** Gives an order another status, and returns the order as it is then. For an admin. */
-export const setOrderStatus = (auth: Auth, id: number, status: OrderStatus) =>
+export const setOrderStatus = (auth: Auth, id: number, status: OrderStep) =>
   request<AdminOrder>('PUT', `/api/admin/orders/${id}/status`, { auth, body: { status } })
 
 /** One page of the products whose name has search in it, only those in stock or sold out if asked. For an admin. */

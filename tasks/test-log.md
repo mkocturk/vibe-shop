@@ -1359,3 +1359,56 @@ Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf
 | Fotoğraf olmayan `.jpg`, başlığı `image/jpeg` | API `400` verdi |
 | V14 verisi sıfırlamadan açılır, üç fotoğraf yerinde, kaldırılan geri gelmez | geçti (Görev 65); geri gelmediği bugün yeniden denendi |
 | 10.000 ürün ve fotoğrafla liste V14 hızında | 3,4 ms, V14'te 3,0 ms (Görev 65). Sunucu kodu o günden beri değişmedi |
+
+## 2026-12-24 · Görev 69: müşteri iptali (API)
+
+- Go: 132 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Aynı anda gelen 20 iptalden biri `200`, 19'u `409` aldı ve stok bir kez arttı. 20 siparişin her birinde aynı anda gelen iptal ve kargoya vermeden yalnızca biri geçti.
+- V15 koduyla açılmış mağaza (4 sipariş) V16 ile sıfırlamadan açıldı: eski siparişler ve stoklar aynı, iki yeni alan `null`.
+
+| curl, sipariş #1 | Yanıt |
+|---|---|
+| başka müşteri, yönetici | `404 order not found` |
+| token'sız | `401` |
+| `changed_mind` ile not | `400` |
+| kargodaki ve teslim edilmiş sipariş | `409 order has already been shipped` |
+| sahibi, `other` ve notla | `200`, stok 93'ten 94'e çıktı |
+| yeniden iptal, kargoya verme | `409 order is cancelled` |
+
+Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında ve log'da yok.
+
+## 2026-12-24 · Görev 70: yönetici iptali (API)
+
+- Go: 136 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Spec'teki her `400` satırı ayrı denendi, hiçbiri siparişi ya da stoku değiştirmedi. 20 siparişin her birinde müşteri ve yönetici aynı anda iptal etti; biri geçti, stok bir kez arttı.
+- curl: teslim edilmiş 3 Kupa'lık sipariş bir kırıkla iptal edildi, stok 94'ten 96'ya çıktı. Müşteri `cancelled_by: admin` gördü, nedeni görmedi. Müşterinin yönetici adresi `403`, ikinci iptal `409`.
+
+### V16 ara kontrol (API)
+`api.http`: 86 isteğin 85'i beklenen yanıtı verdi; kalan giriş isteği, deneme hesabının parolası dosyadakinden farklı olduğu için `400` aldı (Görev 73'te 86'sı da geçti). Log'da not yok.
+
+## 2026-12-24 · Görev 71: müşteri iptali (site)
+
+- 265 arayüz testi geçti, lint ve build temiz.
+- Chromium ve Firefox, gerçek API ile: iptal yalnızca klavyeyle yapıldı; `Escape` istek göndermedi ve odak düğmeye döndü; çift tık tek istek gönderdi; pencere açıkken kargoya verilen siparişte `Sipariş kargoya verildi, artık iptal edilemez` çıktı ve sipariş yenilendi; mağazanın iptal ettiği siparişte neden sayfada yok.
+- Tarayıcıda iki hata bulundu ve düzeltildi: `Kapat` odağı almıyordu; dört adımlı çizgi (teslimden sonra iptal) yan yana sığmıyordu, artık alt alta çizilir. Kullanıcı deneme mağazasında görüp onayladı.
+
+## 2026-12-24 · Görev 72: yönetici iptali (site)
+
+- 275 arayüz testi geçti, lint ve build temiz.
+- Chromium ve Firefox, gerçek API ile: teslim edilmiş siparişte üç alan boş geldi, boşken istek gitmedi; bir ürün kırık, biri `Diğer` ve notla iptal edildi, stok yalnızca uygun adetler kadar arttı. Çift tık tek istek gönderdi, fare tekerleği adedi değiştirmedi. Silinmiş üründe `Ürün silinmiş, stoka dönmedi` yazdı. Pencere açıkken müşterinin iptal ettiği sipariş, süzgeçten çıkmış olsa da son haliyle göründü.
+- Bulunan ve düzeltilen hata: 480 piksel yükseklikte, altı ürünlü siparişte pencerenin içi Chromium'da kaymıyor, düğmeler alanların üstüne biniyordu.
+- `15.jpeg` ve `16.jpeg` ile karşılaştırıldı.
+
+### V16 ara kontrol (site)
+Müşteri ve yönetici iptali sitede baştan sona denendi.
+
+## 2026-12-24 · Görev 73: uçtan uca test, belgeler, V16 son kontrol
+
+- `npm run e2e` art arda 3 kez geçti, her biri yaklaşık 1 dakika. Yeni adımlar: müşteri siparişini notla iptal eder, iki araba stoka döner; yönetici teslim edilmiş siparişi bir tişörtü kırık olarak iptal eder, stoka bir tişört döner; müşteri `Mağaza iptal etti` yazısını görür, nedeni görmez.
+- Go: 136 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Arayüz: 275 test geçti, lint ve build temiz.
+- Temiz kopyadan kurulan mağaza açıldı. `api.http`: 86 istek, hepsi beklenen yanıtı verdi. Log'larda token, parola, teslimat bilgisi ve iptal notu yok.
+
+| V16 son kontrol | Sonuç |
+|---|---|
+| Uçtan uca test iki iptali de baştan sona dener | geçti, 3 kez |
+| İki iptal stoku bir kez artırır; iptal ve kargoya vermeden yalnızca biri geçer | geçti (Görev 69, 70) |
+| Müşteri yanıtlarında stok nedeni ve not yok; notlar log'da yok | geçti |
+| V15 verisi sıfırlamadan açılır, eski siparişler değişmez | geçti (Görev 69) |

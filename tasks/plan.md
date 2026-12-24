@@ -55,6 +55,16 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.
 - Yönetici yanıtı ayrı bir türdür (`AdminOrder`: sipariş ve `customer`). Müşteri yanıtına yanlışlıkla müşteri bilgisi düşmez, ürün stokundaki gibi.
 
+## Sipariş iptali
+- İptal `orders`'a dört (`cancelled_at`, `cancelled_by`, `cancel_reason`, `cancel_note`), `order_items`'a üç sütun ekler (`restocked`, `restock_reason`, `restock_note`). Hepsi boş olabilir; eski siparişlerde boş kalır.
+- Neden, not ve dönen adet `Order`'da JSON'a hiç yazılmaz, yalnızca `AdminOrder` taşır. Müşteri bilgisindeki gibi: yanlışlıkla müşteriye giden bir yol yoktur.
+- İki iptal aynı store fonksiyonunu kullanır: önce sipariş satırı kilitlenir, sonra durumu denetlenir, sonra ürünler numara sırasıyla kilitlenip stok artırılır. İkinci iptal kilidi bekler ve `cancelled` durumunu görür. Sipariş verme var olan sipariş satırını, ürün silme sipariş satırını kilitlemez; bu yüzden birbirini bekleyip kalma olmaz.
+- `SetOrderStatus`'un `UPDATE`'ine `status <> 'cancelled'` koşulu eklenir. Hiçbir satır değişmediyse nedeni sonradan okunur (`404` ya da `409`).
+- Durum listesi ikiye ayrılır: siparişin sırayla geçtiği üç durum (`PUT` ve sitedeki seçim) ve süzgecin kabul ettiği dört durum.
+- Yöneticinin gövdesi iki yerde denetlenir. Siparişi okumadan bilinenler (neden adı, not) handler'da; ürünlerin siparişle eşleşmesi ve adet sınırı işlemin içinde. Bu yüzden olmayan siparişte `404`, iptal edilmişte `409`, adet hatasından önce gelir.
+- `restock` `*int` ile okunur: eksik alan `0` sayılsaydı stok sessizce dönmezdi.
+- `restocked` `0` ve nedeni boşsa ürün iptal sırasında silinmiş demektir; başka hiçbir geçerli istek bu ikisini birlikte bırakmaz.
+
 ## Veritabanı
 - Veritabanına en çok 25 bağlantı açılır (`maxConnections`), PostgreSQL'in sınırı 100'dür. Fazla istek boş bağlantı bekler. İşlem (transaction) içinde yalnızca `tx` kullanılır: `db` ikinci bir bağlantı ister ve hepsi doluyken istekler birbirini bekleyip kalır.
 - `orders.user_id`, `cart_items.product_id` ve `products.category_id` indekslidir: birincisi sipariş listesi, diğerleri ürün ve kategori silme içindir. GORM indeksleri ve yeni foreign key'i var olan tabloya da ekler.
@@ -97,13 +107,16 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Kontrol komutları: `npm test`, `npm run build` (içinde `tsc`), `npm run e2e`. Sürümler `package-lock.json` ile sabitlenir.
 - Formun içeriği `CartPage`'in kendisinde durur, sepet içeriğinde değil: sepet yeniden okunurken o parça sayfadan kalkabilir ve yazılanlar silinirdi.
 - Alan kuralları ve telefonun gösterimi tek yerdedir (`src/lib/delivery.ts`). Asıl kontrolü API yapar.
-- Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay, yönetici sayfasında dikey çizilir.
+- Durumun adı, rengi ve adım çizgisi ortak bileşenlerdir; müşteri sayfasında yatay (dört adım varsa dikey), yönetici sayfasında dikey çizilir.
 - Liste siparişlerin tamamını getirir, ayrıntı için ikinci istek yoktur. Süzgeç ya da sayfa değişince yeni listenin ilk siparişi seçilir; kaydedince seçim yerinde kalır, ayrıntı `PUT` yanıtından, tablo listeyi yeniden okuyarak yenilenir.
 - Yönetim sayfalarının tablosu, formu, alanları ve silme penceresi ortaktır (`AdminTable`, `EditPanel`, `Field`, `DeleteDialog`).
 - Yönetim formu, yeni ürün numara alınca da aynı `key` ile kalır; böylece `Kaydedildi` yazısı ve odak kaybolmaz. Kaydederken başka ürün açıldıysa gelen yanıt onun yerine geçmez.
 - Yeni ürün en başa eklendiği için bulunulan sayfada görünmeyebilir; form açık kaldığından eklendiği yine bellidir.
 - Fiyat metin olarak işlenir (`src/lib/price.ts`): yazım kontrol edilir, noktalar ve virgül atılıp kuruş tam sayı okunur, ondalıklı sayı hiç oluşmaz. Şüpheli yazım reddedilir. Kutunun ilk değeri `price_text`'ten gelir.
 - Form alanları ve seçim düğmeleri tarayıcının kendi öğeleridir; yeni kütüphane gerekmez.
+
+- İki iptal penceresi aynı kabuğu kullanır (`CancelDialog.tsx`): gönderme, hata ve "artık iptal edilemez" durumu oradadır, içini müşteri (`CancelOwnDialog`) ve yönetici (`CancelAnyDialog`) doldurur. Kayan bölüm `fieldset`'in dışındaki `div`'dir: Chromium'da `fieldset`'in kendisi kaymıyor.
+- Sipariş bu arada değiştiyse son hali `GET /api/orders/{id}` ile okunur. Yönetici de bunu kullanır: sipariş süzgeçten çıkmış olabilir, listede bulunmaz. Bu yanıtta neden yoktur; sipariş listedeyse listeden gelir.
 
 ## Arayüzde giriş
 - `keycloak-js`, PKCE `S256`. Açılışta `check-sso`, gizli bir iframe'deki `silent-check-sso.html` ile yapılır: Keycloak oturumu açıksa sayfa yönlenmeden token gelir. Bu yüzden nginx kendi sayfamızı iframe'de açmayı yasaklamaz.

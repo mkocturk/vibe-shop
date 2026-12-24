@@ -97,11 +97,13 @@ func TestAdminOrdersPages(t *testing.T) {
 
 	execSQLIn(t, dsn, "UPDATE orders SET status = 'shipped' WHERE id <= 13")
 	execSQLIn(t, dsn, "UPDATE orders SET status = 'delivered' WHERE id = 20")
+	execSQLIn(t, dsn, "UPDATE orders SET status = 'cancelled' WHERE id IN (15, 25)")
 	for _, tt := range []struct {
 		query               string
 		total, pages, first int
 	}{
-		{"status=received", 11, 1, 25},
+		{"status=received", 9, 1, 24},
+		{"status=cancelled", 2, 1, 25},
 		{"status=shipped", 13, 2, 13},
 		{"status=shipped&page=2", 13, 2, 1},
 		{"status=delivered", 1, 1, 20},
@@ -120,9 +122,12 @@ func TestAdminOrdersShowWhoOrdered(t *testing.T) {
 
 	mine := strings.TrimSpace(sendAs(ayse, http.MethodGet, fmt.Sprintf("/api/orders/%d", first.ID), "").Body.String())
 	nameless := strings.TrimSpace(sendAs(tokenFor("nameless-id"), http.MethodGet, "/api/orders/2", "").Body.String())
-	// The admin gets what the customer gets, and the customer.
+	// The admin gets what the customer gets, the customer, and why it was cancelled.
 	withCustomer := func(order, customer string) string {
-		return strings.TrimSuffix(order, "}") + `,"customer":` + customer + "}"
+		start, rest, _ := strings.Cut(order, `"items":[`)
+		items, end, _ := strings.Cut(rest, "}],")
+		return start + strings.TrimSuffix(end, "}") +
+			`,"items":[` + items + `,"restocked":null,"restock_reason":null,"restock_note":null}],"cancel_reason":null,"cancel_note":null,"customer":` + customer + "}"
 	}
 	want := `{"items":[` + withCustomer(nameless, `{"id":2,"username":null}`) + "," + withCustomer(mine, `{"id":1,"username":"ayse"}`) + `],"total":2,"page":1,"page_count":1}` + "\n"
 	if got := getAdminOrders("").Body.String(); got != want {
@@ -169,7 +174,7 @@ func TestUsernameFollowsTheToken(t *testing.T) {
 }
 
 func TestAdminOrdersErrors(t *testing.T) {
-	const status, page = "status must be received, shipped or delivered", "page must be a whole number, at least 1"
+	const status, page = "status must be received, shipped, delivered or cancelled", "page must be a whole number, at least 1"
 	for query, want := range map[string]string{
 		"status=": status, "status=paid": status, "status=Shipped": status, "status=shipped%00": status,
 		"page=": page, "page=0": page, "page=-1": page, "page=abc": page, "page=1.5": page,

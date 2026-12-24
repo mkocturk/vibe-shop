@@ -63,11 +63,13 @@ func checkText(w http.ResponseWriter, field, text string, maxLength int) (string
 func respond(w http.ResponseWriter, status int, body any, err error) {
 	var outOfStock store.OutOfStockError
 	switch {
-	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty), errors.Is(err, store.ErrStockChanged):
+	case errors.As(err, &outOfStock), errors.Is(err, store.ErrCategoryExists), errors.Is(err, store.ErrCategoryNotEmpty), errors.Is(err, store.ErrStockChanged),
+		errors.Is(err, store.ErrOrderShipped), errors.Is(err, store.ErrOrderCancelled):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound), errors.Is(err, store.ErrPhotoNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
+	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty), errors.Is(err, store.ErrRestockItems),
+		errors.Is(err, store.ErrRestockQuantity), errors.Is(err, store.ErrReasonRequired), errors.Is(err, store.ErrReasonExtra):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case err != nil:
 		log.Printf("store: %v", err)

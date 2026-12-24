@@ -12,12 +12,23 @@ import (
 var (
 	ErrCartEmpty     = errors.New("cart is empty")
 	ErrOrderNotFound = errors.New("order not found")
+
+	ErrOrderShipped   = errors.New("order has already been shipped")
+	ErrOrderCancelled = errors.New("order is cancelled")
+
+	ErrRestockItems    = errors.New("items must have every product of the order exactly once")
+	ErrRestockQuantity = errors.New("restock must be between 0 and the ordered quantity")
+	ErrReasonRequired  = errors.New("reason is required when restock is less than the ordered quantity")
+	ErrReasonExtra     = errors.New("reason is only allowed when restock is less than the ordered quantity")
 )
 
 // StatusReceived is the status of a new order.
 const StatusReceived = "received"
 
-// statusTimes holds every status an order can have, and what setting it does to the two times.
+// StatusCancelled is final. An order gets it from CancelOrder, not from SetOrderStatus.
+const StatusCancelled = "cancelled"
+
+// statusTimes holds every status SetOrderStatus can give an order, and what setting it does to the two times.
 // A time that is already there is kept, so setting the same status again changes nothing.
 var statusTimes = map[string]string{
 	StatusReceived: "shipped_at = NULL, delivered_at = NULL",
@@ -25,7 +36,7 @@ var statusTimes = map[string]string{
 	"delivered":    "delivered_at = COALESCE(delivered_at, @now)",
 }
 
-// IsStatus reports whether an order can have this status.
+// IsStatus reports whether SetOrderStatus can give an order this status.
 func IsStatus(status string) bool {
 	_, ok := statusTimes[status]
 	return ok
@@ -37,6 +48,9 @@ const (
 	MaxPlaceLength        = 50 // for the city and the district
 	MaxAddressLength      = 300
 )
+
+// MaxNoteLength is the most characters a note about a cancellation can have.
+const MaxNoteLength = 200
 
 // Delivery says who gets an order, and where.
 type Delivery struct {
@@ -62,14 +76,38 @@ type Order struct {
 	ShippedAt   *time.Time `json:"shipped_at"`                              // nil until it is shipped, and when that was skipped
 	DeliveredAt *time.Time `json:"delivered_at"`
 
+	CancelledAt  *time.Time `json:"cancelled_at"`
+	CancelledBy  *string    `json:"cancelled_by"` // "customer" or "admin"
+	CancelReason *string    `json:"-"`            // the customer's; only AdminOrder writes it to JSON
+	CancelNote   *string    `json:"-"`
+
 	Delivery *Delivery `json:"delivery" gorm:"embedded;embeddedPrefix:delivery_"` // nil for orders from before V13
+
+	restocks []Restock // of the items, in the same order
 }
 
-// AdminOrder is an order as an admin sees it, with who placed it. It is a type of its own,
-// so that the customer is never written to JSON by accident.
+// Restock says what became of an ordered product when the order was cancelled. Everything is nil until then.
+// Without a reason, a Restocked of 0 means that the product had been deleted.
+type Restock struct {
+	Restocked     *int    `json:"restocked"` // how many went back to the stock
+	RestockReason *string `json:"restock_reason"`
+	RestockNote   *string `json:"restock_note"`
+}
+
+// AdminOrder is an order as an admin sees it, with who placed it and why it was cancelled. It is a type of its own,
+// so that these are never written to JSON for a customer by accident.
 type AdminOrder struct {
 	Order
-	Customer Customer `json:"customer"`
+	Items        []AdminOrderItem `json:"items"` // instead of those of the Order
+	CancelReason *string          `json:"cancel_reason"`
+	CancelNote   *string          `json:"cancel_note"`
+	Customer     Customer         `json:"customer"`
+}
+
+// AdminOrderItem is an item of an AdminOrder.
+type AdminOrderItem struct {
+	CartItem
+	Restock
 }
 
 // Customer says who placed an order. Username is nil until the customer's first request since V13.
@@ -78,9 +116,19 @@ type Customer struct {
 	Username *string `json:"username"`
 }
 
-// forAdmin needs an order with its User.
+// forAdmin needs an order with its User and items.
 func forAdmin(order Order) AdminOrder {
-	return AdminOrder{Order: order, Customer: Customer{ID: order.User.ID, Username: order.User.Username}}
+	items := make([]AdminOrderItem, len(order.Items))
+	for i, item := range order.Items {
+		items[i] = AdminOrderItem{CartItem: item, Restock: order.restocks[i]}
+	}
+	return AdminOrder{
+		Order:        order,
+		Items:        items,
+		CancelReason: order.CancelReason,
+		CancelNote:   order.CancelNote,
+		Customer:     Customer{ID: order.User.ID, Username: order.User.Username},
+	}
 }
 
 // orderItemRow is one row of the order_items table. Name and price are copies, and there is
@@ -92,6 +140,7 @@ type orderItemRow struct {
 	Name      string `gorm:"not null"`
 	Price     int    `gorm:"not null"`
 	Quantity  int    `gorm:"not null"`
+	Restock
 }
 
 func (orderItemRow) TableName() string { return "order_items" }
@@ -213,20 +262,152 @@ func OrderByID(id int) (Order, error) {
 	return orders[0], nil
 }
 
-// SetOrderStatus gives the order another status, see IsStatus, and returns the order or ErrOrderNotFound.
+// SetOrderStatus gives the order another status, see IsStatus, and returns the order, ErrOrderNotFound or ErrOrderCancelled.
 // The status and its times change in one statement, so two changes at the same time never leave them different.
 func SetOrderStatus(id int, status string) (AdminOrder, error) {
-	err := db.Exec("UPDATE orders SET status = @status, "+statusTimes[status]+" WHERE id = @id",
-		map[string]any{"status": status, "now": now(), "id": id}).Error
-	if err != nil {
-		return AdminOrder{}, err
+	result := db.Exec("UPDATE orders SET status = @status, "+statusTimes[status]+" WHERE id = @id AND status <> @cancelled",
+		map[string]any{"status": status, "now": now(), "id": id, "cancelled": StatusCancelled})
+	if result.Error != nil {
+		return AdminOrder{}, result.Error
 	}
+	order, err := adminOrderByID(id)
+	if err == nil && result.RowsAffected == 0 {
+		err = ErrOrderCancelled
+	}
+	return order, err
+}
+
+func adminOrderByID(id int) (AdminOrder, error) {
 	order, err := OrderByID(id)
 	if err != nil {
 		return AdminOrder{}, err
 	}
 	err = db.Take(&order.User, order.UserID).Error
 	return forAdmin(order), err
+}
+
+// CancelOwnOrder cancels an order of the user that is not shipped yet, and returns everything in it to the stock.
+// The reason and the note may be nil. For an order of someone else it returns ErrOrderNotFound.
+func CancelOwnOrder(userID, id int, reason, note *string) (Order, error) {
+	err := cancelOrder(id, "customer", reason, note, func(order Order, items []orderItemRow) error {
+		switch {
+		case order.UserID != userID:
+			return ErrOrderNotFound
+		case order.Status == StatusCancelled:
+			return ErrOrderCancelled
+		case order.Status != StatusReceived:
+			return ErrOrderShipped
+		}
+		for i := range items {
+			items[i].Restocked = &items[i].Quantity
+		}
+		return nil
+	})
+	if err != nil {
+		return Order{}, err
+	}
+	return OrderByID(id)
+}
+
+// RestockItem is what an admin says about one product of an order they cancel: how many can be sold again,
+// and why the others cannot.
+type RestockItem struct {
+	ProductID int     `json:"product_id"`
+	Restock   *int    `json:"restock"` // nil when it was left out, which is not the same as 0
+	Reason    *string `json:"reason"`
+	Note      *string `json:"note"`
+}
+
+// CancelAnyOrder cancels an order for an admin, whatever its status, and returns only what is fit to the stock.
+// There must be one item for each product of the order, see the ErrRestock and ErrReason errors.
+func CancelAnyOrder(id int, items []RestockItem) (AdminOrder, error) {
+	err := cancelOrder(id, "admin", nil, nil, func(order Order, ordered []orderItemRow) error {
+		if order.Status == StatusCancelled {
+			return ErrOrderCancelled
+		}
+		byProduct := map[int]RestockItem{}
+		for _, item := range items {
+			byProduct[item.ProductID] = item
+		}
+		if len(items) != len(ordered) || len(byProduct) != len(ordered) {
+			return ErrRestockItems
+		}
+		for i := range ordered {
+			item, ok := byProduct[ordered[i].ProductID]
+			switch {
+			case !ok:
+				return ErrRestockItems
+			case item.Restock == nil || *item.Restock < 0 || *item.Restock > ordered[i].Quantity:
+				return ErrRestockQuantity
+			case *item.Restock < ordered[i].Quantity && item.Reason == nil:
+				return ErrReasonRequired
+			case *item.Restock == ordered[i].Quantity && item.Reason != nil:
+				return ErrReasonExtra
+			}
+			ordered[i].Restock = Restock{Restocked: item.Restock, RestockReason: item.Reason, RestockNote: item.Note}
+		}
+		return nil
+	})
+	if err != nil {
+		return AdminOrder{}, err
+	}
+	return adminOrderByID(id)
+}
+
+// cancelOrder cancels the order and returns its products to the stock, all in one transaction. decide says
+// whether it may be cancelled, and fills in the Restock of the items, which are sorted by product number.
+func cancelOrder(id int, by string, reason, note *string, decide func(Order, []orderItemRow) error) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// The lock makes another cancellation, or a change of the status, wait and then find the order cancelled.
+		var order Order
+		result := tx.Raw("SELECT * FROM orders WHERE id = ? FOR NO KEY UPDATE", id).Scan(&order)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrOrderNotFound
+		}
+		var items []orderItemRow
+		if err := tx.Where("order_id = ?", id).Order("product_id").Find(&items).Error; err != nil {
+			return err
+		}
+		if err := decide(order, items); err != nil {
+			return err
+		}
+		if err := returnToStock(tx, items); err != nil {
+			return err
+		}
+		return tx.Exec("UPDATE orders SET status = ?, cancelled_at = ?, cancelled_by = ?, cancel_reason = ?, cancel_note = ? WHERE id = ?",
+			StatusCancelled, now(), by, reason, note, id).Error
+	})
+}
+
+// returnToStock raises the stock by the Restocked quantity of each item, and stores the Restock with the item.
+// Of a product that has been deleted, nothing goes back.
+func returnToStock(tx *gorm.DB, items []orderItemRow) error {
+	ids := make([]int, len(items))
+	for i, item := range items {
+		ids[i] = item.ProductID
+	}
+	stock := map[int]int{}
+	if err := lockStock(tx, ids, stock); err != nil {
+		return err
+	}
+	for _, item := range items {
+		restock := item.Restock
+		if _, exists := stock[item.ProductID]; !exists {
+			restock = Restock{Restocked: new(0)}
+		}
+		if err := tx.Exec("UPDATE products SET stock = LEAST(stock + ?, ?) WHERE id = ?", *restock.Restocked, MaxStock, item.ProductID).Error; err != nil {
+			return err
+		}
+		err := tx.Exec("UPDATE order_items SET restocked = ?, restock_reason = ?, restock_note = ? WHERE order_id = ? AND product_id = ?",
+			restock.Restocked, restock.RestockReason, restock.RestockNote, item.OrderID, item.ProductID).Error
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OrdersOf returns the user's orders, newest first. Without orders the list is empty, not nil.
@@ -302,18 +483,21 @@ func fillItems(orders []Order) error {
 		return err
 	}
 	items := map[int][]CartItem{}
+	restocks := map[int][]Restock{}
 	for i, row := range rows {
 		items[row.OrderID] = append(items[row.OrderID], all[i])
+		restocks[row.OrderID] = append(restocks[row.OrderID], row.Restock)
 	}
 	for i := range orders {
 		order := &orders[i]
 		order.CreatedAt = order.CreatedAt.UTC() // the driver returns local time
-		for _, at := range []*time.Time{order.ShippedAt, order.DeliveredAt} {
+		for _, at := range []*time.Time{order.ShippedAt, order.DeliveredAt, order.CancelledAt} {
 			if at != nil {
 				*at = at.UTC()
 			}
 		}
 		order.Items = items[order.ID]
+		order.restocks = restocks[order.ID]
 		order.Total = fillAmounts(order.Items)
 		order.TotalText = formatTL(order.Total)
 	}
