@@ -1375,3 +1375,11 @@ Bütün Vitest testleri, lint ve build temiz. Yöneticinin yüklediği fotoğraf
 | yeniden iptal, kargoya verme | `409 order is cancelled` |
 
 Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında ve log'da yok.
+
+## 2026-12-24 · Görev 70: yönetici iptali (API)
+
+- Go: 136 testin hepsi `-race` ile geçti, `gofmt`, `go vet`, build temiz. Spec'teki her `400` satırı ayrı denendi, hiçbiri siparişi ya da stoku değiştirmedi. 20 siparişin her birinde müşteri ve yönetici aynı anda iptal etti; biri geçti, stok bir kez arttı.
+- curl: teslim edilmiş 3 Kupa'lık sipariş bir kırıkla iptal edildi, stok 94'ten 96'ya çıktı. Müşteri `cancelled_by: admin` gördü, nedeni görmedi. Müşterinin yönetici adresi `403`, ikinci iptal `409`.
+
+### V16 ara kontrol (API)
+`api.http`: 86 istek, hepsi beklenen yanıtı verdi. Log'da not yok.

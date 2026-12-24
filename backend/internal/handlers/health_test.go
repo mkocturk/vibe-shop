@@ -32,6 +32,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/orders/{id}/cancel", WithUser(CancelOrder))
 	mux.HandleFunc("GET /api/admin/orders", WithAdmin(ListAllOrders))
 	mux.HandleFunc("PUT /api/admin/orders/{id}/status", WithAdmin(SetOrderStatus))
+	mux.HandleFunc("POST /api/admin/orders/{id}/cancel", WithAdmin(CancelAnyOrder))
 	return mux
 }
 

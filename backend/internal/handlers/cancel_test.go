@@ -325,3 +325,155 @@ func TestCancelNoteIsNeverLogged(t *testing.T) {
 		t.Errorf("log = %q, %v, want the database error without the note", logged, err)
 	}
 }
+
+// adminCancel, as the admin, sends POST /api/admin/orders/{id}/cancel with these items and returns the response.
+func adminCancel(orderID int, items string) *httptest.ResponseRecorder {
+	return sendAs(adminToken(), http.MethodPost, fmt.Sprintf("/api/admin/orders/%d/cancel", orderID), `{"items": [`+items+`]}`)
+}
+
+func TestAdminCancelRestocksWhatIsFit(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 10}`)
+	silgi := createProduct(t, `{"name": "Silgi", "price": 500, "stock": 10}`)
+	stocks := func() string { return stockOf(t, kalem.ID) + " " + stockOf(t, silgi.ID) }
+	for _, tt := range []struct{ status, kalem, silgi, want, stocks string }{
+		{"received", `"restock": 3`, `"restock": 1`, "3/3 - -|1/1 - -", "10 10"},
+		{"shipped", `"restock": 0, "reason": "missing"`, `"restock": 1, "reason": null, "note": ""`, "0/3 missing -|1/1 - -", "7 10"},
+		{"delivered", `"restock": 2, "reason": "damaged"`, `"restock": 0, "reason": "used"`, "2/3 damaged -|0/1 used -", "9 9"},
+		{"delivered", `"restock": 1, "reason": "other", "note": " Kapağı lekeli "`, `"restock": 1`, "1/3 other Kapağı lekeli|1/1 - -", "8 10"},
+	} {
+		putProduct(fmt.Sprint(kalem.ID), `{"name": "Kalem", "price": 1500, "stock": 10}`)
+		putProduct(fmt.Sprint(silgi.ID), `{"name": "Silgi", "price": 500, "stock": 10}`)
+		id, order := orderOf(t, map[int]int{kalem.ID: 3, silgi.ID: 1})
+		putStatus(fmt.Sprint(order.ID), `{"status": "`+tt.status+`"}`)
+		path := fmt.Sprintf("/api/orders/%d", order.ID)
+		before := sendAsUser(id, http.MethodGet, path, "").Body.String()
+
+		// The order of the items does not matter.
+		rec := adminCancel(order.ID, fmt.Sprintf(`{"product_id": %d, %s}, {"product_id": %d, %s}`, silgi.ID, tt.silgi, kalem.ID, tt.kalem))
+		var got cancellationJSON
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %q", tt.status, rec.Code, rec.Body)
+		}
+		checkTime(t, "cancelled_at", got.CancelledAt, "now")
+		want := "cancelled|admin|-|-|" + tt.want
+		if got.text() != want || stocks() != tt.stocks {
+			t.Errorf("%s: %s with stocks %s, want %s with %s", tt.status, got.text(), stocks(), want, tt.stocks)
+		}
+		if listed := cancellationOf(t, order.ID).text(); listed != want {
+			t.Errorf("%s: the list has %s, want %s", tt.status, listed, want)
+		}
+		if !strings.Contains(rec.Body.String(), fmt.Sprintf(`"customer":{"id":%d,`, id)) {
+			t.Errorf("%s: %s, want the customer in it", tt.status, rec.Body)
+		}
+
+		// The customer sees who cancelled it and when, not why. The dates of the steps stay.
+		wantSeen := strings.Replace(before, `"status":"`+tt.status+`"`, `"status":"cancelled"`, 1)
+		wantSeen = strings.Replace(wantSeen, `"cancelled_at":null,"cancelled_by":null`, `"cancelled_at":"`+*got.CancelledAt+`","cancelled_by":"admin"`, 1)
+		if seen := sendAsUser(id, http.MethodGet, path, "").Body.String(); seen != wantSeen {
+			t.Errorf("%s: the customer sees %s, want %s", tt.status, seen, wantSeen)
+		}
+		if list := sendAsUser(id, http.MethodGet, "/api/orders", "").Body.String(); strings.TrimSpace(list) != "["+strings.TrimSpace(wantSeen)+"]" {
+			t.Errorf("%s: the list of the customer = %s, want %s", tt.status, list, wantSeen)
+		}
+	}
+}
+
+func TestAdminCancelErrors(t *testing.T) {
+	const (
+		every  = "items must have every product of the order exactly once"
+		number = "restock must be between 0 and the ordered quantity"
+		reason = "reason must be one of damaged, missing, used, other"
+		needed = "reason is required when restock is less than the ordered quantity"
+		extra  = "reason is only allowed when restock is less than the ordered quantity"
+		empty  = "note is required with the reason other"
+		alone  = "note is only allowed with the reason other"
+		long   = "note must be at most 200 characters, without \\u0000"
+		mug    = `{"product_id": 2, "restock": 2}`
+		book   = `{"product_id": 3, "restock": 1}`
+	)
+	id, order := orderOf(t, map[int]int{2: 2, 3: 1})
+	before := cancellationOf(t, order.ID).text()
+
+	for _, tt := range []struct{ items, message string }{
+		{``, every},
+		{mug, every},
+		{mug + "," + book + "," + mug, every},
+		{mug + "," + mug, every},
+		{mug + `, {"product_id": 1, "restock": 1}`, every},
+		{mug + "," + book + `, {"product_id": 1, "restock": 1}`, every},
+		{mug + `, {"restock": 1}`, every},
+		{book + `, {"product_id": 2}`, number},
+		{book + `, {"product_id": 2, "restock": null}`, number},
+		{book + `, {"product_id": 2, "restock": -1, "reason": "damaged"}`, number},
+		{book + `, {"product_id": 2, "restock": 3}`, number},
+		{book + `, {"product_id": 2, "restock": 1.5, "reason": "damaged"}`, "invalid or too large JSON body"},
+		{book + `, {"product_id": 2, "restock": 1}`, needed},
+		{book + `, {"product_id": 2, "restock": 0, "reason": null}`, needed},
+		{book + `, {"product_id": 2, "restock": 2, "reason": "damaged"}`, extra},
+		{book + `, {"product_id": 2, "restock": 1, "reason": ""}`, reason},
+		{book + `, {"product_id": 2, "restock": 1, "reason": "changed_mind"}`, reason}, // only a customer's
+		{book + `, {"product_id": 2, "restock": 1, "reason": "other"}`, empty},
+		{book + `, {"product_id": 2, "restock": 1, "reason": "other", "note": "  "}`, empty},
+		{book + `, {"product_id": 2, "restock": 1, "reason": "damaged", "note": "a"}`, alone},
+		{book + `, {"product_id": 2, "restock": 2, "note": "a"}`, alone},
+		{book + `, {"product_id": 2, "restock": 1, "reason": "other", "note": "a\u0000"}`, long},
+		{book + `, {"product_id": 2, "restock": 1, "reason": "other", "note": "` + strings.Repeat("ş", 201) + `"}`, long},
+	} {
+		checkError(t, tt.items, adminCancel(order.ID, tt.items), http.StatusBadRequest, tt.message)
+	}
+	good := `{"items": [` + mug + "," + book + `]}`
+	path := fmt.Sprintf("/api/admin/orders/%d/cancel", order.ID)
+	for body, message := range map[string]string{"": "invalid or too large JSON body", `{}`: every, `{"items": null}`: every} {
+		checkError(t, "body "+body, sendAs(adminToken(), http.MethodPost, path, body), http.StatusBadRequest, message)
+	}
+	checkError(t, "abc", sendAs(adminToken(), http.MethodPost, "/api/admin/orders/abc/cancel", good), http.StatusBadRequest, "invalid id in URL")
+	checkError(t, "no such order", adminCancel(999999, mug+","+book), http.StatusNotFound, "order not found")
+	checkError(t, "the customer", sendAsUser(id, http.MethodPost, path, good), http.StatusForbidden, "only an admin can do this")
+	if rec := sendAs("", http.MethodPost, path, good); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a token: status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if got := cancellationOf(t, order.ID).text(); got != before || stockOf(t, 2) != "98" || stockOf(t, 3) != "99" {
+		t.Errorf("order = %s with stocks %s %s, want %s with 98 99", got, stockOf(t, 2), stockOf(t, 3), before)
+	}
+
+	if rec := adminCancel(order.ID, mug+","+book); rec.Code != http.StatusOK {
+		t.Fatalf("cancel: %d %q", rec.Code, rec.Body)
+	}
+	checkError(t, "again", adminCancel(order.ID, mug+","+book), http.StatusConflict, "order is cancelled")
+	checkError(t, "again, with nothing", adminCancel(order.ID, ""), http.StatusConflict, "order is cancelled")
+	checkError(t, "again, the customer", cancelOrder(id, order.ID, `{}`), http.StatusConflict, "order is cancelled")
+}
+
+func TestAdminCancelWithDeletedProduct(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 5}`)
+	silgi := createProduct(t, `{"name": "Silgi", "price": 500, "stock": 5}`)
+	_, order := orderOf(t, map[int]int{kalem.ID: 3, silgi.ID: 2})
+	if rec := sendProduct(http.MethodDelete, fmt.Sprint(kalem.ID)); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %q", rec.Code, rec.Body)
+	}
+	rec := adminCancel(order.ID, fmt.Sprintf(`{"product_id": %d, "restock": 1, "reason": "other", "note": "a"}, {"product_id": %d, "restock": 1, "reason": "used"}`, kalem.ID, silgi.ID))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cancel: %d %q", rec.Code, rec.Body)
+	}
+	if got, want := cancellationOf(t, order.ID).text(), "cancelled|admin|-|-|0/3 - -|1/2 used -"; got != want || stockOf(t, silgi.ID) != "4" {
+		t.Errorf("order = %s with stock %s, want %s with 4", got, stockOf(t, silgi.ID), want)
+	}
+}
+
+func TestCancelByCustomerAndAdminAtTheSameTime(t *testing.T) {
+	removeAddedProducts(t)
+	kalem := createProduct(t, `{"name": "Kalem", "price": 1500, "stock": 100}`)
+	for i := range 20 {
+		id, order := orderOf(t, map[int]int{kalem.ID: 2})
+		var mine, theirs int
+		var wg sync.WaitGroup
+		wg.Go(func() { mine = cancelOrder(id, order.ID, `{}`).Code })
+		wg.Go(func() { theirs = adminCancel(order.ID, fmt.Sprintf(`{"product_id": %d, "restock": 2}`, kalem.ID)).Code })
+		wg.Wait()
+		if min(mine, theirs) != http.StatusOK || max(mine, theirs) != http.StatusConflict || stockOf(t, kalem.ID) != "100" {
+			t.Errorf("%d: customer = %d, admin = %d, stock = %s, want one 200, one 409 and 100", i, mine, theirs, stockOf(t, kalem.ID))
+		}
+	}
+}

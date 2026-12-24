@@ -374,6 +374,27 @@ Content-Type: application/json
 
 {"status": "shipped"}
 
+### Hata: müşteri başka siparişi yönetici olarak iptal edemez → 403
+POST {{host}}/api/admin/orders/{{order}}/cancel
+Authorization: Bearer {{user}}
+Content-Type: application/json
+
+{"items": [{"product_id": 2, "restock": 3}]}
+
+### Hata: üç Kupa'dan biri eksik ama nedeni yok → 400
+POST {{host}}/api/admin/orders/{{order}}/cancel
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"items": [{"product_id": 2, "restock": 2}]}
+
+### Siparişi yönetici olarak iptal et, bir Kupa kırık → 200, stoka iki Kupa döner
+POST {{host}}/api/admin/orders/{{order}}/cancel
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{"items": [{"product_id": 2, "restock": 2, "reason": "damaged"}]}
+
 ### İptal edilen siparişler, nedenleriyle → 200, yalnızca yönetici
 GET {{host}}/api/admin/orders?status=cancelled
 Authorization: Bearer {{admin}}

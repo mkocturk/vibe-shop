@@ -15,6 +15,11 @@ var (
 
 	ErrOrderShipped   = errors.New("order has already been shipped")
 	ErrOrderCancelled = errors.New("order is cancelled")
+
+	ErrRestockItems    = errors.New("items must have every product of the order exactly once")
+	ErrRestockQuantity = errors.New("restock must be between 0 and the ordered quantity")
+	ErrReasonRequired  = errors.New("reason is required when restock is less than the ordered quantity")
+	ErrReasonExtra     = errors.New("reason is only allowed when restock is less than the ordered quantity")
 )
 
 // StatusReceived is the status of a new order.
@@ -265,10 +270,15 @@ func SetOrderStatus(id int, status string) (AdminOrder, error) {
 	if result.Error != nil {
 		return AdminOrder{}, result.Error
 	}
-	order, err := OrderByID(id)
+	order, err := adminOrderByID(id)
 	if err == nil && result.RowsAffected == 0 {
 		err = ErrOrderCancelled
 	}
+	return order, err
+}
+
+func adminOrderByID(id int) (AdminOrder, error) {
+	order, err := OrderByID(id)
 	if err != nil {
 		return AdminOrder{}, err
 	}
@@ -297,6 +307,51 @@ func CancelOwnOrder(userID, id int, reason, note *string) (Order, error) {
 		return Order{}, err
 	}
 	return OrderByID(id)
+}
+
+// RestockItem is what an admin says about one product of an order they cancel: how many can be sold again,
+// and why the others cannot.
+type RestockItem struct {
+	ProductID int     `json:"product_id"`
+	Restock   *int    `json:"restock"` // nil when it was left out, which is not the same as 0
+	Reason    *string `json:"reason"`
+	Note      *string `json:"note"`
+}
+
+// CancelAnyOrder cancels an order for an admin, whatever its status, and returns only what is fit to the stock.
+// There must be one item for each product of the order, see the ErrRestock and ErrReason errors.
+func CancelAnyOrder(id int, items []RestockItem) (AdminOrder, error) {
+	err := cancelOrder(id, "admin", nil, nil, func(order Order, ordered []orderItemRow) error {
+		if order.Status == StatusCancelled {
+			return ErrOrderCancelled
+		}
+		byProduct := map[int]RestockItem{}
+		for _, item := range items {
+			byProduct[item.ProductID] = item
+		}
+		if len(items) != len(ordered) || len(byProduct) != len(ordered) {
+			return ErrRestockItems
+		}
+		for i := range ordered {
+			item, ok := byProduct[ordered[i].ProductID]
+			switch {
+			case !ok:
+				return ErrRestockItems
+			case item.Restock == nil || *item.Restock < 0 || *item.Restock > ordered[i].Quantity:
+				return ErrRestockQuantity
+			case *item.Restock < ordered[i].Quantity && item.Reason == nil:
+				return ErrReasonRequired
+			case *item.Restock == ordered[i].Quantity && item.Reason != nil:
+				return ErrReasonExtra
+			}
+			ordered[i].Restock = Restock{Restocked: item.Restock, RestockReason: item.Reason, RestockNote: item.Note}
+		}
+		return nil
+	})
+	if err != nil {
+		return AdminOrder{}, err
+	}
+	return adminOrderByID(id)
 }
 
 // cancelOrder cancels the order and returns its products to the stock, all in one transaction. decide says

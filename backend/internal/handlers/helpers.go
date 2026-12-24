@@ -68,7 +68,8 @@ func respond(w http.ResponseWriter, status int, body any, err error) {
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, store.ErrProductNotFound), errors.Is(err, store.ErrNotInCart), errors.Is(err, store.ErrOrderNotFound), errors.Is(err, store.ErrCategoryNotFound), errors.Is(err, store.ErrPhotoNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty):
+	case errors.Is(err, store.ErrTooMany), errors.Is(err, store.ErrCartEmpty), errors.Is(err, store.ErrRestockItems),
+		errors.Is(err, store.ErrRestockQuantity), errors.Is(err, store.ErrReasonRequired), errors.Is(err, store.ErrReasonExtra):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case err != nil:
 		log.Printf("store: %v", err)

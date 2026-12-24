@@ -158,3 +158,30 @@ func SetOrderStatus(w http.ResponseWriter, r *http.Request, _ store.User) {
 	order, err := store.SetOrderStatus(id, body.Status)
 	respond(w, http.StatusOK, order, err)
 }
+
+// CancelAnyOrder cancels the order whose id is in the URL for an admin. The body says for each product
+// how many go back to the stock, and why the others do not.
+func CancelAnyOrder(w http.ResponseWriter, r *http.Request, _ store.User) {
+	id, ok := readPathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		Items []store.RestockItem `json:"items"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	for i := range body.Items {
+		item := &body.Items[i]
+		if item.Note, ok = checkReason(w, item.Reason, item.Note, "damaged", "missing", "used", reasonOther); !ok {
+			return
+		}
+		if item.Reason != nil && *item.Reason == reasonOther && item.Note == nil {
+			http.Error(w, "note is required with the reason "+reasonOther, http.StatusBadRequest)
+			return
+		}
+	}
+	order, err := store.CancelAnyOrder(id, body.Items)
+	respond(w, http.StatusOK, order, err)
+}

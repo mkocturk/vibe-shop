@@ -50,6 +50,7 @@ func main() {
 	http.HandleFunc("POST /api/orders/{id}/cancel", handlers.WithUser(handlers.CancelOrder))
 	http.HandleFunc("GET /api/admin/orders", handlers.WithAdmin(handlers.ListAllOrders))
 	http.HandleFunc("PUT /api/admin/orders/{id}/status", handlers.WithAdmin(handlers.SetOrderStatus))
+	http.HandleFunc("POST /api/admin/orders/{id}/cancel", handlers.WithAdmin(handlers.CancelAnyOrder))
 	log.Println("listening on :8080")
 	// Without these, a client that sends or reads too slowly holds its connection for ever.
 	server := &http.Server{
