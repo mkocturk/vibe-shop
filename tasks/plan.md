@@ -55,6 +55,16 @@ Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya y
 - Teslimat, sepet kilitlenmeden önce handler'da denetlenir: hatalı istek hiçbir şeyi kilitlemez.
 - Yönetici yanıtı ayrı bir türdür (`AdminOrder`: sipariş ve `customer`). Müşteri yanıtına yanlışlıkla müşteri bilgisi düşmez, ürün stokundaki gibi.
 
+## Sipariş iptali
+- İptal `orders`'a dört (`cancelled_at`, `cancelled_by`, `cancel_reason`, `cancel_note`), `order_items`'a üç sütun ekler (`restocked`, `restock_reason`, `restock_note`). Hepsi boş olabilir; eski siparişlerde boş kalır.
+- Neden, not ve dönen adet `Order`'da JSON'a hiç yazılmaz, yalnızca `AdminOrder` taşır. Müşteri bilgisindeki gibi: yanlışlıkla müşteriye giden bir yol yoktur.
+- İki iptal aynı store fonksiyonunu kullanır: önce sipariş satırı kilitlenir, sonra durumu denetlenir, sonra ürünler numara sırasıyla kilitlenip stok artırılır. İkinci iptal kilidi bekler ve `cancelled` durumunu görür. Sipariş verme var olan sipariş satırını, ürün silme sipariş satırını kilitlemez; bu yüzden birbirini bekleyip kalma olmaz.
+- `SetOrderStatus`'un `UPDATE`'ine `status <> 'cancelled'` koşulu eklenir. Hiçbir satır değişmediyse nedeni sonradan okunur (`404` ya da `409`).
+- Durum listesi ikiye ayrılır: siparişin sırayla geçtiği üç durum (`PUT` ve sitedeki seçim) ve süzgecin kabul ettiği dört durum.
+- Yöneticinin gövdesi iki yerde denetlenir. Siparişi okumadan bilinenler (neden adı, not) handler'da; ürünlerin siparişle eşleşmesi ve adet sınırı işlemin içinde. Bu yüzden olmayan siparişte `404`, iptal edilmişte `409`, adet hatasından önce gelir.
+- `restock` `*int` ile okunur: eksik alan `0` sayılsaydı stok sessizce dönmezdi.
+- `restocked` `0` ve nedeni boşsa ürün iptal sırasında silinmiş demektir; başka hiçbir geçerli istek bu ikisini birlikte bırakmaz.
+
 ## Veritabanı
 - Veritabanına en çok 25 bağlantı açılır (`maxConnections`), PostgreSQL'in sınırı 100'dür. Fazla istek boş bağlantı bekler. İşlem (transaction) içinde yalnızca `tx` kullanılır: `db` ikinci bir bağlantı ister ve hepsi doluyken istekler birbirini bekleyip kalır.
 - `orders.user_id`, `cart_items.product_id` ve `products.category_id` indekslidir: birincisi sipariş listesi, diğerleri ürün ve kategori silme içindir. GORM indeksleri ve yeni foreign key'i var olan tabloya da ekler.
