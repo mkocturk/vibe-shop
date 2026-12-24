@@ -2,6 +2,35 @@
 
 Koda bakınca nedeni anlaşılmayan kararlar. Yeni sürümün planı da buraya yazılır. Ne yapıldığı `SPEC.md`'de.
 
+## V15 planı: fotoğraf yükleme
+Sıra: tablo ve route'lar (64) → sepet, sipariş, örnek fotoğraflar (65) → sitede gösterme (66) → formda yükleme (67) → uçtan uca test ve belgeler (68). Fotoğraflar API'ye 65'te kopyalanır, site 66'da onlara geçer; arada hiç fotoğrafsız kalmaz.
+
+**API**
+- `product_photos`: `product_id` (birincil anahtar ve `products`'a foreign key), `content`, `content_type`, `version`. Ayrı tablodur: ürün sorguları dosyayı yanlışlıkla okuyamaz.
+- `version`, içeriğin SHA-256 özetinin başıdır. Aynı dosya yeniden yüklenirse adres değişmez.
+- `photo_url` için ürünler okunduktan sonra tek ek sorgu atılır: o sayfadaki numaraların `version`'ları. Ürün, sepet ve sipariş aynı fonksiyonu kullanır.
+- Yükleme tek komuttur (`INSERT ... ON CONFLICT DO UPDATE`); ürün yoksa foreign key hatası `404`'e çevrilir. Ürün silme ürünü zaten önce kilitler, fotoğrafı aynı işlemde siler.
+- `immutable` yalnızca adresteki `v` bugünküyse verilir. Yoksa, tam değişirken gelen istek yeni fotoğrafı eski adresle bir yıl saklatırdı.
+- Tür `http.DetectContentType` ile bulunur, yanıta `nosniff` eklenir. Dosyanın tamamı çözülmez: Go'nun standart kütüphanesinde WebP yoktur. Başı doğru, gerisi bozuk dosya kabul edilir, sitede gri kutu görünür.
+- Tablo ve var olan mağazanın üç fotoğrafı aynı işlemde (transaction) yazılır. Yarıda kesilirse tablo da oluşmaz, sonraki açılış yeniden dener. "Bir kez" kuralı tablonun yokluğuna bakar, ayrı işaret gerekmez.
+- Örnek fotoğraflar `go:embed` ile programın içindedir; imaj `scratch` kalır.
+
+**Site**
+- Ana sayfanın tanıtım alanındaki Tişört ve Kupa görselleri süstür, ürün fotoğrafı değildir: sitenin kodunda kalır, ürünün fotoğrafı değişince değişmez.
+- Fotoğraf sıradan bir `<img>`'dir, `api.ts`'ten geçmez: herkese açıktır, token istemez, tarayıcı kendisi saklar.
+- Küçültme `src/lib/photo.ts`'tedir: `createImageBitmap` (telefonun yan çevirme bilgisini uygular), beyaz zeminli `canvas`, JPEG. Sonuç 1 MB'ı geçerse kalite düşürülür.
+- Vitest'in ortamında `canvas` yoktur: orada `photo.ts` taklit edilir, kendisi gerçek tarayıcılarda denenir.
+- Form fotoğraf için üç durum tutar: değişmedi, yeni dosya, kaldırılacak. Ürün kaydedilince form hemen onun numarasını alır, fotoğraf sonra gider; böylece yeniden `Kaydet` ekleme değil güncelleme olur.
+- Kaldırırken gelen `photo not found` başarı sayılır: istenen zaten olmuştur.
+
+**Riskler**
+| Risk | Önlem |
+|---|---|
+| Veritabanı büyür | Site küçültür, API 1 MB'ta keser. 1.000 fotoğraf yaklaşık 300 MB tahmin edildi, 67'de gerçek boyla ölçülür. |
+| Liste yavaşlar | Dosya listede okunmaz; 65'te 10.000 fotoğrafla ölçülür. |
+| Tarayıcılar farklı küçültür | 67'de Chromium ve Firefox'ta aynı dosyalar denenir. |
+| V14 verisi bozulur | 65'te kopyada denenir; var olan tablolara dokunulmaz, yalnızca yeni tablo eklenir. |
+
 ## Ürün
 - Silme önce ürün satırını kilitler, sonra ürünü sepetlerden çıkarır. `ON DELETE CASCADE` kullanılmadı, çünkü GORM var olan foreign key'i değiştirmez.
 - Ürün silinirken sepete eklenirse veritabanı foreign key hatası verir; `AddItem` bunu `404`'e çevirir.
