@@ -74,7 +74,6 @@ export function Products() {
       <section className="flex items-stretch justify-between overflow-hidden rounded-lg border bg-card shadow-xs">
         <div className="flex flex-col gap-2 p-8">
           <h1 className="text-3xl font-bold tracking-tight">Yeni sezon ürünleri</h1>
-          <p className="text-muted-foreground">Stok durumu anlık güncellenir</p>
         </div>
         <div aria-hidden className="hidden w-96 gap-4 px-8 opacity-60 md:flex">
           <img src={tisort} alt="" className="h-full w-1/2 object-cover" />

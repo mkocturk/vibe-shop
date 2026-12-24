@@ -9,13 +9,18 @@ const CART = { 'GET /api/cart': json(cart()) }
 const PAGE = '/yonetim/siparisler'
 
 const order = (id: number, username: string | null, changes: Partial<AdminOrder> = {}): AdminOrder => ({
-  ...cart(item(tisort, 2), item(kalem, 1)),
+  ...cart(),
+  items: [item(tisort, 2), item(kalem, 1)].map((one) => ({ ...one, restocked: null, restock_reason: null, restock_note: null })),
   id,
   created_at: '2026-12-22T10:00:00Z',
   total_text: `${id},00 TL`,
   status: 'received',
   shipped_at: null,
   delivered_at: null,
+  cancelled_at: null,
+  cancelled_by: null,
+  cancel_reason: null,
+  cancel_note: null,
   delivery: { name: 'Ayşe Yılmaz', phone: '05550000000', city: 'İstanbul', district: 'Kadıköy', address: 'Örnek Sokak No: 1' },
   customer: { id: 7, username },
   ...changes,
@@ -68,7 +73,7 @@ test('the buttons above show the orders with one status, from the first page', a
   open(PAGE + '?sayfa=2', fakeAuth(admin))
   expect(await details(1)).toBeVisible()
   const filters = within(screen.getByRole('navigation', { name: 'Durum' }))
-  expect(filters.getAllByRole('link').map((link) => link.textContent)).toEqual(['Tümü', 'Sipariş alındı', 'Kargoya verildi', 'Teslim edildi'])
+  expect(filters.getAllByRole('link').map((link) => link.textContent)).toEqual(['Tümü', 'Sipariş alındı', 'Kargoya verildi', 'Teslim edildi', 'İptal edildi'])
   expect(filters.getByRole('link', { name: 'Tümü' })).toHaveAttribute('aria-current', 'true')
 
   await userEvent.click(filters.getByRole('link', { name: 'Kargoya verildi' }))

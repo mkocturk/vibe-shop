@@ -17,16 +17,16 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de ("Sipariş iptali"). Her gö
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek. Site bu noktada V15'teki gibi çalışır.
 
-- [ ] **Görev 71: müşteri iptali (site)** (69'dan sonra)
+- [x] **Görev 71: müşteri iptali (site)** (69'dan sonra)
   - `Siparişi iptal et` ve onay penceresi (`14.jpeg`). İptal edilen siparişte kırmızı etiket, son adım, kimin iptal ettiği; ikisi de yönetim sayfasında da görünür.
   - Sipariş bu arada kargoya verildiyse ya da iptal edildiyse pencere bunu yazar, sipariş yenilenir. Başka hatada seçim ve not kalır.
   - `Stok durumu anlık güncellenir` yazısı kaldırılır.
-  - Dosyalar: `src/components/CancelDialog.tsx` (yeni), `src/pages/Orders.tsx`, `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/StatusForm.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/pages/AdminOrders.tsx` (yalnızca `iptal` adresi), `src/pages/Products.tsx`, testleri
+  - Dosyalar: `src/components/CancelDialog.tsx` ve `CancelOwnDialog.tsx` (yeni), `src/pages/Orders.tsx`, `src/components/StatusBadge.tsx`, `src/components/StatusSteps.tsx`, `src/components/StatusForm.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/pages/AdminOrders.tsx` (yalnızca `iptal` adresi), `src/pages/Products.tsx`, testleri
   - Dene: çift tık, klavye, pencere açıkken kargoya verme, atlanmış adımlı sipariş; Chromium ve Firefox.
 - [ ] **Görev 72: yönetici iptali (site)** (70 ve 71'den sonra)
   - `İptal edildi` süzgeci, kırmızı düğme ve ürün ürün `Stoka uygun` penceresi (`15.jpeg`). Kargoya verilmemişte dolu, sonrasında boş ve zorunlu; eksik alanın altında hata yazar, istek gitmez.
   - İptal edilen siparişte durum seçimi yerine müşterinin nedeni ve notu, ürünlerin altında dönen adet ve neden (`16.jpeg`); silinmiş üründe `Ürün silinmiş, stoka dönmedi`.
-  - Dosyalar: `src/components/AdminCancelDialog.tsx` (yeni), `src/pages/AdminOrders.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri
+  - Dosyalar: `src/components/CancelAnyDialog.tsx` (yeni), `src/pages/AdminOrders.tsx`, `src/lib/status.ts`, `src/lib/api.ts`, `src/test/helpers.tsx`, testleri
   - Dene: çok ürünlü siparişte pencere kaydırma, adedi azaltıp geri artırma, başka sekmede iptal edilmiş sipariş; `15.jpeg` ve `16.jpeg` ile karşılaştır; Chromium ve Firefox.
 
 **Ara kontrol:** bütün Vitest testleri, lint, build. Müşteri ve yönetici iptali sitede baştan sona denenir.

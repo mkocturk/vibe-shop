@@ -1,12 +1,14 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState, type Ref } from 'react'
 import { Link } from 'react-router'
+import { CancelButton } from '@/components/CancelDialog'
+import { CancelOwnDialog } from '@/components/CancelOwnDialog'
 import { DeliveryDetails } from '@/components/DeliveryDetails'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { ProductPhoto } from '@/components/ProductPhoto'
 import { StatusBadge } from '@/components/StatusBadge'
 import { StatusSteps } from '@/components/StatusSteps'
 import { buttonVariants } from '@/components/ui/button'
-import { countOf, listOrders, type Order } from '@/lib/api'
+import { cancelOwnOrder, countOf, getOrder, isTooLateToCancel, listOrders, type CustomerReason, type Order } from '@/lib/api'
 import { dateText } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
 import { useLoad } from '@/lib/useLoad'
@@ -41,8 +43,33 @@ export function Orders() {
 }
 
 /** The newest order, the first one, is open at the start. So after ordering, that is the one just made. */
-function OrderList({ orders }: { orders: Order[] }) {
-  const [selected, setSelected] = useState(orders[0])
+function OrderList({ orders: loaded }: { orders: Order[] }) {
+  const { auth } = useAuth()
+  const [orders, setOrders] = useState(loaded)
+  const [selectedId, setSelectedId] = useState(loaded[0].id)
+  const [asking, setAsking] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const selected = orders.find(({ id }) => id === selectedId)!
+
+  const update = (order: Order) => setOrders((orders) => orders.map((one) => (one.id === order.id ? order : one)))
+
+  async function cancel(reason?: CustomerReason, note?: string) {
+    try {
+      update(await cancelOwnOrder(auth, selected.id, reason, note))
+    } catch (error) {
+      // The dialog says what happened. The order is shown as it is now, if that can be read.
+      if (isTooLateToCancel(error)) getOrder(auth, selected.id).then(update, () => {})
+      throw error
+    }
+    setAsking(false)
+    heading.current?.focus() // the button that was pressed is gone
+  }
+
+  function close() {
+    setAsking(false)
+    if (selected.status !== 'received') heading.current?.focus() // the same
+  }
+
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
       <ul className="divide-y overflow-hidden rounded-lg border bg-card shadow-xs">
@@ -51,7 +78,7 @@ function OrderList({ orders }: { orders: Order[] }) {
             <button
               type="button"
               aria-current={order === selected || undefined}
-              onClick={() => setSelected(order)}
+              onClick={() => setSelectedId(order.id)}
               className={cn(
                 'flex w-full flex-col gap-1 border-l-4 border-transparent px-5 py-4 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
                 order === selected && 'border-primary bg-muted',
@@ -71,19 +98,20 @@ function OrderList({ orders }: { orders: Order[] }) {
           </li>
         ))}
       </ul>
-      <Details order={selected} />
+      <Details order={selected} heading={heading} onCancel={() => setAsking(true)} />
+      {asking && <CancelOwnDialog orderId={selected.id} onCancel={cancel} onClose={close} />}
     </div>
   )
 }
 
-function Details({ order }: { order: Order }) {
+function Details({ order, heading, onCancel }: { order: Order; heading: Ref<HTMLHeadingElement>; onCancel: () => void }) {
   return (
     <section aria-labelledby="order" className="min-w-0 rounded-lg border bg-card p-6 shadow-xs">
-      <h2 id="order" className="text-xl font-semibold tracking-tight">
+      <h2 id="order" ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
         Sipariş #{order.id}
       </h2>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">{dateText(order.created_at)}</p>
-      <StatusSteps order={order} />
+      <StatusSteps order={order} cancelledBy={order.cancelled_by === 'admin' ? 'Mağaza iptal etti' : 'Sen iptal ettin'} />
       <ul className="my-6 flex flex-col gap-4 border-y py-6">
         {order.items.map((item) => (
           <li key={item.product_id} className="flex items-center gap-4">
@@ -104,6 +132,11 @@ function Details({ order }: { order: Order }) {
       {order.delivery && (
         <div className="mt-6 border-t pt-6">
           <DeliveryDetails delivery={order.delivery} />
+        </div>
+      )}
+      {order.status === 'received' && (
+        <div className="mt-6">
+          <CancelButton onClick={onCancel} />
         </div>
       )}
     </section>

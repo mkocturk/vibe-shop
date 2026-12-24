@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { errorText, type AdminOrder, type OrderStatus } from '@/lib/api'
-import { statuses, statusNames } from '@/lib/status'
+import { errorText, type AdminOrder, type OrderStep } from '@/lib/api'
+import { statusNames, steps } from '@/lib/status'
 
 /** Chooses another status for an order. Nothing changes until it is saved. onSave fails with the error of the API. */
-export function StatusForm({ order, onSave }: { order: AdminOrder; onSave: (status: OrderStatus) => Promise<void> }) {
-  const [chosen, setChosen] = useState<OrderStatus>()
+export function StatusForm({ order, onSave }: { order: AdminOrder; onSave: (status: OrderStep) => Promise<void> }) {
+  const [chosen, setChosen] = useState<OrderStep>()
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string>()
   const value = chosen ?? order.status
@@ -14,7 +14,7 @@ export function StatusForm({ order, onSave }: { order: AdminOrder; onSave: (stat
     setSaving(true)
     setProblem(undefined)
     try {
-      await onSave(value)
+      if (chosen) await onSave(chosen)
       setChosen(undefined)
     } catch (error) {
       setProblem(errorText(error))
@@ -34,7 +34,7 @@ export function StatusForm({ order, onSave }: { order: AdminOrder; onSave: (stat
       <fieldset disabled={saving}>
         <legend className="mb-3 font-medium">Durumu değiştir</legend>
         <div className="flex flex-col gap-3">
-          {statuses.map((status) => (
+          {steps.map((status) => (
             <label key={status} className="flex w-fit cursor-pointer items-center gap-3">
               <input
                 type="radio"

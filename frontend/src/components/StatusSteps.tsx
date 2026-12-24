@@ -1,6 +1,6 @@
-import { Check, Package, Truck } from 'lucide-react'
-import type { Order } from '@/lib/api'
-import { dateText, statuses, statusNames, timeOf } from '@/lib/status'
+import { Check, Package, Truck, X } from 'lucide-react'
+import type { AdminOrder, Order } from '@/lib/api'
+import { dateText, statusNames, stepsOf, timeOf } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 // How the step the order is at looks. The ones before it are all a dark check.
@@ -8,17 +8,22 @@ const looks = {
   received: { Icon: Check, color: 'bg-primary text-primary-foreground' },
   shipped: { Icon: Truck, color: 'bg-blue-600 text-white' },
   delivered: { Icon: Package, color: 'bg-green-700 text-white' },
+  cancelled: { Icon: X, color: 'bg-destructive text-white' },
 }
 
-/** The three steps of an order, with the dates of those it has reached. Side by side where there is room, unless vertical. */
-export function StatusSteps({ order, vertical = false }: { order: Order; vertical?: boolean }) {
-  const current = statuses.indexOf(order.status)
+/** The steps of an order, with the dates of those it has reached. Side by side where there is room, unless vertical.
+ * cancelledBy says who cancelled it, for an order that is cancelled. */
+export function StatusSteps({ order, cancelledBy, vertical: narrow = false }: { order: Order | AdminOrder; cancelledBy: string; vertical?: boolean }) {
+  const shown = stepsOf(order)
+  const current = shown.indexOf(order.status)
+  const vertical = narrow || shown.length > 3 // four do not fit side by side
   return (
     <ol aria-label="Sipariş durumu" className={cn('flex flex-col gap-4', !vertical && 'sm:flex-row sm:gap-3')}>
-      {statuses.map((status, i) => {
+      {shown.map((status, i) => {
         const reached = i <= current
         const time = reached && timeOf(order, status)
         const { Icon, color } = looks[status]
+        const cancelled = status === 'cancelled'
         return (
           <li
             key={status}
@@ -32,7 +37,7 @@ export function StatusSteps({ order, vertical = false }: { order: Order; vertica
                   // From the step above, or from the one at the left.
                   'absolute -top-7 left-[15px] h-6 w-0.5',
                   !vertical && 'sm:static sm:mt-3.5 sm:h-0.5 sm:w-auto sm:min-w-4 sm:flex-1',
-                  reached ? 'bg-primary' : 'bg-border',
+                  cancelled ? 'bg-destructive' : reached ? 'bg-primary' : 'bg-border',
                 )}
               />
             )}
@@ -46,11 +51,12 @@ export function StatusSteps({ order, vertical = false }: { order: Order; vertica
               {i < current ? <Check className="size-4" /> : <Icon className="size-4" />}
             </span>
             <span className="text-sm">
-              <span className="block pt-1.5 font-medium whitespace-nowrap">
+              <span className={cn('block pt-1.5 font-medium whitespace-nowrap', cancelled && 'text-destructive')}>
                 {statusNames[status]}
                 <span className="sr-only">, {i === current ? 'şu anki durum' : reached ? 'tamamlandı' : 'bekliyor'}</span>
               </span>
               {time && <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">{dateText(time)}</span>}
+              {cancelled && <span className="mt-1 block text-muted-foreground">{cancelledBy}</span>}
             </span>
           </li>
         )

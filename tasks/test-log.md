@@ -1383,3 +1383,9 @@ Neden ve not yalnızca yönetici listesinde göründü; müşteri yanıtlarında
 
 ### V16 ara kontrol (API)
 `api.http`: 86 istek, hepsi beklenen yanıtı verdi. Log'da not yok.
+
+## 2026-12-24 · Görev 71: müşteri iptali (site)
+
+- 265 arayüz testi geçti, lint ve build temiz.
+- Chromium ve Firefox, gerçek API ile: iptal yalnızca klavyeyle yapıldı; `Escape` istek göndermedi ve odak düğmeye döndü; çift tık tek istek gönderdi; pencere açıkken kargoya verilen siparişte `Sipariş kargoya verildi, artık iptal edilemez` çıktı ve sipariş yenilendi; mağazanın iptal ettiği siparişte neden sayfada yok.
+- Tarayıcıda iki hata bulundu ve düzeltildi: `Kapat` odağı almıyordu; dört adımlı çizgi (teslimden sonra iptal) yan yana sığmıyordu, artık alt alta çizilir. Kullanıcı deneme mağazasında görüp onayladı.

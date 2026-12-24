@@ -9,14 +9,14 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { StatusForm } from '@/components/StatusForm'
 import { StatusSteps } from '@/components/StatusSteps'
 import { numberIn } from '@/lib/address'
-import { countOf, listAllOrders, setOrderStatus, type AdminOrder, type OrderStatus } from '@/lib/api'
+import { countOf, listAllOrders, setOrderStatus, type AdminOrder, type OrderStatus, type OrderStep } from '@/lib/api'
 import { dateText, statuses, statusNames } from '@/lib/status'
 import { useAuth } from '@/lib/useAuth'
 import { useLastPage } from '@/lib/useLastPage'
 import { useLoad } from '@/lib/useLoad'
 
 /** What the statuses are called in the address. */
-const slugs: Record<OrderStatus, string> = { received: 'alindi', shipped: 'kargoda', delivered: 'teslim' }
+const slugs: Record<OrderStatus, string> = { received: 'alindi', shipped: 'kargoda', delivered: 'teslim', cancelled: 'iptal' }
 
 function hrefOf(status: OrderStatus | undefined, page = 1) {
   const query = new URLSearchParams()
@@ -52,7 +52,7 @@ export function AdminOrders() {
         ? (opened?.order ?? list?.items[0])
         : inThisList
 
-  async function save(order: AdminOrder, status: OrderStatus) {
+  async function save(order: AdminOrder, status: OrderStep) {
     const saved = await setOrderStatus(auth, order.id, status)
     // It stays open, unless another one was opened meanwhile.
     setOpened((opened) => (opened && opened.order.id !== order.id ? opened : { order: saved, listName }))
@@ -157,7 +157,7 @@ function Table({
   )
 }
 
-function Details({ order, onSave }: { order: AdminOrder; onSave: (status: OrderStatus) => Promise<void> }) {
+function Details({ order, onSave }: { order: AdminOrder; onSave: (status: OrderStep) => Promise<void> }) {
   return (
     <section aria-labelledby="order" className="min-w-0 divide-y rounded-lg border bg-card px-6 shadow-xs *:py-6">
       <div>
@@ -167,7 +167,7 @@ function Details({ order, onSave }: { order: AdminOrder; onSave: (status: OrderS
         <p className="mt-1 mb-5 text-sm wrap-anywhere text-muted-foreground">
           {customerName(order)} · {dateText(order.created_at)}
         </p>
-        <StatusSteps order={order} vertical />
+        <StatusSteps order={order} cancelledBy={order.cancelled_by === 'admin' ? 'Mağaza iptal etti' : 'Müşteri iptal etti'} vertical />
       </div>
       {order.delivery ? <DeliveryDetails delivery={order.delivery} /> : <p className="text-sm text-muted-foreground">Teslimat bilgisi yok</p>}
       <ul className="flex flex-col gap-3 text-sm">
@@ -184,7 +184,7 @@ function Details({ order, onSave }: { order: AdminOrder; onSave: (status: OrderS
         <span>Toplam</span>
         <span>{order.total_text}</span>
       </p>
-      <StatusForm order={order} onSave={onSave} />
+      {order.status !== 'cancelled' && <StatusForm order={order} onSave={onSave} />}
     </section>
   )
 }
