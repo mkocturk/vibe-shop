@@ -139,7 +139,10 @@ func CreateOrder(userID int, delivery Delivery) (Order, error) {
 		for i, item := range order.Items {
 			rows[i] = orderItemRow{OrderID: order.ID, ProductID: item.ProductID, Name: item.Name, Price: item.Price, Quantity: item.Quantity}
 		}
-		return tx.Create(&rows).Error
+		if err := tx.Create(&rows).Error; err != nil {
+			return err
+		}
+		return fillPhotos(tx, order.Items) // in here, so that an order is never made and then answered with an error
 	})
 	if err != nil {
 		return Order{}, err
@@ -278,7 +281,7 @@ func AllOrders(status string, page int) (OrderPage, error) {
 	return list, nil
 }
 
-// fillItems reads the items of all these orders in one query and fills in the amounts.
+// fillItems reads the items of all these orders in one query, their photos in another, and fills in the amounts.
 func fillItems(orders []Order) error {
 	if len(orders) == 0 {
 		return nil
@@ -291,9 +294,16 @@ func fillItems(orders []Order) error {
 	if err := db.Where("order_id IN ?", ids).Order("product_id").Find(&rows).Error; err != nil {
 		return err
 	}
+	all := make([]CartItem, len(rows))
+	for i, row := range rows {
+		all[i] = CartItem{ProductID: row.ProductID, Name: row.Name, Price: row.Price, Quantity: row.Quantity}
+	}
+	if err := fillPhotos(db, all); err != nil {
+		return err
+	}
 	items := map[int][]CartItem{}
-	for _, row := range rows {
-		items[row.OrderID] = append(items[row.OrderID], CartItem{ProductID: row.ProductID, Name: row.Name, Price: row.Price, Quantity: row.Quantity})
+	for i, row := range rows {
+		items[row.OrderID] = append(items[row.OrderID], all[i])
 	}
 	for i := range orders {
 		order := &orders[i]

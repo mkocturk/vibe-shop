@@ -2,9 +2,11 @@ package store
 
 import (
 	"crypto/sha256"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"gorm.io/gorm"
 )
@@ -42,6 +44,7 @@ func photoURLs(conn *gorm.DB, productIDs []int) (map[int]PhotoURL, error) {
 	if len(productIDs) == 0 {
 		return urls, nil
 	}
+	productIDs = slices.Compact(slices.Sorted(slices.Values(productIDs))) // many orders can have the same product
 	var rows []Photo
 	if err := conn.Select("product_id", "version").Where("product_id IN ?", productIDs).Find(&rows).Error; err != nil {
 		return nil, err
@@ -50,6 +53,50 @@ func photoURLs(conn *gorm.DB, productIDs []int) (map[int]PhotoURL, error) {
 		urls[row.ProductID] = PhotoURL(fmt.Sprintf("/api/products/%d/photo?v=%s", row.ProductID, row.Version))
 	}
 	return urls, nil
+}
+
+//go:embed photos
+var samplePhotos embed.FS
+
+// addPhotoTable creates the product_photos table. Until V14 the site itself showed the sample photos, for the products
+// 1, 2 and 3, so when the table is new, the products with these numbers get them. It must run in a transaction:
+// a table without the photos would look as if they had been removed.
+func addPhotoTable(tx *gorm.DB) error {
+	isNew := !tx.Migrator().HasTable(&Photo{})
+	if err := tx.AutoMigrate(&Photo{}); err != nil || !isNew {
+		return err
+	}
+	var ids []int
+	if err := tx.Raw("SELECT id FROM products WHERE id BETWEEN 1 AND ?", len(samples)).Scan(&ids).Error; err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := saveSamplePhoto(tx, id, samples[id-1].photo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func saveSamplePhoto(tx *gorm.DB, productID int, name string) error {
+	content, err := samplePhotos.ReadFile("photos/" + name)
+	if err != nil {
+		return err
+	}
+	return savePhoto(tx, productID, "image/webp", content)
+}
+
+// fillPhotos fills in the photo addresses of items.
+func fillPhotos(conn *gorm.DB, items []CartItem) error {
+	ids := make([]int, len(items))
+	for i, item := range items {
+		ids[i] = item.ProductID
+	}
+	urls, err := photoURLs(conn, ids)
+	for i := range items {
+		items[i].PhotoURL = urls[items[i].ProductID]
+	}
+	return err
 }
 
 // PhotoOf returns the photo of a product, or ErrProductNotFound or ErrPhotoNotFound.

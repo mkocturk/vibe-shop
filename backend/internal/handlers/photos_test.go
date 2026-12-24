@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -207,4 +208,88 @@ func TestPhotosAtTheSameTimeAsProductDELETE(t *testing.T) {
 	if n := queryText(t, "SELECT count(*) FROM product_photos WHERE product_id > 3"); n != "0" {
 		t.Errorf("%s photos are left without a product", n)
 	}
+}
+
+// itemPhotos returns the photo_url of every item in the answer about a cart or orders, "" when it is null.
+func itemPhotos(rec *httptest.ResponseRecorder) []string {
+	urls := []string{}
+	for _, part := range strings.Split(rec.Body.String(), `"photo_url":`)[1:] {
+		value, _, _ := strings.Cut(part, "}")
+		urls = append(urls, strings.Trim(strings.Replace(value, "null", "", 1), `"`))
+	}
+	return urls
+}
+
+// An order shows the photo the product has now, not the one from when it was ordered.
+func TestCartsAndOrdersShowThePhoto(t *testing.T) {
+	pen := addKalem(t).ID
+	userID := newUser(t)
+	add := func() *httptest.ResponseRecorder {
+		addItem(userID, `{"product_id": 2, "quantity": 1}`)
+		return addItem(userID, fmt.Sprintf(`{"product_id": %d, "quantity": 1}`, pen))
+	}
+	mug := string(wantProducts[1].PhotoURL)
+	check := func(what string, rec *httptest.ResponseRecorder, want ...string) {
+		t.Helper()
+		if got := itemPhotos(rec); !slices.Equal(got, want) {
+			t.Errorf("%s: photos = %q, want %q", what, got, want)
+		}
+	}
+
+	check("cart", add(), mug, "")
+	first := photoURLIn(t, putPhoto(pen, jpegPhoto))
+	check("cart with a photo", sendAsUser(userID, http.MethodGet, "/api/cart", ""), mug, first)
+	check("new order", placeOrder(userID), mug, first)
+	add()
+	order := orderCart(t, userID)
+
+	second := photoURLIn(t, putPhoto(pen, pngPhoto))
+	checkOrders := func(what, photo string) {
+		t.Helper()
+		check(what+", own orders", sendAsUser(userID, http.MethodGet, "/api/orders", ""), mug, photo, mug, photo)
+		check(what+", one order", getOrder(order.ID), mug, photo)
+		check(what+", status", putStatus(fmt.Sprint(order.ID), `{"status": "shipped"}`), mug, photo)
+		if all := getAdminOrders("").Body.String(); photo != "" && strings.Count(all, photo) != 2 || strings.Contains(all, first) {
+			t.Errorf("%s, all orders: want %q twice and not the old photo: %s", what, photo, all)
+		}
+	}
+	checkOrders("another photo", second)
+	if rec := sendProduct(http.MethodDelete, fmt.Sprint(pen)); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %q", rec.Code, rec.Body)
+	}
+	checkOrders("deleted product", "")
+}
+
+func TestOpenGivesProductsFromV14TheirPhotosOnce(t *testing.T) {
+	dsn := useNewDatabase(t, "photos_from_v14")
+	reopen(t, dsn)
+	// As V14 left it: no photo table. One sample was renamed, one was deleted, and the shop has a product of its own.
+	execSQLIn(t, dsn, "DROP TABLE product_photos")
+	execSQLIn(t, dsn, "DELETE FROM products WHERE id = 3")
+	execSQLIn(t, dsn, "UPDATE products SET name = 'Bardak' WHERE id = 2")
+	execSQLIn(t, dsn, "INSERT INTO products (name, price, stock) VALUES ('Kalem', 1500, 40)")
+	check := func(what string, want ...store.PhotoURL) {
+		t.Helper()
+		reopen(t, dsn)
+		products, err := allProducts()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []store.PhotoURL{}
+		for _, product := range products {
+			got = append(got, product.PhotoURL)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: photos = %q, want %q", what, got, want)
+		}
+	}
+	shirt, mug := wantProducts[0].PhotoURL, wantProducts[1].PhotoURL
+	check("first time", shirt, mug, "")
+	if rec := sendAs("", http.MethodGet, string(mug), ""); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/webp" {
+		t.Errorf("the photo: %d, %q, want a WebP file", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if err := store.DeletePhoto(1); err != nil {
+		t.Fatal(err)
+	}
+	check("after removing one", "", mug, "")
 }

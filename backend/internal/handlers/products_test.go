@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -54,9 +56,18 @@ func sameProducts(a, b []store.Product) bool {
 }
 
 var wantProducts = []store.Product{
-	{ID: 1, Name: "Tişört", Price: 19999, Stock: 100, PriceText: "199,99 TL", InStock: true, Category: &store.Category{ID: 1, Name: "Giyim"}},
-	{ID: 2, Name: "Kupa", Price: 8990, Stock: 100, PriceText: "89,90 TL", InStock: true, Category: &store.Category{ID: 2, Name: "Mutfak"}},
-	{ID: 3, Name: "Defter", Price: 4500, Stock: 100, PriceText: "45,00 TL", InStock: true, Category: &store.Category{ID: 3, Name: "Kırtasiye"}},
+	{ID: 1, Name: "Tişört", Price: 19999, Stock: 100, PriceText: "199,99 TL", InStock: true, Category: &store.Category{ID: 1, Name: "Giyim"}, PhotoURL: samplePhotoURL(1, "tisort")},
+	{ID: 2, Name: "Kupa", Price: 8990, Stock: 100, PriceText: "89,90 TL", InStock: true, Category: &store.Category{ID: 2, Name: "Mutfak"}, PhotoURL: samplePhotoURL(2, "kupa")},
+	{ID: 3, Name: "Defter", Price: 4500, Stock: 100, PriceText: "45,00 TL", InStock: true, Category: &store.Category{ID: 3, Name: "Kırtasiye"}, PhotoURL: samplePhotoURL(3, "defter")},
+}
+
+// samplePhotoURL is the address of a product's photo when it is the sample photo with this name.
+func samplePhotoURL(productID int, name string) store.PhotoURL {
+	content, err := os.ReadFile("../store/photos/" + name + ".webp")
+	if err != nil {
+		log.Panic(err)
+	}
+	return store.PhotoURL(fmt.Sprintf("/api/products/%d/photo?v=%.12s", productID, fmt.Sprintf("%x", sha256.Sum256(content))))
 }
 
 // allProducts returns the products of the shop, the oldest first. The tests that use it have at most one page.
@@ -130,7 +141,7 @@ func TestProductGETReturnsProduct(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want %q", got, "application/json")
 	}
-	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":{"id":1,"name":"Giyim"},"photo_url":null}` + "\n"; rec.Body.String() != want {
+	if want := `{"id":1,"name":"Tişört","price":19999,"price_text":"199,99 TL","in_stock":true,"category":{"id":1,"name":"Giyim"},"photo_url":"` + string(samplePhotoURL(1, "tisort")) + `"}` + "\n"; rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
 }
@@ -347,7 +358,7 @@ func TestOpenGivesProductsFromV8AHundredInStock(t *testing.T) {
 	reopen(t, dsn)
 
 	got, err := allProducts()
-	want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 100, PriceText: "5,00 TL", InStock: true}}
+	want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 100, PriceText: "5,00 TL", InStock: true, PhotoURL: samplePhotoURL(1, "tisort")}}
 	if err != nil || !sameProducts(got, want) {
 		t.Errorf("products = %v, %v, want %v", got, err, want)
 	}
@@ -367,7 +378,7 @@ func TestOpenAddsCategoriesToProductsFromV10(t *testing.T) {
 	reopen(t, dsn)
 
 	got, err := allProducts()
-	if want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 7, PriceText: "5,00 TL", InStock: true}}; err != nil || !sameProducts(got, want) {
+	if want := []store.Product{{ID: 1, Name: "Eski", Price: 500, Stock: 7, PriceText: "5,00 TL", InStock: true, PhotoURL: samplePhotoURL(1, "tisort")}}; err != nil || !sameProducts(got, want) {
 		t.Errorf("products = %v, %v, want %v", got, err, want)
 	}
 	// The old table has the foreign key and the index too.
@@ -407,6 +418,8 @@ func TestOpenAddsSamplesOnlyWhenThereAreNoProducts(t *testing.T) {
 	got, err := allProducts()
 	if err != nil || len(got) != 3 || got[0].ID <= 3 || got[0].Name != "Tişört" || got[1].Name != "Kupa" || got[2].Name != "Defter" {
 		t.Errorf("after deleting all: products = %v, %v, want the three samples with new numbers", got, err)
+	} else if want := samplePhotoURL(got[1].ID, "kupa"); got[1].PhotoURL != want {
+		t.Errorf("after deleting all: photo = %q, want %q", got[1].PhotoURL, want)
 	}
 }
 

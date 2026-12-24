@@ -95,6 +95,7 @@ func sqlState(err error) string {
 }
 
 // Open connects to PostgreSQL and creates the tables. If there are no products, it adds the samples.
+// A shop from before V15 gets the sample photos, once.
 func Open(dsn string) error {
 	// GORM would log failed and slow statements with their values. Handlers log the errors.
 	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Discard})
@@ -115,7 +116,10 @@ func Open(dsn string) error {
 	if conn.Migrator().HasColumn(&cartItemRow{}, "cart_id") || conn.Migrator().HasColumn(&User{}, "password_hash") {
 		return errors.New("this database is from before V8 and cannot be used. Reset it with: docker compose down -v (deletes all data)")
 	}
-	if err := conn.AutoMigrate(&User{}, &Category{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}, &Photo{}); err != nil {
+	if err := conn.AutoMigrate(&User{}, &Category{}, &Product{}, &cartItemRow{}, &Order{}, &orderItemRow{}); err != nil {
+		return err
+	}
+	if err := conn.Transaction(addPhotoTable); err != nil {
 		return err
 	}
 	var count int64
@@ -136,22 +140,29 @@ func Open(dsn string) error {
 	return nil
 }
 
-// addSamples adds three products, each in a category. The categories may still be there from before.
+// samples are the products of a new shop. There they get the numbers 1, 2 and 3.
+var samples = []struct {
+	category string
+	product  Product
+	photo    string // in the folder photos
+}{
+	{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}, "tisort.webp"},
+	{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}, "kupa.webp"},
+	{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}, "defter.webp"},
+}
+
+// addSamples adds three products with photos, each in a category. The categories may still be there from before.
 func addSamples(tx *gorm.DB) error {
-	for _, sample := range []struct {
-		category string
-		product  Product
-	}{
-		{"Giyim", Product{Name: "Tişört", Price: 19999, Stock: 100}},
-		{"Mutfak", Product{Name: "Kupa", Price: 8990, Stock: 100}},
-		{"Kırtasiye", Product{Name: "Defter", Price: 4500, Stock: 100}},
-	} {
+	for _, sample := range samples {
 		var category Category
 		if err := tx.Where(Category{NameKey: nameKey(sample.category)}).Attrs(Category{Name: sample.category}).FirstOrCreate(&category).Error; err != nil {
 			return err
 		}
 		sample.product.CategoryID = &category.ID
 		if err := tx.Create(&sample.product).Error; err != nil {
+			return err
+		}
+		if err := saveSamplePhoto(tx, sample.product.ID, sample.photo); err != nil {
 			return err
 		}
 	}

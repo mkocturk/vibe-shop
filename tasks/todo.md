@@ -9,7 +9,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
   - Ürün silinince fotoğrafı da silinir; aynı anda gelen yükleme ve silme sahipsiz fotoğraf ya da `500` bırakmaz.
   - Dosyalar: `store/photos.go`, `store/products.go`, `handlers/photos.go`, `handlers/helpers.go`, `photos_test.go`, `main.go`, `health_test.go`, `api.http`
   - Dene: curl ile üç tür, tam 1 MB ve bir bayt fazlası, adı `.jpg` olan metin; üç kimlik.
-- [ ] **Görev 65: sepet, sipariş ve örnek fotoğraflar (API)** (64'ten sonra)
+- [x] **Görev 65: sepet, sipariş ve örnek fotoğraflar (API)** (64'ten sonra)
   - Sepet ve sipariş kalemlerinde `photo_url`; sipariş verme, müşteri ve yönetici yanıtlarının hepsinde. Silinen üründe `null`.
   - Yeni mağaza üç örnek fotoğrafla açılır. V14 veritabanında 1, 2 ve 3 numaralı ürünler fotoğraflarını bir kez alır; kaldırılan geri gelmez.
   - Dosyalar: `store/photos/` (üç dosya), `store/photos.go`, `store/products.go`, `store/carts.go`, `store/orders.go`, testleri

@@ -1294,3 +1294,21 @@ Ayrı Compose projesi, gerçek Keycloak, curl ile:
 | adı `.jpg` olan metin, boş dosya | `400` | `400` |
 
 Müşteri `403`, token'sız `401`. `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.
+
+## 2026-12-24 · Görev 65: sepet, sipariş ve örnek fotoğraflar (API)
+
+**Go testleri, `-race`:** 123 test geçti; 2 yeni test ve beklentisi değişen eskiler kod yazılmadan başarısızdı. `gofmt`, `go vet`, build temiz.
+
+**V14'ten yükseltme** (ayrı Compose projesi): V14 koduyla ürün, sepet ve sipariş eklendi, aynı veriyle yeni koda geçildi. `photo_url` dışında ürünler, kategoriler, sepet ve siparişler bayt bayt aynı. 1, 2 ve 3 numaralı ürünler fotoğraflarını aldı; kaldırılan Kupa fotoğrafı yeniden başlatınca geri gelmedi.
+
+**Hız:** 10.000 ürün, her birinde yaklaşık 20 KB'lık fotoğraf (212 MB), 60 isteğin ortancası, yönetici olarak:
+
+| İstek | V14 | V15 |
+|---|---|---|
+| ilk sayfa | 3,0 ms | 3,4 ms |
+| 800. sayfa | 3,8 ms | 4,7 ms |
+| arama | 15,0 ms | 15,4 ms |
+| `stock=in` | 3,8 ms | 3,4 ms |
+
+### V15 ara kontrol (API)
+Bütün Go testleri `-race` ile geçti, `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.

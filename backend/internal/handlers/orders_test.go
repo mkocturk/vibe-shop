@@ -90,9 +90,9 @@ func TestOrderPOSTReturnsOrderAndEmptiesCart(t *testing.T) {
 		t.Errorf("created_at = %q, want the current UTC time in whole seconds", order.CreatedAt)
 	}
 	want := fmt.Sprintf(`{"id":%d,"created_at":"%s","items":[`+
-		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL"},`+
-		`{"product_id":3,"name":"Defter","price":4500,"price_text":"45,00 TL","quantity":1,"subtotal":4500,"subtotal_text":"45,00 TL"}`+
-		`],"total":22480,"total_text":"224,80 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":%s}`+"\n", order.ID, order.CreatedAt, deliveryJSON)
+		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":2,"subtotal":17980,"subtotal_text":"179,80 TL","photo_url":"%s"},`+
+		`{"product_id":3,"name":"Defter","price":4500,"price_text":"45,00 TL","quantity":1,"subtotal":4500,"subtotal_text":"45,00 TL","photo_url":"%s"}`+
+		`],"total":22480,"total_text":"224,80 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":%s}`+"\n", order.ID, order.CreatedAt, wantProducts[1].PhotoURL, wantProducts[2].PhotoURL, deliveryJSON)
 	if rec.Body.String() != want {
 		t.Errorf("body = %q, want %q", rec.Body, want)
 	}
@@ -568,7 +568,7 @@ func TestOpenKeepsOrdersFromV12(t *testing.T) {
 
 	rec := sendAs(tokenFor("old-customer"), http.MethodGet, "/api/orders", "")
 	want := `[{"id":1,"created_at":"2026-12-01T10:00:00Z","items":[` +
-		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":1,"subtotal":8990,"subtotal_text":"89,90 TL"}` +
+		`{"product_id":2,"name":"Kupa","price":8990,"price_text":"89,90 TL","quantity":1,"subtotal":8990,"subtotal_text":"89,90 TL","photo_url":"` + string(wantProducts[1].PhotoURL) + `"}` +
 		`],"total":8990,"total_text":"89,90 TL","status":"received","shipped_at":null,"delivered_at":null,"delivery":null}]` + "\n"
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("orders = %d %q, want %d %q", rec.Code, rec.Body, http.StatusOK, want)
