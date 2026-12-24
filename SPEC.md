@@ -267,8 +267,49 @@ Görünüm `frontend/design/12.jpeg`'deki pencereye uyar.
 - API testleri geçici bir PostgreSQL açar, veritabanı için mock yok. Token'ları kendi anahtarlarıyla imzalar, Keycloak açmazlar; gerçek Keycloak'ı uçtan uca test dener. Yukarıdaki tabloların `500` dışındaki her satırı test edilir; `500` ve açılış hatası elle denenir.
 - Arayüz: Vitest her sayfanın dolu, boş, yükleniyor ve hata durumunu sahte API yanıtlarıyla dener. Playwright bütün alışverişi gerçek API ve Keycloak ile, kendi açıp sildiği ayrı bir Compose projesinde dener; token'ın tarayıcıda saklanmadığına ve log'a yazılmadığına da bakar.
 
+## V15: fotoğraf yükleme (yapılıyor)
+Yönetici ürün fotoğrafını siteden yükler, değiştirir ve kaldırır. Bir ürünün en çok bir fotoğrafı olur. Yeni kütüphane yoktur.
+
+### API
+| İstek | Kim | Yanıt |
+|---|---|---|
+| `GET /api/products/{id}/photo` | herkes | `200`, fotoğrafın kendisi |
+| `PUT /api/products/{id}/photo`, gövde dosyanın kendisi | yönetici | `200`, ürünün son hali; eski fotoğrafın yerine geçer |
+| `DELETE /api/products/{id}/photo` | yönetici | `204`, gövdesiz |
+
+- Fotoğraf JPEG, PNG ya da WebP'dir ve en çok 1 MB'tır. Tür, gönderilen başlıktan değil dosyanın içeriğinden anlaşılır. Boş, büyük ya da başka türde dosya `400` alır.
+- Ürün yoksa `404`, `product not found`; ürünün fotoğrafı yoksa okurken ve silerken `404`, `photo not found`. Müşteri değiştirmeye çalışırsa `403`, token'sız istek `401` alır.
+- Ürün, sepet kalemi ve sipariş kalemi yanıtlarına `photo_url` eklenir: `"/api/products/2/photo?v=3f9a1c"`, fotoğraf yoksa `null`. Siparişte ürünün bugünkü fotoğrafıdır; ürün silindiyse `null`'dur.
+- Fotoğraf değişince `v` de değişir. Tarayıcı aynı adresi bir daha indirmez, yeni fotoğrafı da hemen görür.
+- Fotoğraflar veritabanında, `product_photos` tablosundadır. Ürün silinince fotoğrafı da silinir; ikisi tek işlemdir.
+
+### Örnek ürünler
+- Tişört, Kupa ve Defter'in fotoğrafları sitenin kodundan API'nin koduna taşınır (`backend/internal/store/photos/`). Yeni mağaza örnek ürünleri fotoğraflarıyla ekler.
+- Var olan mağaza V15 ile ilk açıldığında 1, 2 ve 3 numaralı ürünler, duruyorlarsa, bugün sitede görünen fotoğraflarını alır. Bu yalnızca bir kez yapılır: sonradan kaldırılan fotoğraf yeniden başlatınca geri gelmez.
+
+### Mağaza
+- Ürün kartı, ürün sayfası, sepet ve siparişler `photo_url`'deki fotoğrafı gösterir. Kutuyu doldurmayan kenarlar ortadan kırpılır. Fotoğraf yoksa ya da yüklenemezse gri kutu görünür.
+
+### Yönetim: Ürünler
+Görünüm `frontend/design/13.jpeg`'e uyar. Tek fark önizlemenin oranıdır: tasarımdakinden yüksektir, mağazadaki ürün kartıyla aynıdır.
+- Tabloda ürün adının solunda 40 piksellik fotoğraf vardır.
+- Formda, `Ad`'ın üstünde fotoğrafın önizlemesi, `Fotoğraf seç` (varsa `Değiştir`) ve `Kaldır` durur. Önizleme mağazadaki gibi kırpılır. Yeni üründe de seçilebilir, zorunlu değildir.
+- Seçilen fotoğraf göndermeden önce tarayıcıda küçültülür: en uzun kenar en çok 1200 piksel, JPEG, saydam yerler beyaz. Küçük fotoğraf büyütülmez. Çekim yeri gibi bilgiler dosyayla gitmez.
+- Açılamayan dosyada `Bu dosya açılamadı. JPEG, PNG ya da WebP seç.` yazar, eski fotoğraf kalır.
+- Seçim ve kaldırma ancak `Kaydet`'e basınca geçerli olur, `İptal` geri alır.
+- `Kaydet` önce ürünü, sonra fotoğrafı kaydeder. Ürün kaydedilip fotoğraf kaydedilemezse `Ürün kaydedildi ama fotoğraf kaydedilemedi, tekrar dene` yazar ve seçim kalır. Yeniden basmak ürünü ikinci kez eklemez. Stok uyarısı çıkarsa fotoğraf da gönderilmez.
+
+### Ne zaman biter
+- Uçtan uca test: yönetici fotoğraflı ürün ekler, müşteri fotoğrafı kartta, sepette ve siparişte görür; yönetici değiştirir, müşteri yenileyince yenisini görür; yönetici kaldırır, gri kutu çıkar.
+- Telefon boyunda (en az 4000 piksel) bir fotoğraf ve saydam bir PNG, Chromium ve Firefox'ta yüklenir.
+- Adı `.jpg` olan ama fotoğraf olmayan dosyayı API de reddeder.
+- V14 verisiyle sıfırlamadan açılır, üç örnek fotoğraf yerinde kalır. Kaldırılan örnek fotoğraf yeniden başlatınca geri gelmez.
+- 10.000 ürün ve fotoğrafla ürün listesi V14'teki hızında kalır.
+
+### V15'te yok
+Birden fazla fotoğraf, sitede elle kırpma ve döndürme, sürükleyip bırakma, kategori fotoğrafı, sipariş anındaki fotoğrafı saklama, `api.http` ile yüklenen fotoğrafı küçültme.
+
 ## Şimdilik yok
-- Fotoğraf yükleme (sonraki sürüm, V15). O zamana kadar yeni ürünler gri kutuyla görünür.
 - Yönetimde birden fazla ürünü birlikte değiştirme, tabloyu sıralama ve kategoriye göre süzme, kaydedilmemiş form için uyarı, silineni geri getirme.
 - Telefon ve tablet görünümü, karanlık tema, ürün başına birden fazla fotoğraf.
 - Ödeme ve `Ödendi` durumu, kargo ücreti ve takip numarası, müşteriye bildirim, sayfanın kendiliğinden yenilenmesi, indirim, başka para birimi, KDV'nin ayrı gösterilmesi.
