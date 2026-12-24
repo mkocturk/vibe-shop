@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, page, text, tisort } from '@/test/helpers'
+import { ayse, cart, defter, fakeApi, fakeAuth, finishLogin, item, json, kalem, open, page, photosIn, text, tisort } from '@/test/helpers'
 
 const CART = 'GET /api/cart'
 const ORDER = 'POST /api/orders'
@@ -40,6 +40,7 @@ test('shows what is in the cart, with the amounts of the API', async () => {
   expect((await row('Kalem')).getByText('1 x 15,00 TL')).toBeVisible()
   expect(screen.getByText('Ara toplam (3 ürün)')).toBeVisible()
   expect(screen.getAllByText('toplam')).toHaveLength(2)
+  expect(photosIn(screen.getByRole('table'))).toEqual([tisort.photo_url]) // the pen has none
 })
 
 test('an empty cart says so', async () => {

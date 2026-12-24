@@ -13,7 +13,7 @@ test('shows every product with its photo, price and stock', async () => {
   const inStock = await card('Tişört')
   expect(inStock.getByText('199,99 TL')).toBeVisible()
   expect(inStock.getByText('Stokta')).toBeVisible()
-  expect(inStock.getByRole('img', { name: 'Tişört' })).toBeVisible()
+  expect(inStock.getByRole('img', { name: 'Tişört' })).toHaveAttribute('src', tisort.photo_url)
   expect(inStock.getByRole('button', { name: 'Sepete ekle' })).toBeEnabled()
 
   const soldOut = await card('Defter')

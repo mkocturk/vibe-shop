@@ -17,7 +17,7 @@ Kurallar `SPEC.md`'de, teknik kararlar `plan.md`'de. Her görev `CLAUDE.md`'deki
 
 **Ara kontrol:** bütün Go testleri `-race` ile, `api.http`'deki her istek. Site bu noktada V14'teki gibi çalışır.
 
-- [ ] **Görev 66: fotoğrafları gösterme (site)** (65'ten sonra)
+- [x] **Görev 66: fotoğrafları gösterme (site)** (65'ten sonra)
   - Kart, ürün sayfası, sepet, siparişler ve yönetim tablosu (40 piksel) `photo_url`'i gösterir. Fotoğraf yoksa ya da yüklenemezse gri kutu. `defter.webp` siteden silinir; `tisort.webp` ve `kupa.webp` ana sayfanın üstündeki tanıtım alanı için kalır.
   - Dosyalar: `src/components/ProductPhoto.tsx` ve onu kullanan dört dosya, `src/pages/AdminProducts.tsx`, `src/lib/api.ts`, `src/test/helpers.tsx`, `src/assets/`, testleri
   - Dene: dik ve yatay fotoğraf, silinmiş ürünlü eski sipariş, ikinci açılışta yeniden indirilmediği; Chromium ve Firefox.

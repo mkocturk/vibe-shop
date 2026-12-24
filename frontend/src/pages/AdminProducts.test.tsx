@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import type { AdminProduct } from '@/lib/api'
-import { admin, ayse, cart, defter, fakeApi, fakeAuth, json, kalem, open, text, tisort } from '@/test/helpers'
+import { admin, ayse, cart, defter, fakeApi, fakeAuth, json, kalem, open, photosIn, text, tisort } from '@/test/helpers'
 
 const LIST = 'GET /api/products'
 const PAGE = '/yonetim/urunler'
@@ -37,6 +37,7 @@ test('lists the products with their stock, and counts them', async () => {
     ['3', 'Defter', 'Kırtasiye', '45,00 TL', '0', 'Tükendi'],
     ['1', 'Tişört', 'Giyim', '199,99 TL', '100', 'Stokta'],
   ])
+  expect(photosIn(screen.getByRole('table'))).toEqual([notebook.photo_url, shirt.photo_url])
   expect(box('Toplam ürün')).toHaveTextContent('14')
   expect(box('Toplam ürün')).toHaveAttribute('aria-current', 'true')
   expect(box('Stokta')).toHaveTextContent('13')
@@ -167,7 +168,7 @@ test('a customer does not find the page', async () => {
 })
 
 const kitchen = { id: 2, name: 'Mutfak' }
-const mug: AdminProduct = { id: 2, name: 'Kupa', price: 8990, price_text: '89,90 TL', in_stock: true, stock: 40, category: kitchen }
+const mug: AdminProduct = { id: 2, name: 'Kupa', price: 8990, price_text: '89,90 TL', in_stock: true, stock: 40, category: kitchen, photo_url: null }
 const CATEGORIES = 'GET /api/categories'
 const categories = json([{ id: 1, name: 'Giyim', product_count: 1 }, { ...kitchen, product_count: 1 }])
 const SAVE = 'PUT /api/products/2'

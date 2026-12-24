@@ -205,7 +205,7 @@ function Row({
     <tr>
       <td className="px-5 py-4">
         <div className="flex items-center gap-4">
-          <ProductPhoto id={item.product_id} name="" className="size-16 shrink-0 rounded-md border" />
+          <ProductPhoto url={item.photo_url} name="" className="size-16 shrink-0 rounded-md border" />
           <div className="min-w-0">
             <Link to={`/urunler/${item.product_id}`} className="font-semibold wrap-anywhere hover:underline">
               {item.name}

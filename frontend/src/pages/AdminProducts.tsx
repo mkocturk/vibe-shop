@@ -6,6 +6,7 @@ import { DeleteDialog } from '@/components/DeleteDialog'
 import { Empty, LoadFailed, Loading } from '@/components/Messages'
 import { Pagination } from '@/components/Pagination'
 import { ProductForm } from '@/components/ProductForm'
+import { ProductPhoto } from '@/components/ProductPhoto'
 import { MAX_SEARCH, SearchBox } from '@/components/SearchBox'
 import { StockBadge } from '@/components/StockBadge'
 import { StockBoxes, type StockFilter } from '@/components/StockBoxes'
@@ -159,8 +160,11 @@ export function AdminProducts() {
             {list?.items.map((product) => (
               <AdminRow key={product.id} current={product.id === opened?.product?.id}>
                 <td>{product.id}</td>
-                <td className="w-full min-w-24 whitespace-normal">
-                  <span className="wrap-anywhere">{product.name}</span>
+                <td className="w-full min-w-36 whitespace-normal">
+                  <div className="flex items-center gap-3">
+                    <ProductPhoto url={product.photo_url} name="" className="size-10 shrink-0 rounded-md" />
+                    <span className="wrap-anywhere">{product.name}</span>
+                  </div>
                 </td>
                 <td className={cn(!product.category && 'text-muted-foreground')}>
                   <span title={product.category?.name} className="block max-w-28 truncate">

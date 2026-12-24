@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ayse, cart, fakeApi, fakeAuth, item, json, kalem, open, text, tisort } from '@/test/helpers'
+import { ayse, cart, fakeApi, fakeAuth, item, json, kalem, open, photosIn, text, tisort } from '@/test/helpers'
 
 const ORDERS = 'GET /api/orders'
 const CART = 'GET /api/cart'
@@ -27,6 +27,7 @@ test('lists the orders, with the newest one open', async () => {
   expect(details().getByText('2 adet')).toBeVisible()
   expect(details().getByText('2 x 199,99 TL')).toBeVisible()
   expect(details().getByText('414,98 TL')).toBeVisible()
+  expect(photosIn(screen.getByRole('region', { name: 'Sipariş #12' }))).toEqual([tisort.photo_url])
   const init = fetch.mock.calls.find(([url]) => url === '/api/orders')![1]!
   expect(new Headers(init.headers).get('Authorization')).toBe('Bearer test-token')
 })

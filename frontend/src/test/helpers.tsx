@@ -5,9 +5,9 @@ import App from '@/App'
 import type { Cart, CartItem, Product, ProductPage } from '@/lib/api'
 import type { Auth, AuthState } from '@/lib/auth'
 
-export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true, category: null }
-export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false, category: null }
-export const kalem: Product = { id: 12, name: 'Kalem', price: 1500, price_text: '15,00 TL', in_stock: true, category: null }
+export const tisort: Product = { id: 1, name: 'Tişört', price: 19999, price_text: '199,99 TL', in_stock: true, category: null, photo_url: '/api/products/1/photo?v=a1' }
+export const defter: Product = { id: 3, name: 'Defter', price: 4500, price_text: '45,00 TL', in_stock: false, category: null, photo_url: '/api/products/3/photo?v=a1' }
+export const kalem: Product = { id: 12, name: 'Kalem', price: 1500, price_text: '15,00 TL', in_stock: true, category: null, photo_url: null }
 
 export const item = (product: Product, quantity: number): CartItem => ({
   product_id: product.id,
@@ -17,9 +17,13 @@ export const item = (product: Product, quantity: number): CartItem => ({
   quantity,
   subtotal: product.price * quantity,
   subtotal_text: `${quantity} x ${product.price_text}`,
+  photo_url: product.photo_url,
 })
 
 export const cart = (...items: CartItem[]): Cart => ({ items, total: 1, total_text: 'toplam' })
+
+/** The addresses of the photos in it, also of those that only decorate. */
+export const photosIn = (element: HTMLElement) => [...element.querySelectorAll('img')].map((img) => img.getAttribute('src'))
 
 /** The answer to a list request when these are all the products. */
 export const page = (...items: Product[]): ProductPage => ({ items, total: items.length, page: 1, page_count: items.length > 0 ? 1 : 0 })

@@ -10,6 +10,7 @@ export type Product = {
   price_text: string
   in_stock: boolean
   category: Category | null
+  photo_url: string | null
 }
 
 /** One page of a product list. total and page_count are about the whole list. */
@@ -31,6 +32,7 @@ export type CartItem = {
   quantity: number
   subtotal: number
   subtotal_text: string
+  photo_url: string | null // of the product as it is now, also in an order
 }
 
 export type Cart = { items: CartItem[]; total: number; total_text: string }

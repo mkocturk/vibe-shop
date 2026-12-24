@@ -1312,3 +1312,13 @@ Müşteri `403`, token'sız `401`. `api.http`'deki 76 isteğin 76'sı beklenen k
 
 ### V15 ara kontrol (API)
 Bütün Go testleri `-race` ile geçti, `api.http`'deki 76 isteğin 76'sı beklenen kodu verdi.
+
+## 2026-12-24 · Görev 66: fotoğrafları gösterme (site)
+
+**Vitest:** 238 test geçti; 1 yeni ve beklentisi değişen 5 test kod yazılmadan başarısızdı. Lint ve build temiz.
+
+Ayrı Compose projesi, dik (600x1200) ve yatay (1200x400) fotoğraf, Chromium ve Firefox:
+- Kart, ürün sayfası, sepet, sipariş ve yönetim tablosu fotoğrafı gösterdi, taşanı ortadan kırptı. Silinen ürün eski siparişte gri kutuyla göründü.
+- Yüklenemeyen fotoğraf (`500`) gri kutu oldu.
+- Bir oturumda ana sayfa iki kez, ayrıca dört sayfa daha açıldı; nginx kaydına göre her fotoğraf bir kez indi.
+- 1280 pikselde sayfa yana kaymadı. Fiyatı 999.999,99 TL ve stoku 1.000.000 olan üründe tablo kendi kutusu içinde 32 piksel kayar.
